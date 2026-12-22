@@ -19,6 +19,9 @@ internal static class DevConsole
         Add("help", "lists the commands", _ => Help());
         Add("winter", "on | off | auto", a => { Season.Forced = Arg(a, 0) switch { "on" => true, "off" => false, _ => null }; Say(Season.Describe()); });
         Add("snow", "state of the snow", _ => Say(SnowField.Describe() + " | " + Tracks.Describe() + $" | snowfall {Snowfall.Strength:0.00}"));
+        Add("hands", "[scoop|throw|sniff] does what the key does and says what is in the hand", a => Say(Snowballs.Hands.Do(Arg(a, 0))));
+        Add("arms", "[load] [x y z] rests the arm there and tells where the ball is", a => Say(Snowballs.Hands.Arms(a)));
+        Add("burst", "[metres] [yellow] lets a snowball burst that far in front of the eyes", a => Snowballs.Balls.BurstAhead(Number(a, 0, 3f), Arg(a, 1) == "yellow"));
         Add("throw", "[power 0..1] [size 1..1.8] throws a snowball where you look", a => Snowballs.Hands.ThrowNow(Number(a, 0, 0.6f), Number(a, 1, 1f)));
         Add("atme", "the nearest NPC throws at you", _ => Nearest(n => Snowballs.Reactions.ThrowAt(n, Player.Local)));
         Add("hit", "[times] hits the nearest NPC with your snowballs", a => Nearest(n =>
@@ -48,6 +51,8 @@ internal static class DevConsole
         Add("cost", "what each part cost per frame since the last call", _ => Say("\n" + Core.Cost()));
         Add("probe", "<x> <z> [m] ground, sky, cover on a line of 24 spots towards the east", a => Say("\n" + Snow.SnowField.Probe(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 6))));
         Add("near", "<x> <y> <z> [m] what is drawn there", a => Say("\n" + Snow.Coats.Around(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 1), Snow.SnowField.Surfaces)));
+        Add("cars", "how much snow the cars have lost", _ => Say("\n" + Snow.Coats.DescribeCars(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
+        Add("push", "<km/h> <s> drives the closest car", a => Say(Snow.Coats.Push(PlayerSingleton<PlayerCamera>.Instance.transform.position, Number(a, 0, 40), Number(a, 1, 2))));
         Add("flats", "large flat models around that are not ground", _ => Say("\n" + Snow.Coats.Flats(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("dent", "a round dent at the player", _ => Tracks.Dent(Player.Local.transform.position, 0.6f, 1f, 1f));
     }

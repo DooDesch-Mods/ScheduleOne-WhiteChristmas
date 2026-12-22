@@ -1,5 +1,4 @@
 {
-  "Merry Christmas!": "圣诞快乐！",
   "From you": "来自你",
   "Open gift from {0}": "打开{0}送的礼物",
   "Put gift under the tree": "把礼物放到树下",
@@ -12,8 +11,6 @@
   "This item is locked.": "该物品已锁定。",
   "Your inventory is full.": "你的物品栏已满。",
   "Your last gift is still on its way.": "你的上一份礼物还在路上。",
-  "Hold {0} to pick up snow": "按住{0}捡雪",
-  "Left mouse button throws, hold the right one to sniff": "左键投掷，按住右键吸食",
   "No snow here": "这里没有雪",
   "Hit!": "命中！",
   "Right in the face!": "正中脸部！",
@@ -61,5 +58,16 @@
   "Please tell me that was lemonade!": "求你告诉我那是柠檬水！",
   "It's in my mouth! It's in my MOUTH!": "进我嘴里了！进我嘴里了！！",
   "You filthy animal!": "你这肮脏的畜生！",
-  "You downloaded my mods this year, and that still blows my mind.\n\nThank you for playing, for every bug report, every crazy idea and every kind word. You made this a great year for me.\n\nHave a wonderful Christmas, and stay away from the yellow snow.": "今年你下载了我的模组，我到现在都觉得不可思议。\n\n感谢你的游玩，感谢每一份错误报告、每一个疯狂的点子和每一句温暖的话。是你让我度过了美好的一年。\n\n祝你圣诞快乐，记得离黄色的雪远一点。"
+  "You downloaded my mods this year, and that still blows my mind.\n\nThank you for playing, for every bug report, every crazy idea and every kind word. You made this a great year for me.\n\nHave a wonderful Christmas, and stay away from the yellow snow.": "今年你下载了我的模组，我到现在都觉得不可思议。\n\n感谢你的游玩，感谢每一份错误报告、每一个疯狂的点子和每一句温暖的话。是你让我度过了美好的一年。\n\n祝你圣诞快乐，记得离黄色的雪远一点。",
+  "Merry Christmas 2026!": "2026 圣诞快乐！",
+  "Snowball": "雪球",
+  "Yellow Snowball": "黄色雪球",
+  "Fresh from the ground. Throw it or sniff it.": "刚从地上捡的。扔出去，或者吸掉。",
+  "Better not ask where it is from.": "最好别问是哪来的。",
+  "Throw": "投掷",
+  "Sniff": "吸",
+  "Pick up snow": "捡雪",
+  "Letter from {0}": "{0} 的信",
+  "Hang it on a wall of your own.": "挂在你自己的墙上。",
+  "Read": "阅读"
 }

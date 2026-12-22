@@ -2,6 +2,7 @@ using DooDesch.Localization;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppScheduleOne.UI;
 using Il2CppTMPro;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 using CanvasScaler = UnityEngine.UI.CanvasScaler;
 using WhiteChristmas.Gifts;
@@ -13,6 +14,8 @@ internal static class Note
 {
     private const string Blocker = "WhiteChristmas note";
     private const float Rise = 0.45f, LeastSeconds = 0.6f;
+    internal const float Wide = 760f, High = 860f;
+    private const float Column = 570f;
 
     private static GameObject? _root;
     private static RectTransform? _card;
@@ -73,12 +76,16 @@ internal static class Note
         shade.anchorMax = Vector2.one;
         shade.sizeDelta = Vector2.zero;
         _card = Picture(_root.transform, "card", Color.white, _paper != null ? _paper : _paper = Paper());
-        _card.sizeDelta = new Vector2(760f, 860f);
-
-        var ink = new Color(0.15f, 0.13f, 0.16f);
-        Write("title", L10n.T("Merry Christmas!"), 58f, new Color(0.6f, 0.07f, 0.08f), FontStyles.Bold, TextAlignmentOptions.Center, 100f, 90f);
-        Write("text", Friends.Card(from), 34f, ink, FontStyles.Normal, TextAlignmentOptions.TopLeft, 220f, 480f);
-        Write("from", from, 44f, ink, FontStyles.Bold | FontStyles.Italic, TextAlignmentOptions.Right, 715f, 70f);
+        _card.sizeDelta = new Vector2(Wide, High);
+        foreach (var line in Lines(from))
+        {
+            var rect = new GameObject(line.Name).AddComponent<RectTransform>();
+            rect.SetParent(_card, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -line.Top);
+            Write(rect.gameObject.AddComponent<TextMeshProUGUI>(), line, 1f);
+            rect.GetComponent<TextMeshProUGUI>().raycastTarget = false;
+        }
 
         _openedAt = Time.unscaledTime;
         _closedAt = -1f;
@@ -102,25 +109,68 @@ internal static class Note
         return rect;
     }
 
-    private static void Write(string name, string content, float size, Color colour, FontStyles style, TextAlignmentOptions align, float top, float high)
+    private readonly record struct Line(string Name, string Text, float Size, Color Ink, FontStyles Style, TextAlignmentOptions Align, float Top, float High);
+
+    private static Line[] Lines(string from)
     {
-        var rect = new GameObject(name).AddComponent<RectTransform>();
-        rect.SetParent(_card, false);
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, -top);
-        rect.sizeDelta = new Vector2(570f, high);
-        var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+        var ink = new Color(0.15f, 0.13f, 0.16f);
+        return new Line[]
+        {
+            new("title", L10n.T("Merry Christmas 2026!"), 58f, new Color(0.6f, 0.07f, 0.08f), FontStyles.Bold, TextAlignmentOptions.Center, 100f, 90f),
+            new("text", Friends.Card(from), 34f, ink, FontStyles.Normal, TextAlignmentOptions.TopLeft, 220f, 480f),
+            new("from", from, 44f, ink, FontStyles.Bold | FontStyles.Italic, TextAlignmentOptions.Right, 715f, 70f),
+        };
+    }
+
+    private static void Write(TMP_Text text, Line line, float scale)
+    {
+        text.rectTransform.sizeDelta = new Vector2(Column, line.High);
         text.font = Singleton<HUD>.Instance.selectedItemLabel.font;
-        text.color = colour;
-        text.fontStyle = style;
-        text.alignment = align;
+        text.color = line.Ink;
+        text.fontStyle = line.Style;
+        text.alignment = line.Align;
         text.lineSpacing = 8f;
         text.enableWordWrapping = true;
         text.enableAutoSizing = true;
-        text.fontSizeMin = 18f;
-        text.fontSizeMax = size;
-        text.raycastTarget = false;
-        text.text = content;
+        text.fontSizeMin = 18f * scale;
+        text.fontSizeMax = line.Size * scale;
+        text.text = line.Text;
+    }
+
+    /// <summary>Draws the same card into a texture, for the letter on the wall. Needs the game's HUD for its font.</summary>
+    internal static void Draw(string from, RenderTexture onto)
+    {
+        _paper = _paper != null ? _paper : Paper();
+        var cmd = new CommandBuffer { name = "WhiteChristmas letter" };
+        var made = new List<GameObject>();
+        try
+        {
+            cmd.Blit(_paper.texture, onto);
+            cmd.SetRenderTarget(onto);
+            cmd.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.Ortho(-Wide / 2f, Wide / 2f, -High, 0f, -10f, 10f));
+            // The font shader takes the width of its soft edge from the size of the screen.
+            cmd.SetGlobalVector("_ScreenParams", new Vector4(onto.width, onto.height, 1f + 1f / onto.width, 1f + 1f / onto.height));
+            foreach (var line in Lines(from))
+            {
+                var go = new GameObject("WhiteChristmas letter " + line.Name);
+                made.Add(go);
+                var text = go.AddComponent<TextMeshPro>();
+                text.rectTransform.pivot = new Vector2(0.5f, 1f);
+                text.rectTransform.position = new Vector3(0f, -line.Top, 0f);
+                // Text in the world is ten times smaller than on a canvas.
+                Write(text, line, 10f);
+                text.ForceMeshUpdate(true, true);
+                // Other scripts bring their own font on a child.
+                foreach (var part in go.GetComponentsInChildren<MeshFilter>())
+                    if (part.sharedMesh != null) cmd.DrawMesh(part.sharedMesh, part.transform.localToWorldMatrix, part.GetComponent<MeshRenderer>().sharedMaterial, 0, 0);
+            }
+            Graphics.ExecuteCommandBuffer(cmd);
+        }
+        finally
+        {
+            cmd.Release();
+            foreach (var go in made) Object.Destroy(go);
+        }
     }
 
     // Heavy paper with a soft grain, a striped border like a candy cane and a thin gold line.

@@ -1,5 +1,4 @@
 {
-  "Merry Christmas!": "Buon Natale!",
   "From you": "Da parte tua",
   "Open gift from {0}": "Apri il regalo di {0}",
   "Put gift under the tree": "Metti un regalo sotto l'albero",
@@ -12,8 +11,6 @@
   "This item is locked.": "Questo oggetto è bloccato.",
   "Your inventory is full.": "Il tuo inventario è pieno.",
   "Your last gift is still on its way.": "Il tuo ultimo regalo è ancora in viaggio.",
-  "Hold {0} to pick up snow": "Tieni premuto {0} per raccogliere la neve",
-  "Left mouse button throws, hold the right one to sniff": "Tasto sinistro per lanciare, tieni premuto il destro per sniffare",
   "No snow here": "Qui non c'è neve",
   "Hit!": "Colpito!",
   "Right in the face!": "Dritto in faccia!",
@@ -61,5 +58,16 @@
   "Please tell me that was lemonade!": "Ti prego, dimmi che era limonata!",
   "It's in my mouth! It's in my MOUTH!": "Ce l'ho in bocca! In BOCCA!",
   "You filthy animal!": "Lurido animale!",
-  "You downloaded my mods this year, and that still blows my mind.\n\nThank you for playing, for every bug report, every crazy idea and every kind word. You made this a great year for me.\n\nHave a wonderful Christmas, and stay away from the yellow snow.": "Quest'anno hai scaricato le mie mod, e ancora non ci credo.\n\nGrazie per aver giocato, per ogni segnalazione di bug, ogni idea folle e ogni parola gentile. Hai reso questo un anno fantastico per me.\n\nPassa un Natale meraviglioso, e stai lontano dalla neve gialla."
+  "You downloaded my mods this year, and that still blows my mind.\n\nThank you for playing, for every bug report, every crazy idea and every kind word. You made this a great year for me.\n\nHave a wonderful Christmas, and stay away from the yellow snow.": "Quest'anno hai scaricato le mie mod, e ancora non ci credo.\n\nGrazie per aver giocato, per ogni segnalazione di bug, ogni idea folle e ogni parola gentile. Hai reso questo un anno fantastico per me.\n\nPassa un Natale meraviglioso, e stai lontano dalla neve gialla.",
+  "Merry Christmas 2026!": "Buon Natale 2026!",
+  "Snowball": "Palla di neve",
+  "Yellow Snowball": "Palla di neve gialla",
+  "Fresh from the ground. Throw it or sniff it.": "Fresca di terra. Lanciala o sniffala.",
+  "Better not ask where it is from.": "Meglio non chiedere da dove viene.",
+  "Throw": "Lancia",
+  "Sniff": "Sniffa",
+  "Pick up snow": "Raccogli neve",
+  "Letter from {0}": "Lettera di {0}",
+  "Hang it on a wall of your own.": "Appendila a una tua parete.",
+  "Read": "Leggi"
 }

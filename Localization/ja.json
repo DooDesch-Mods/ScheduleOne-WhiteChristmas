@@ -1,5 +1,4 @@
 {
-  "Merry Christmas!": "メリークリスマス！",
   "From you": "あなたより",
   "Open gift from {0}": "{0}からのプレゼントを開ける",
   "Put gift under the tree": "ツリーの下にプレゼントを置く",
@@ -12,8 +11,6 @@
   "This item is locked.": "このアイテムはロックされています。",
   "Your inventory is full.": "インベントリがいっぱいです。",
   "Your last gift is still on its way.": "前のプレゼントがまだ届いていません。",
-  "Hold {0} to pick up snow": "{0}を長押しして雪を拾う",
-  "Left mouse button throws, hold the right one to sniff": "左クリックで投げる、右クリック長押しで吸う",
   "No snow here": "ここには雪がありません",
   "Hit!": "命中！",
   "Right in the face!": "顔面に直撃！",
@@ -61,5 +58,16 @@
   "Please tell me that was lemonade!": "レモネードだと言ってくれ！",
   "It's in my mouth! It's in my MOUTH!": "口に入った！口の中に入ったぁ！",
   "You filthy animal!": "このけだもの！",
-  "You downloaded my mods this year, and that still blows my mind.\n\nThank you for playing, for every bug report, every crazy idea and every kind word. You made this a great year for me.\n\nHave a wonderful Christmas, and stay away from the yellow snow.": "今年、僕のModをダウンロードしてくれてありがとう。今でも信じられない気持ちです。\n\n遊んでくれたこと、バグ報告、ぶっ飛んだアイデア、優しい言葉のすべてに感謝します。おかげで最高の一年になりました。\n\n素敵なクリスマスを。黄色い雪には近づかないでね。"
+  "You downloaded my mods this year, and that still blows my mind.\n\nThank you for playing, for every bug report, every crazy idea and every kind word. You made this a great year for me.\n\nHave a wonderful Christmas, and stay away from the yellow snow.": "今年、僕のModをダウンロードしてくれてありがとう。今でも信じられない気持ちです。\n\n遊んでくれたこと、バグ報告、ぶっ飛んだアイデア、優しい言葉のすべてに感謝します。おかげで最高の一年になりました。\n\n素敵なクリスマスを。黄色い雪には近づかないでね。",
+  "Merry Christmas 2026!": "メリークリスマス 2026！",
+  "Snowball": "雪玉",
+  "Yellow Snowball": "黄色い雪玉",
+  "Fresh from the ground. Throw it or sniff it.": "地面からとれたて。投げるか、吸うか。",
+  "Better not ask where it is from.": "どこの雪かは聞かないほうがいい。",
+  "Throw": "投げる",
+  "Sniff": "吸う",
+  "Pick up snow": "雪を拾う",
+  "Letter from {0}": "{0}からの手紙",
+  "Hang it on a wall of your own.": "自分の壁に飾ろう。",
+  "Read": "読む"
 }

@@ -57,13 +57,11 @@ internal static class BigTree
         }
         Ornaments.Tick();
         Parcels.Tick();
-        Note.Tick();
     }
 
     internal static void End()
     {
         Parcels.End();
-        Note.End();
         Ornaments.End();
         foreach (var (renderer, was) in Hidden) if (renderer != null) renderer.enabled = was;
         foreach (var (go, was) in Switched) if (go != null) go.SetActive(was);

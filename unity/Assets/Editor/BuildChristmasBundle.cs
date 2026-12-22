@@ -48,18 +48,21 @@ public static class BuildChristmasBundle
                 Burst(root, soft, 5, 0.35f, 0.7f, 0.15f, 0.5f, 0.07f, 0.2f, A(snow, 0.35f), 0.15f, Cone(35f, 0.05f), 2.2f);
                 Burst(Child(root), hard, 6, 0.25f, 0.5f, 0.5f, 1.3f, 0.008f, 0.02f, A(snow, 0.9f), 1.2f, Cone(40f, 0.05f), 1f);
             }));
-            // A snowball bursting: fast crumbs, a round cloud and slow glitter.
-            assets.Add(Prefab("BallBurst", root =>
-            {
-                Burst(root, hard, 38, 0.35f, 0.9f, 1.5f, 5.5f, 0.012f, 0.05f, A(snow, 1f), 1.5f, Cone(62f, 0.04f), 1f);
-                Burst(Child(root), soft, 12, 0.4f, 0.9f, 0.4f, 1.8f, 0.18f, 0.5f, A(snow, 0.55f), 0.1f, Cone(70f, 0.05f), 2.4f);
-                Burst(Child(root), hard, 26, 0.9f, 1.8f, 0.2f, 1.1f, 0.004f, 0.012f, A(Color.white, 0.9f), 0.12f, Ball(0.15f), 1f);
-            }));
+            // A snowball bursting: a jet of powder, streaks that fly wide, a cloud that hangs on and slow glitter. The lumps
+            // that tumble away come from the mod.
+            foreach (var (name, tint) in new[] { ("BallBurst", snow), ("BallBurstYellow", new Color(0.95f, 0.8f, 0.3f)) })
+                assets.Add(Prefab(name, root =>
+                {
+                    Burst(root, soft, 14, 0.18f, 0.42f, 2.5f, 6.5f, 0.22f, 0.5f, A(tint, 0.95f), 0.2f, Cone(38f, 0.04f), 2.8f);
+                    Streaks(Burst(Child(root), hard, 34, 0.22f, 0.55f, 3.5f, 9f, 0.012f, 0.034f, A(tint, 1f), 1.6f, Cone(66f, 0.05f), 1f));
+                    Burst(Child(root), soft, 9, 0.7f, 1.5f, 0.3f, 1.3f, 0.35f, 0.8f, A(tint, 0.5f), 0.04f, Cone(75f, 0.08f), 2.2f);
+                    Burst(Child(root), hard, 30, 0.9f, 2f, 0.3f, 1.6f, 0.004f, 0.012f, A(Color.white, 0.95f), 0.1f, Ball(0.2f), 1f);
+                }));
             // Scooping snow up.
             assets.Add(Prefab("Scoop", root =>
             {
-                Burst(root, hard, 22, 0.3f, 0.7f, 0.8f, 2.4f, 0.01f, 0.035f, A(snow, 1f), 1.4f, Cone(35f, 0.08f), 1f);
-                Burst(Child(root), soft, 8, 0.4f, 0.8f, 0.2f, 0.8f, 0.12f, 0.3f, A(snow, 0.45f), 0.1f, Cone(45f, 0.08f), 2f);
+                Burst(root, hard, 30, 0.3f, 0.7f, 0.8f, 2.8f, 0.01f, 0.04f, A(snow, 1f), 1.4f, Cone(35f, 0.08f), 1f);
+                Burst(Child(root), soft, 9, 0.4f, 0.9f, 0.3f, 1.2f, 0.16f, 0.4f, A(snow, 0.7f), 0.1f, Cone(45f, 0.08f), 2f);
             }));
             // Behind a wheel; the mod drives the emission rate through Emit.
             assets.Add(Prefab("WheelSpray", root =>
@@ -70,9 +73,9 @@ public static class BuildChristmasBundle
             // Behind a flying snowball.
             assets.Add(Prefab("BallTrail", root =>
             {
-                var ps = Burst(root, hard, 0, 0.25f, 0.6f, 0f, 0.4f, 0.008f, 0.022f, A(snow, 0.9f), 0.5f, Ball(0.03f), 1f);
-                var e = ps.emission; e.rateOverTime = 0; e.rateOverDistance = 9;
-                var m = ps.main; m.loop = true; m.playOnAwake = true;
+                Along(Burst(root, hard, 0, 0.3f, 0.7f, 0.1f, 0.7f, 0.008f, 0.026f, A(snow, 0.95f), 0.7f, Ball(0.04f), 1f), 11f);
+                // A thin tail of powder shows the way the ball took.
+                Along(Burst(Child(root), soft, 0, 0.25f, 0.55f, 0f, 0.15f, 0.09f, 0.17f, A(snow, 0.42f), 0.02f, Ball(0.015f), 1.8f), 9f);
             }));
             // One breath in the cold.
             assets.Add(Prefab("Breath", root =>
@@ -180,6 +183,21 @@ public static class BuildChristmasBundle
         s.shapeType = ParticleSystemShapeType.Sphere; s.radius = radius;
     };
 
+    // Fast bits are drawn out along their way.
+    private static void Streaks(ParticleSystem ps)
+    {
+        var r = ps.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Stretch;
+        r.velocityScale = 0.035f;
+        r.lengthScale = 1.2f;
+    }
+
+    private static void Along(ParticleSystem ps, float perMetre)
+    {
+        var e = ps.emission; e.rateOverTime = 0; e.rateOverDistance = perMetre;
+        var m = ps.main; m.loop = true; m.playOnAwake = true;
+    }
+
     private static ParticleSystem Burst(GameObject go, Material mat, int count, float life0, float life1, float speed0, float speed1,
         float size0, float size1, Color colour, float gravity, System.Action<ParticleSystem.ShapeModule> shape, float grow)
     {
@@ -217,6 +235,13 @@ public static class BuildChristmasBundle
         limit.dampen = 0.12f;
         var r = go.GetComponent<ParticleSystemRenderer>();
         r.sharedMaterial = mat;
+        // Puff.shader draws every particle from its random numbers and its age.
+        if (mat.shader.name == "WhiteChristmas/Puff")
+            r.SetActiveVertexStreams(new List<ParticleSystemVertexStream>
+            {
+                ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV,
+                ParticleSystemVertexStream.StableRandomXY, ParticleSystemVertexStream.AgePercent,
+            });
         r.renderMode = ParticleSystemRenderMode.Billboard;
         r.shadowCastingMode = ShadowCastingMode.Off;
         r.receiveShadows = false;

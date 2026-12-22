@@ -6,7 +6,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODES = ['de', 'es', 'fr', 'it', 'ja', 'pt', 'zh']
-STRING = r'"((?:[^"\\]|\\.)*)"'
+STRING = r'"((?:[^"\\\n]|\\.)*)"'
 
 
 def keys():

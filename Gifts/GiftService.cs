@@ -150,10 +150,9 @@ internal static class GiftService
         var gift = _view.Find(g => g.Id == id);
         if (gift == null) { reason = L10n.T("This gift is gone."); return false; }
         if (gift.Kind == GiftKind.Player) { reason = L10n.T("This gift is for someone else."); return false; }
-        if (gift.Cash > 0f) return true;
-        var item = GiftItems.Create(gift);
-        if (item == null) { reason = L10n.T("This gift cannot be opened."); return false; }
-        if (!GiftItems.Fits(item)) { reason = L10n.T("Your inventory is full."); return false; }
+        var item = gift.Cash > 0f ? null : GiftItems.Create(gift);
+        if (item == null && gift.Cash <= 0f) { reason = L10n.T("This gift cannot be opened."); return false; }
+        if (!GiftItems.Fits(gift, item)) { reason = L10n.T("Your inventory is full."); return false; }
         return true;
     }
 
@@ -331,7 +330,18 @@ internal static class GiftService
                 if (slot.ItemInstance?.ID == Debugging.DevConsole.Arg(a, 0)) { bag.Equip(slot); Debugging.DevConsole.Say("holding " + slot.ItemInstance.Name); return; }
             Debugging.DevConsole.Say("there is no such item in the bar");
         });
-        Debugging.DevConsole.Add("giftcard", "<name> reads the card of a person's gift", a => Tree.Note.Show(string.Join(" ", a), 0f));
+        Debugging.DevConsole.Add("giftcard", "<name> reads the card of a person's gift, off puts it away", a => { if (Debugging.DevConsole.Arg(a, 0) == "off") Tree.Note.End(); else Tree.Note.Show(string.Join(" ", a), 0f); });
+        Debugging.DevConsole.Add("giftfriend", "<name> lays the gift of that person again (host)", a =>
+        {
+            State.Friends.Remove(string.Join(" ", a));
+            Friends.Lay(State, GiftMorning.Today);
+            Publish();
+        });
+        Debugging.DevConsole.Add("bag", "lists the bar", _ => Debugging.DevConsole.Say("bar: " + string.Join(", ",
+            Enumerable.Range(0, PlayerSingleton<PlayerInventory>.Instance.hotbarSlots.Count).Select(i => PlayerSingleton<PlayerInventory>.Instance.hotbarSlots[i])
+                .Select(s => s.ItemInstance == null ? "-" : $"{s.ItemInstance.ID} x{s.Quantity}"))));
+        Debugging.DevConsole.Add("hang", "<name> hangs that person's letter on the nearest wall you own", a => Debugging.DevConsole.Say(Letters.Hang(string.Join(" ", a))));
+        Debugging.DevConsole.Add("letters", "lists the letters on walls", _ => Debugging.DevConsole.Say("hanging: " + Letters.Hanging()));
         Debugging.DevConsole.Add("giftclear", "removes all gifts (host)", _ =>
         {
             if (!Bus.IsHost) { Debugging.DevConsole.Say("only the host can clear the tree"); return; }

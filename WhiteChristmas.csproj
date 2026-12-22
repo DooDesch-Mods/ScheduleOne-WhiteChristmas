@@ -69,6 +69,8 @@
   <ItemGroup>
     <!-- Shaders and particle prefabs, built by unity/build.ps1. -->
     <EmbeddedResource Include="Assets/quest-icon.png" LogicalName="WhiteChristmas.quest-icon.png" />
+    <!-- Item icons, drawn by Assets/icons.py. -->
+    <EmbeddedResource Include="Assets/icon-*.png" LogicalName="WhiteChristmas.%(Filename).png" />
     <EmbeddedResource Include="Assets/whitechristmas" LogicalName="WhiteChristmas.bundle" Condition="Exists('Assets/whitechristmas')" />
     <!-- Sounds, made by Assets/sounds.py. -->
     <EmbeddedResource Include="Assets/sounds/*.wav" LogicalName="WhiteChristmas.sounds.%(Filename)" />

@@ -8,7 +8,8 @@ internal static class Friends
     internal const string Maker = "DooDesch";
     private const int PerMorning = 2;
 
-    private sealed record Friend(string Name, string ItemId, int Quantity, float Cash, string Card);
+    // Own is the joke for the day that person opens the gift with their own name on it.
+    private sealed record Friend(string Name, string ItemId, int Quantity, float Cash, string Card, string Own = "");
 
     private static readonly Friend[] All =
     {
@@ -17,7 +18,15 @@ internal static class Friends
             + "Have a wonderful Christmas, and stay away from the yellow snow."),
     };
 
-    internal static string Card(string name) => All.FirstOrDefault(f => f.Name == name) is { } friend ? L10n.T(friend.Card) : "";
+    internal static IEnumerable<string> Names => All.Select(f => f.Name);
+
+    /// <summary>What the card says to the player who reads it.</summary>
+    internal static string Card(string name)
+    {
+        if (All.FirstOrDefault(f => f.Name == name) is not { } friend) return "";
+        bool self = friend.Own.Length > 0 && Player.Local != null && string.Equals(Player.Local.PlayerName.Trim(), name, StringComparison.OrdinalIgnoreCase);
+        return L10n.T(self ? friend.Own : friend.Card);
+    }
 
     /// <summary>Host only: lays the next cards under the tree. The maker's comes first.</summary>
     internal static void Lay(WhiteChristmasGiftSave.State state, int day)

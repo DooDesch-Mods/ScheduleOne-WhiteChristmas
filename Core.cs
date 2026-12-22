@@ -49,7 +49,7 @@ public sealed class Core : MelonMod
         }
     }
 
-    private bool _inMap, _running;
+    private bool _inMap, _running, _itemsKnown;
 #if DEBUG
     private static int _costFrom;
 
@@ -85,6 +85,7 @@ public sealed class Core : MelonMod
         Register("tree", Tree.BigTree.Begin, Tree.BigTree.Tick, null, Tree.BigTree.End);
         Register("snowballs", Balls.Begin, Balls.Tick, null, Balls.End);
         Register("splats", null, Splats.Tick, null, Splats.End);
+        Register("crumbs", null, Crumbs.Tick, null, Crumbs.End);
         Register("reactions", Reactions.Begin, Reactions.Tick, null, Reactions.End);
         Register("feedback", Feedback.Begin, Feedback.Tick, null, Feedback.End);
         Register("hands", Hands.Begin, Hands.Tick, null, Hands.End);
@@ -107,12 +108,30 @@ public sealed class Core : MelonMod
     public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
     {
         if (sceneName != "Main") return;
-        _inMap = false;
+        _inMap = _itemsKnown = false;
         Stop("the map was unloaded");
+        Gifts.Letters.End();
+    }
+
+    // Snowballs and letters lie in saves, so their items are known in summer too, before the save fills the inventories.
+    private void Items()
+    {
+        if (_itemsKnown) return;
+        _itemsKnown = true;
+        try { SnowItems.Register(); }
+        catch (Exception e) { Log.Error("the snowball items are missing: " + e); }
+        try { Gifts.Letters.Register(); }
+        catch (Exception e) { Log.Error("the letters are missing: " + e); }
     }
 
     public override void OnUpdate()
     {
+        if (_inMap)
+        {
+            Items();
+            try { Gifts.Letters.Tick(); }
+            catch (Exception e) { Log.Error("letters: " + e); Gifts.Letters.End(); }
+        }
         bool want = _inMap && Season.Active && Player.Local != null && PlayerSingleton<PlayerCamera>.InstanceExists;
         if (want && !_running) StartParts();
         else if (!want && _running) Stop(_inMap ? "winter was switched off" : "the map is gone");

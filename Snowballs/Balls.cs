@@ -199,7 +199,8 @@ internal static class Balls
     // Snow flies off, the sound, a dent on the ground or a splat on a wall.
     private static void Burst(Vector3 at, Vector3 normal, float size, Collider? on, bool yellow = false)
     {
-        Effects.Burst("BallBurst", at, normal, Mathf.Lerp(0.85f, 1.5f, (size - 1f) / 0.8f));
+        Effects.Burst(yellow ? "BallBurstYellow" : "BallBurst", at, normal, Mathf.Lerp(0.85f, 1.5f, (size - 1f) / 0.8f));
+        Crumbs.Scatter(at, normal, size, yellow);
         Sounds.PlayAny("splat", 3, at, 0.95f, Mathf.Lerp(1.08f, 0.8f, (size - 1f) / 0.8f), 35f);
         if (on == null) return;
         bool ground = normal.y > 0.6f && Tracks.UnderOpenSky(at);
@@ -207,6 +208,15 @@ internal static class Balls
         // A yellow ball leaves its colour on the ground too, where a white one only leaves a dent.
         if (!ground || yellow) Splats.OnSurface(on.transform, at, normal, size, yellow);
     }
+
+#if DEBUG
+    /// <summary>Console: a ball bursts in the air, as if against a wall that faces the player.</summary>
+    internal static void BurstAhead(float metres, bool yellow)
+    {
+        var view = PlayerSingleton<PlayerCamera>.Instance.transform;
+        Burst(view.position + view.forward * metres, -view.forward, 1f, null, yellow);
+    }
+#endif
 
     internal static NPC? Find(int objectId)
     {

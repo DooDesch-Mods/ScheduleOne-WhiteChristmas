@@ -42,8 +42,44 @@ internal static class GiftItems
     internal static bool Fits(ItemInstance item) =>
         PlayerSingleton<PlayerInventory>.InstanceExists && PlayerSingleton<PlayerInventory>.Instance.CanItemFitInInventory(item, item.Quantity);
 
+    /// <summary>The letter that lies in the gift of a person, null for other gifts.</summary>
+    private static ItemInstance? Letter(Gift g) => g.Friend.Length == 0 ? null : Definition(Letters.IdOf(g.Friend))?.GetDefaultInstance(1);
+
+    /// <summary>True when the contents and the letter find room in the bar together.</summary>
+    internal static bool Fits(Gift g, ItemInstance? item)
+    {
+        var letter = Letter(g);
+        if (item != null && !Fits(item)) return false;
+        if (letter == null) return true;
+        int free = 0, left = item?.Quantity ?? 0;
+        foreach (var slot in PlayerSingleton<PlayerInventory>.Instance.hotbarSlots)
+        {
+            var there = slot.ItemInstance;
+            if (there == null) free++;
+            else if (item != null && there.CanStackWith(item, false)) left -= there.StackLimit - there.Quantity;
+        }
+        int slots = left > 0 ? Mathf.CeilToInt(left / (float)item!.StackLimit) : 0;
+        return free > slots;
+    }
+
     /// <summary>Adds the whole contents to the local player, or nothing.</summary>
     internal static bool TryReceive(Gift g)
+    {
+        if (g.Friend.Length > 0)
+        {
+            var held = g.Cash > 0f ? null : Create(g);
+            if (g.Cash <= 0f && held == null) return false;
+            if (!Fits(g, held)) { Core.Log.Msg($"gifts: {Describe(g)} and the letter do not fit into the inventory"); return false; }
+        }
+        if (!TryReceiveContents(g)) return false;
+        if (g.Friend.Length == 0) return true;
+        var letter = Letter(g);
+        if (letter == null) Core.Log.Warning($"gifts: there is no letter of {g.Friend} to hand out");
+        else PlayerSingleton<PlayerInventory>.Instance.AddItemToInventory(letter);
+        return true;
+    }
+
+    private static bool TryReceiveContents(Gift g)
     {
         if (g.Cash > 0f)
         {
