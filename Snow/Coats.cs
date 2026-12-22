@@ -156,7 +156,13 @@ internal static class Coats
     private static void Blow(Vector3 cam)
     {
 #if DEBUG
-        if (_pushed != null && Time.time < _pushUntil) _pushed.velocity = _pushed.transform.forward * _push + Vector3.up * _pushed.velocity.y;
+        if (_pushed != null && Time.time < _pushUntil)
+        {
+            // Along the ground only: a nose that points up would add to the climb with every frame.
+            var ahead = _pushed.transform.forward;
+            ahead.y = 0f;
+            _pushed.velocity = ahead.normalized * _push + Vector3.up * Mathf.Min(_pushed.velocity.y, 2f);
+        }
 #endif
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
@@ -186,6 +192,7 @@ internal static class Coats
         if (part.Snow == null || part.Car == null) return;
         _block ??= new MaterialPropertyBlock();
         _block.SetFloat("_Shed", part.Car.Shed);
+        _block.SetFloat("_Rides", 1f);
         part.Snow.SetPropertyBlock(_block);
     }
 

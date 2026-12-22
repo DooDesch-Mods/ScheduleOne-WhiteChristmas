@@ -36,7 +36,7 @@ Shader "WhiteChristmas/CoatFar"
         float3 scale = float3(length(unity_ObjectToWorld._m00_m10_m20), length(unity_ObjectToWorld._m01_m11_m21), length(unity_ObjectToWorld._m02_m12_m22));
         float3 os = TransformWorldToObject(ws) * scale;
         float2 q = float2(os.x + 0.37 * os.y, os.z + 0.73 * os.y);
-        return WC_Noise(q * 2.1 + 5.0) * 0.72 + WC_Noise(q * 11.0) * 0.28 + 0.02 - _Shed * 1.04;
+        return WC_Left(q, _Shed);
     }
 
     FragmentOutput Shade(Varyings i)
