@@ -35,6 +35,8 @@ Varyings Vert(Attributes v)
     float2 g = WC_Base(ws.xz, _Layer);
     // Where the snow runs out the sheet dips below the ground, so its border is the line where both meet.
     ws.y = g.x + WC_Thickness(ws.xz, g.y, WC_Pressed(ws.xz), _Layer) - 0.004 + v.positionOS.y * 0.25;
+    // Below the open snow the lower sheet sinks, so that its end stays hidden and a low view meets no gap.
+    if (_Layer > 0.5) ws.y -= 0.035 * (1 - WC_Deck(ws.xz, 0.18));
     o.positionWS = ws;
     o.positionCS = TransformWorldToHClip(ws);
     return o;
@@ -56,10 +58,10 @@ FragmentOutput Shade(Varyings i, out float thick)
     if (_Layer > 0.5)
     {
         // Only below decks; the strip next to them hides where layer 0 climbs up to the deck.
-        float deck = 0;
-        [unroll] for (int k = 0; k < 4; k++)
-            deck = max(deck, -WC_SAMPLE(_WC_LowNear, (xz + float2((k & 1) ? 0.13 : -0.13, (k & 2) ? 0.13 : -0.13) - _WC_NearRect.xy) * _WC_NearRect.w).w);
-        clip(deck - 0.02);
+        float close_ = WC_Deck(xz, 0.18);
+        clip(max(close_, WC_Deck(xz, WC_STRIP)) - 0.02);
+        // Further out it lies on open ground and has to end before a drop like the snow above it.
+        clip(max(close_, WC_Edge(xz).x - WC_LIP));
     }
     // A step in the ground runs through here: the interpolated grid would hang between both levels.
     clip(max(0.3, t * 3.0) - (top - low));

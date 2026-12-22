@@ -58,13 +58,36 @@ internal static class Coats
             if (!s.Coat || s.Renderer == null) continue;
             if (coarse.Contains(s.Renderer.GetInstanceID())) continue;
             if (Covered(s, sky, map.Rect)) { _covered++; continue; }
-            float wide = Mathf.Max(s.Max.x - s.Min.x, s.Max.z - s.Min.z), thin = Mathf.Min(s.Max.x - s.Min.x, s.Max.z - s.Min.z);
-            Add(s.Renderer, (s.Min + s.Max) * 0.5f, wide * 0.7f, wide < 0.8f || thin < 0.2f ? 0 : wide < 4f ? 1 : 2, null);
+            Add(s);
         }
         _coarse = coarse;
         Cars.Clear();
         Moving.Clear();
         _nextCars = 0;
+    }
+
+    private static void Add(HeightMap.Surface s)
+    {
+        float wide = Mathf.Max(s.Max.x - s.Min.x, s.Max.z - s.Min.z), thin = Mathf.Min(s.Max.x - s.Min.x, s.Max.z - s.Min.z);
+        Add(s.Renderer, (s.Min + s.Max) * 0.5f, wide * 0.7f, wide < 0.8f || thin < 0.2f ? 0 : wide < 4f ? 1 : 2, null);
+    }
+
+    /// <summary>Snow for models that the game switched on after the start, all of them below <paramref name="root"/>.</summary>
+    internal static int AddLate(Transform root, List<HeightMap.Surface> surfaces)
+    {
+        HashSet<int> fine = new(), coarse = new();
+        foreach (var group in root.GetComponentsInChildren<LODGroup>()) SplitLevels(group, fine, coarse);
+        coarse.ExceptWith(fine);
+        var known = new HashSet<int>(All.Where(c => c.Renderer != null).Select(c => c.Renderer.GetInstanceID()));
+        int added = 0;
+        foreach (var s in surfaces)
+        {
+            int id = s.Renderer.GetInstanceID();
+            if (!s.Coat || coarse.Contains(id) || known.Contains(id)) continue;
+            Add(s);
+            added++;
+        }
+        return added;
     }
 
     private static readonly HashSet<int> Cars = new();

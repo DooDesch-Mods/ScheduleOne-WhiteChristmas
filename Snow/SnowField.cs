@@ -78,6 +78,8 @@ internal static class SnowField
             Heat.Collect();
             Core.Log.Msg("snow: " + Heat.Describe());
             _ready = true;
+            _rv = null;
+            _nextRv = 0f;
             _tilesAt = Vector3.one * 1e6f;
             Core.Log.Msg($"snow: {summary}; map captured with {draws} draws in {watch.ElapsedMilliseconds} ms");
         }
@@ -100,6 +102,7 @@ internal static class SnowField
 #if DEBUG
         Clock(null);
 #endif
+        WatchRv();
         // The periodic refresh picks up what was built or switched on since.
         if (_painting == null && (_near!.NeedsMove(cam, NearSlack) || Time.unscaledTime > _nextRefresh))
         {
@@ -168,6 +171,41 @@ internal static class SnowField
         return text;
     }
 #endif
+
+    private static Transform? _rv, _wreck;
+    private static bool _wrecked;
+    private static float _nextRv;
+
+    // The game swaps the RV for a wreck when the story blows it up, in a loaded save shortly after the start.
+    private static void WatchRv()
+    {
+        if (Time.unscaledTime < _nextRv || _painting != null) return;
+        _nextRv = Time.unscaledTime + 2f;
+        bool first = _rv == null;
+        if (first)
+        {
+            _rv = Object.FindObjectOfType<Il2CppScheduleOne.Property.RV>()?.transform;
+            _wreck = _rv == null ? null : _rv.Find("Destroyed RV");
+            if (_wreck == null)
+            {
+                Core.Log.Warning("snow: the wreck of the RV was not found, it stays without snow");
+                _nextRv = float.MaxValue;
+                return;
+            }
+        }
+        bool wrecked = _wreck!.gameObject.activeInHierarchy;
+        if (!first && wrecked == _wrecked) return;
+        _wrecked = wrecked;
+        int gone = Surfaces.RemoveAll(s => s.Renderer == null || s.Renderer.transform.IsChildOf(_rv));
+        var judge = new HeightMap.Judge();
+        var now = new List<HeightMap.Surface>();
+        foreach (var r in _rv!.GetComponentsInChildren<MeshRenderer>())
+            if (judge.Look(r) is { } surface) now.Add(surface);
+        Surfaces.AddRange(now);
+        int coats = Coats.AddLate(_rv, now);
+        _nextRefresh = 0f;
+        Core.Log.Msg($"snow: the RV is {(wrecked ? "a wreck" : "whole")}, {gone} models out, {now.Count} in, {coats} new ones carry snow");
+    }
 
     private static System.Collections.IEnumerator Paint(Vector3 cam)
     {

@@ -27,6 +27,7 @@ float _WC_YellowCount;
 
 #define WC_EDGE_RANGE 0.4  // m, the farthest an edge is looked for
 #define WC_LIP 0.17        // m over which snow rounds off towards a drop
+#define WC_STRIP 0.45      // m that the snow below a deck goes on under the open snow next to it
 #define WC_UNDER 1.4       // m that wind blows snow in under a cover
 #define WC_COVERED_MAX 9.5 // m under a cover up to which the ground is known
 
@@ -121,6 +122,18 @@ float WC_Drift(float2 xz)
     float dune = WC_Noise(q * float2(0.22, 0.6) + warp * 2.0);
     float small = WC_Noise(WC_Turn(q) * 0.9 + warp * 3.0);
     return saturate(0.5 + swell * 0.55 + dune * 0.35 + small * 0.12);
+}
+
+// 1 where a bridge deck lies within <reach> metres of a spot, 0 further out.
+float WC_Deck(float2 xz, float reach)
+{
+    float deck = 0;
+    [unroll] for (int k = 0; k < 8; k++)
+    {
+        float a = k * 0.78539816;
+        deck = max(deck, -WC_SAMPLE(_WC_LowNear, (xz + float2(cos(a), sin(a)) * reach - _WC_NearRect.xy) * _WC_NearRect.w).w);
+    }
+    return saturate(deck);
 }
 
 float WC_Round(float x) { x = 1 - saturate(x); return sqrt(saturate(1 - x * x)); }
