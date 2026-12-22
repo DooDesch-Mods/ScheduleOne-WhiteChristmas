@@ -84,6 +84,8 @@ Join the DooDesch Mods Discord: update pings, polls on what comes next, and play
 
 See [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/blob/main/LICENSE.md).
 
+The quest icon uses tree-pine from [Lucide](https://lucide.dev) (ISC License, Copyright (c) Lucide Contributors).
+
 This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).
 
 If you have fun with it, a like on the [Thunderstore page](https://thunderstore.io/c/schedule-i/p/DooDesch/WhiteChristmas/) really helps other people find it (thumbs up next to Download, you need to be logged in) - ty either way, and lemme know if anything breaks or you've got ideas
