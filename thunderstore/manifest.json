@@ -1,0 +1,13 @@
+{
+  "name": "WhiteChristmas",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas",
+  "description": "Hyland Point under deep snow: tracks, snowballs that people throw back, a huge tree with gifts and three small winter quests.",
+  "dependencies": [
+    "LavaGang-MelonLoader-0.7.3",
+    "ifBars-S1API_Forked-3.2.5"
+  ],
+  "contributors": [
+    "DooDesch"
+  ]
+}

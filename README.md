@@ -2,12 +2,16 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/whitechristmas](https://support.doodesch.de/whitechristmas).
 
-> Hyland Point under real snow, with a huge tree in the town centre and people who throw back.
+**Download:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/3502) · [Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/WhiteChristmas/) · [GitHub Releases](https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/releases)
+
+> Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
+
+![White Christmas](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/header.jpg)
 
 ## Snow
 
@@ -53,6 +57,13 @@ Winter runs from December 1 to January 6. In `UserData/MelonPreferences.cfg`, se
 | `SantaHats` | `true` | Hats on townspeople and players |
 | `Music` | `true` | Sleigh bells, the carol and the hour chime |
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Hyland Point under snow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/town.jpg) | ![Gifts under the tree](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/gifts.jpg) |
+| ![A snowball in the hand](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/snowball.jpg) | ![The frozen pond by the campfire](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/pond.jpg) |
+
 ## Requirements
 
 - [MelonLoader](https://melonwiki.xyz/) 0.7.3 or newer
@@ -60,9 +71,19 @@ Winter runs from December 1 to January 6. In `UserData/MelonPreferences.cfg`, se
 
 ## Installation
 
-1. Install MelonLoader and S1API.
-2. Install White Christmas with your mod manager, or put `WhiteChristmas.dll` into the game's `Mods` folder.
-3. In co-op, every player needs the same version.
+Install MelonLoader first. In co-op, every player needs the same version.
+
+### Recommended: Nexus Mods
+
+Install [S1API](https://www.nexusmods.com/schedule1/mods/1634) and [White Christmas](https://www.nexusmods.com/schedule1/mods/3502) with Vortex.
+
+### Thunderstore mod manager
+
+Install White Christmas with r2modman or Gale. S1API comes along.
+
+### Manual
+
+Put `WhiteChristmas.dll` and S1API into the game's `Mods` folder.
 
 Text in English, German, Spanish, French, Italian, Japanese, Portuguese and Chinese.
 
@@ -71,3 +92,15 @@ Text in English, German, Spanish, French, Italian, Japanese, Portuguese and Chin
 - `Snow/` paints the height map and the snow on models, `Snowballs/` holds the hands, balls and items, `Tree/` and `Gifts/` the tree and what lies under it, `Festive/` the lights, hats and sounds.
 - `unity/` builds the shaders and particles into the embedded bundle (`unity/build.ps1`).
 - The Debug build adds the console command `wc help`. `tests/` holds checks that run against a started game.
+
+## Community
+
+[![DooDesch Mods on Discord](https://mods.doodesch.de/img/card.svg)](https://mods.doodesch.de)
+
+Join the DooDesch Mods Discord: update pings, polls on what comes next, and playtests of new mods.
+
+## License
+
+See [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/blob/main/LICENSE.md).
+
+This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).

@@ -35,6 +35,8 @@
     <Melon>$(WorkspaceLibPath)/il2cpp/melonloader</Melon>
   </PropertyGroup>
 
+  <!-- Least versions of the needed mods, from thunderstore/manifest.json. -->
+  <Import Project="$(WorkspaceLibPath)/../build/Requirements.props" Condition="Exists('$(WorkspaceLibPath)/../build/Requirements.props')" />
   <Import Project="$(WorkspaceLibPath)/../build/L10n.props" Condition="Exists('$(WorkspaceLibPath)/../build/L10n.props')" />
 
   <ItemGroup>

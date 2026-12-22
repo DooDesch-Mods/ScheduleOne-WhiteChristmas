@@ -1,0 +1,89 @@
+# White Christmas - Snow, Gifts and Snowball Fights for Schedule I
+
+> 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/whitechristmas](https://support.doodesch.de/whitechristmas).
+
+> Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
+
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
+![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
+[![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
+
+![White Christmas](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/header.jpg)
+
+## Snow
+
+- Deep snow on streets, roofs, cars, trees, bushes and props. Shoes, tyres and loose objects press tracks into it.
+- It stays dry under bridges and roofs, and it melts around fires.
+- Drive, and the snow blows off your car in patches.
+- The sea, the canal and the ponds are frozen. You can walk on them.
+- Mornings stay dark longer and evenings start earlier.
+
+## Snowballs
+
+- Scoop up snow and it goes into your hotbar, ten balls to a slot.
+- Throw one at somebody. Some laugh, some throw back, some run. It does no damage and gives no wanted level.
+- You can also sniff it. Leave the yellow snow alone. Or don't.
+
+## Christmas
+
+- A huge tree stands in the town centre. Your customers and dealers leave gifts under it overnight.
+- Put a packaged product under the tree and it becomes a gift too.
+- Some gifts hold a letter. Hang it on a wall you own.
+- Three small winter quests, fairy lights, santa hats, breath in the cold, sleigh bells.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| G | Pick up snow, hold for more |
+| Left mouse | Hold to wind up, let go to throw |
+| Right mouse | Sniff the ball in your hand |
+
+You need a free hotbar slot for snow and for letters.
+
+## Settings
+
+Winter runs from December 1 to January 6. In `UserData/MelonPreferences.cfg`, section `WhiteChristmas`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `Winter` | `Auto` | `On` is winter all year, `Off` is never |
+| `SnowDepth` | `1` | `0.5` is half as deep, `2` is the most |
+| `Snowfall` | `1` | Share of the falling flakes, `0` to `1` |
+| `SnowballKey` | `G` | Key to pick up snow |
+| `SantaHats` | `true` | Hats on townspeople and players |
+| `Music` | `true` | Sleigh bells, the carol and the hour chime |
+
+## Screenshots
+
+![Hyland Point under snow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/town.jpg)
+
+![Gifts under the tree](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/gifts.jpg)
+
+## Requirements
+
+- [MelonLoader](https://melonwiki.xyz/) 0.7.3 or newer
+- [S1API](https://www.nexusmods.com/schedule1/mods/1634) 3.2.5 or newer
+
+## Installation
+
+1. Install MelonLoader and S1API.
+2. Install White Christmas with your mod manager, or put `WhiteChristmas.dll` into the game's `Mods` folder.
+3. In co-op, every player needs the same version.
+
+Text in English, German, Spanish, French, Italian, Japanese, Portuguese and Chinese.
+
+## Community
+
+[![DooDesch Mods on Discord](https://mods.doodesch.de/img/card.svg)](https://mods.doodesch.de)
+
+Join the DooDesch Mods Discord: update pings, polls on what comes next, and playtests of new mods.
+
+## License
+
+See [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/blob/main/LICENSE.md).
+
+This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).
+
+If you have fun with it, a like on the [Thunderstore page](https://thunderstore.io/c/schedule-i/p/DooDesch/WhiteChristmas/) really helps other people find it (thumbs up next to Download, you need to be logged in) - ty either way, and lemme know if anything breaks or you've got ideas
