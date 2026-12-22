@@ -32,6 +32,14 @@ float WC_Noise(float2 p)
     return lerp(lerp(v[0], v[1], u.x), lerp(v[2], v[3], u.x), u.y);
 }
 
+// What the wind leaves on a car once it has blown off a share (0..1) of the snow: below 0 the spot is bare.
+float WC_Left(float2 p, float share)
+{
+    // The noise gathers around 0; spread evenly, every bit of driving takes about the same amount.
+    float even = smoothstep(-0.5, 0.5, WC_Noise(p * 2.1 + 5.0) * 0.8 + WC_Noise(p * 11.0) * 0.3);
+    return even - lerp(-0.01, 1.01, share);
+}
+
 float2 WC_Turn(float2 p) { return float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); }
 
 // Distance to the nearest cell border (0 on a crack) and the cell's random value.

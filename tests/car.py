@@ -1,5 +1,6 @@
 """Snow flies off a car that drives. Run with a loaded save: python -I tests/car.py <slot>
 Pictures: tests/shots/car_0.png (parked), car_1.png (on the way), car_2.png (after the drive)."""
+import math
 import re
 import subprocess
 import sys
@@ -12,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 S1 = ROOT.parent.parent / 'Workspace' / 'tools' / 'bridge' / 's1.py'
 SLOT = sys.argv[1] if len(sys.argv) > 1 else 'mptest3'
 failed = 0
+last = None
 
 
 def s1(*args):
@@ -26,9 +28,14 @@ def check(name, ok, evidence):
 
 
 def car():
+    global last
     t = s1('run', 'wc cars')
-    m = re.search(r'(\S[^\n]*?) at \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\): (\d+) km/h, (\d+) % blown off, (\d+) parts', t)
-    return (m[1], tuple(float(m[i]) for i in (2, 3, 4)), int(m[5]), int(m[6]), int(m[7])) if m else None
+    found = re.finditer(r'(\S[^\n]*?) at \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\): (\d+) km/h, (\d+) % blown off, (\d+) parts', t)
+    cars = [(m[1], tuple(float(m[i]) for i in (2, 3, 4)), int(m[5]), int(m[6]), int(m[7])) for m in found]
+    # The driven car leaves the player behind, and another one may stand closer. It is the one nearest to where it was.
+    if last: cars = sorted((c for c in cars if c[0] == last[0]), key=lambda c: math.dist(c[1], last[1]))
+    last = cars[0] if cars else last
+    return last
 
 
 def picture(name):
@@ -54,8 +61,8 @@ for i, kmh in enumerate((45, -45, 45, -45, 45)):
         middle = car()
         check('a short drive takes some of it', middle and 5 < middle[3] < 95, middle)
         picture('car_1')
-last = car()
-check('a longer drive clears the car', last and last[3] >= 90, last)
+end = car()
+check('a longer drive clears the car', end and end[3] >= 90, end)
 picture('car_2')
 s1('cam', 'release')
 sys.exit(1 if failed else 0)

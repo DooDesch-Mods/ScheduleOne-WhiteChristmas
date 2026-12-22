@@ -9,6 +9,7 @@ Shader "WhiteChristmas/Coat"
         _Depth ("Thickness in m", Float) = 0.07
         _Flat ("Least height of a normal that carries snow", Float) = 0.58
         _Shed ("Share the wind has blown off", Range(0, 1)) = 0
+        _Rides ("1 on a car, whose snow moves with it", Float) = 0
     }
     HLSLINCLUDE
     #pragma target 4.5
@@ -23,6 +24,7 @@ Shader "WhiteChristmas/Coat"
     float _Depth;
     float _Flat;
     float _Shed;
+    float _Rides;
     CBUFFER_END
 
     struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; };
@@ -35,13 +37,21 @@ Shader "WhiteChristmas/Coat"
         float2 base : TEXCOORD2; // height of the model below, 0 at the foot of a side .. 1 on top
     };
 
-    // What the wind has left on a car, in patches that stay with the car while it moves.
-    float Left(float3 ws)
+    // Where a spot lies in the patterns of the snow, in m. On a car they are fixed to the car, or they would slide over it.
+    float2 Pattern(float3 ws)
     {
+        if (_Rides < 0.5) return ws.xz;
         float3 scale = float3(length(unity_ObjectToWorld._m00_m10_m20), length(unity_ObjectToWorld._m01_m11_m21), length(unity_ObjectToWorld._m02_m12_m22));
         float3 os = TransformWorldToObject(ws) * scale;
-        float2 q = float2(os.x + 0.37 * os.y, os.z + 0.73 * os.y);
-        return WC_Noise(q * 2.1 + 5.0) * 0.72 + WC_Noise(q * 11.0) * 0.28 + 0.02 - _Shed * 1.04;
+        return float2(os.x + 0.37 * os.y, os.z + 0.73 * os.y);
+    }
+
+    // Bumps point along the pattern, so on a car they turn with it.
+    float2 Bump(float2 bump)
+    {
+        if (_Rides < 0.5) return bump;
+        float2 ahead = normalize(unity_ObjectToWorld._m02_m22 + unity_ObjectToWorld._m01_m21 + 1e-5);
+        return float2(ahead.y, -ahead.x) * bump.x + ahead * bump.y;
     }
 
     // Height of the trodden snow in m: the print goes down, its rim stands up.
@@ -54,17 +64,17 @@ Shader "WhiteChristmas/Coat"
     FragmentOutput Shade(Varyings i)
     {
         float3 ws = i.positionWS;
-        if (_Shed > 0.001) clip(Left(ws));
+        if (_Shed > 0.001) clip(WC_Left(Pattern(ws), _Shed));
         clip(WC_Open(float3(ws.x, i.base.x, ws.z)) ? 1 : -1);
         float dist = distance(_WorldSpaceCameraPos, ws);
-        float2 q = WC_Turn(ws.xz);
+        float2 q = WC_Turn(Pattern(ws));
         float3 n = normalize(i.normalWS);
         float2 dune = float2(WC_Noise(q * 1.3), WC_Noise(q * 1.3 + 31.7)) * 0.14;
         float2 grain = float2(WC_Noise(q * 23.0), WC_Noise(q * 23.0 + 91.7)) * 0.10 * saturate(1 - dist / 18.0);
-        n.xz += dune + grain;
+        n.xz += Bump(dune + grain);
         float press = 0;
         // Cars drive away from under their prints, and only a top is stepped on.
-        if (_Shed <= 0.001 && i.base.y > 0.5 && dist < 45)
+        if (_Rides < 0.5 && i.base.y > 0.5 && dist < 45)
         {
             float3 at = float3(ws.x, i.base.x, ws.z);
             press = saturate(WC_PressedAt(at).x);
@@ -77,6 +87,7 @@ Shader "WhiteChristmas/Coat"
         half smoothness = 0.2;
         float sparkle = step(0.988, WC_Hash(floor(q * 90.0))) * saturate(1 - dist / 14.0) * (1 - press);
         float2 tilt = WC_Hash2(floor(q * 90.0) + 3) - 0.5;
+        tilt = Bump(tilt);
         n = normalize(n + float3(tilt.x, 0, tilt.y) * 1.3 * sparkle);
         smoothness = lerp(smoothness, 0.93, sparkle);
 
@@ -134,7 +145,8 @@ Shader "WhiteChristmas/Coat"
             // Thicker in the middle of nowhere, thinner where it is steep.
             float Thick(float3 ws, float steep)
             {
-                return _Depth * _WC_Amount * steep * (1 - 0.75 * _Shed) * (0.8 + 0.45 * WC_Noise(ws.xz * 1.1) + 0.12 * WC_Noise(ws.xz * 5.0));
+                float2 q = Pattern(ws);
+                return _Depth * _WC_Amount * steep * (1 - 0.75 * _Shed) * (0.8 + 0.45 * WC_Noise(q * 1.1) + 0.12 * WC_Noise(q * 5.0));
             }
 
             [maxvertexcount(15)]
