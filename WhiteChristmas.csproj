@@ -1,0 +1,81 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/Hardening.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/Hardening.props')" />
+  <Import Project="$(MSBuildThisFileDirectory)Workspace/build/Hardening.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/Hardening.props')" />
+
+  <!-- CI checks the shared Workspace repo out as a subfolder; unity/ is the bundle project with editor code. -->
+  <ItemGroup>
+    <Compile Remove="Workspace/**/*.cs;unity/**/*.cs;tests/**/*.cs" />
+    <None Remove="unity/**" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/ModVersion.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/ModVersion.props')" />
+  <Import Project="$(MSBuildThisFileDirectory)Workspace/build/ModVersion.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/ModVersion.props')" />
+  <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/GameCompat.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/GameCompat.props')" />
+  <Import Project="$(MSBuildThisFileDirectory)Workspace/build/GameCompat.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/GameCompat.props')" />
+  <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/Deploy.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/Deploy.props')" />
+  <Import Project="$(MSBuildThisFileDirectory)Workspace/build/Deploy.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/Deploy.props')" />
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WhiteChristmas</RootNamespace>
+    <AssemblyName>WhiteChristmas</AssemblyName>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <!-- Never bumped: the release version comes from the tag (-p:Version=X.Y.Z). -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+    <NoWarn>$(NoWarn);MSB3277;MSB3245;CS8600;CS8601;CS8603;CS8604;CS8605;CS8618;CS8625</NoWarn>
+    <DefineConstants>$(DefineConstants);IL2CPP</DefineConstants>
+    <WorkspaceLibPath Condition="'$(WorkspaceLibPath)' == ''">$(MSBuildThisFileDirectory)../Workspace/lib</WorkspaceLibPath>
+    <Game>$(WorkspaceLibPath)/il2cpp/game</Game>
+    <Melon>$(WorkspaceLibPath)/il2cpp/melonloader</Melon>
+  </PropertyGroup>
+
+  <Import Project="$(WorkspaceLibPath)/../build/L10n.props" Condition="Exists('$(WorkspaceLibPath)/../build/L10n.props')" />
+
+  <ItemGroup>
+    <Reference Include="$(Melon)/MelonLoader.dll" Private="false" />
+    <Reference Include="$(Melon)/0Harmony.dll" Private="false" />
+    <Reference Include="$(Melon)/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(Melon)/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(Melon)/Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="$(Melon)/UnityEngine.Il2CppAssetBundleManager.dll" Private="false" />
+    <Reference Include="$(WorkspaceLibPath)/il2cpp/s1api/S1API.Il2Cpp.MelonLoader.dll" Private="false" />
+    <Reference Include="$(Game)/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(Game)/Il2CppSystem.dll" Private="false" />
+    <Reference Include="$(Game)/Il2CppSystem.Core.dll" Private="false" Condition="Exists('$(Game)/Il2CppSystem.Core.dll')" />
+    <Reference Include="$(Game)/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Game)/Il2CppScheduleOne.Core.dll" Private="false" />
+    <Reference Include="$(Game)/Il2CppFishNet.Runtime.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.AIModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.AnimationModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.TerrainModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.VehiclesModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.VFXModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.UIModule.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shaders and particle prefabs, built by unity/build.ps1. -->
+    <EmbeddedResource Include="Assets/whitechristmas" LogicalName="WhiteChristmas.bundle" Condition="Exists('Assets/whitechristmas')" />
+    <!-- Sounds, made by Assets/sounds.py. -->
+    <EmbeddedResource Include="Assets/sounds/*.wav" LogicalName="WhiteChristmas.sounds.%(Filename)" />
+  </ItemGroup>
+
+  <Target Name="PostBuild" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
+    <Exec Condition="Exists('$(ModsDirectory)')"
+          Command="cmd /c if exist &quot;$(ModsDirectory)&quot; copy /Y &quot;$(TargetPath)&quot; &quot;$(ModsDirectory)&quot;"
+          ContinueOnError="true" />
+  </Target>
+
+</Project>

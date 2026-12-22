@@ -1,0 +1,25 @@
+# Build output
+bin/
+obj/
+
+# IDE
+.vs/
+*.user
+*.suo
+
+# Agent / local
+.claude/
+
+# Game deploy target
+Mods/
+
+# OS
+Thumbs.db
+.DS_Store
+unity/Library/
+unity/Logs/
+unity/Temp/
+unity/UserSettings/
+unity/AssetBundlesOut/
+unity/*.log
+tests/*.log
