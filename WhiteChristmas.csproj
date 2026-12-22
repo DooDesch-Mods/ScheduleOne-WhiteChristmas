@@ -63,6 +63,7 @@
     <Reference Include="$(Game)/UnityEngine.VFXModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.UI.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.TextMeshPro.dll" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

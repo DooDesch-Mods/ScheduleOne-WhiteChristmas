@@ -1,0 +1,229 @@
+// Works out where snow blows in under roofs and bridges. State texture: R = height, G = road, B = metres under cover.
+// Open texels start at 0 and pass their snow on to covered neighbours of the same level; walls stop it.
+Shader "Hidden/WhiteChristmas/Under"
+{
+    HLSLINCLUDE
+    #pragma target 4.5
+    #include "UnityCG.cginc"
+
+    float4 _WC_CapRect;   // originX, originZ, size, 1/size
+    float4 _WC_CapY;
+    float _WC_CapRoad;
+    sampler2D _WC_Raw;    // height seen from the sky, road
+    sampler2D _WC_Guess;  // lowest open height nearby: about where the ground under a cover is
+    sampler2D _WC_Peel;   // the ground under covers
+    sampler2D _WC_Walls;
+    sampler2D _MainTex;
+    float4 _WC_Step;      // 1/resolution, texel in m, 1 = go through walls, distance to write or 0 to add up
+
+    #define WC_HEAT_MAX 64
+    float4 _WC_Heat[WC_HEAT_MAX];   // position, radius
+    float4 _WC_HeatY[WC_HEAT_MAX];  // lowest and highest ground it reaches, strength
+    float _WC_HeatCount;
+
+    #define WC_NOTHING -1000.0
+
+    float4 ClipFromUv(float2 uv, float depth) { return float4(uv.x * 2 - 1, 1 - uv.y * 2, depth, 1); }
+    float DepthOf(float y) { return saturate((y - _WC_CapY.x) / (_WC_CapY.y - _WC_CapY.x)); }
+    float2 At(sampler2D t, float2 uv) { return tex2Dlod(t, float4(uv, 0, 0)).xy; }
+
+    struct FullIn { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
+    struct FullOut { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+    FullOut FullVert(FullIn v) { FullOut o; o.pos = ClipFromUv(v.uv, 0.5); o.uv = v.uv; return o; }
+
+    void KeepOnlyCoveredGround(float2 uv, float y)
+    {
+        if (y > At(_WC_Raw, uv).x - 0.2 || y > At(_WC_Guess, uv).x + 1.0) discard;
+    }
+    ENDHLSL
+
+    SubShader
+    {
+        Cull Off
+
+        Pass // 0: the ground under a cover, from meshes
+        {
+            ZWrite On
+            ZTest LEqual
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            struct v2f { float4 pos : SV_POSITION; float3 data : TEXCOORD0; float up : TEXCOORD1; };
+            v2f vert(float4 vertex : POSITION, float3 normal : NORMAL)
+            {
+                v2f o;
+                float3 w = mul(unity_ObjectToWorld, float4(vertex.xyz, 1)).xyz;
+                float2 uv = (w.xz - _WC_CapRect.xy) * _WC_CapRect.w;
+                o.pos = ClipFromUv(uv, DepthOf(w.y));
+                o.data = float3(uv, w.y);
+                o.up = UnityObjectToWorldNormal(normal).y;
+                return o;
+            }
+            float4 frag(v2f i) : SV_Target
+            {
+                if (i.up < 0.2) discard;
+                KeepOnlyCoveredGround(i.data.xy, i.data.z);
+                return float4(i.data.z, _WC_CapRoad, 0, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass // 1: the ground under a cover, from the terrain
+        {
+            ZWrite On
+            ZTest LEqual
+            HLSLPROGRAM
+            #pragma vertex FullVert
+            #pragma fragment frag
+            sampler2D _WC_TerrainHeight;
+            float4 _WC_TerrainPos;
+            float4 _WC_TerrainSize;
+            float4 frag(FullOut i, out float depth : SV_Depth) : SV_Target
+            {
+                float2 xz = _WC_CapRect.xy + i.uv * _WC_CapRect.z;
+                float2 t = (xz - _WC_TerrainPos.xz) / _WC_TerrainSize.xz;
+                if (any(t < 0) || any(t > 1)) discard;
+                float res = _WC_TerrainSize.w;
+                float h = tex2Dlod(_WC_TerrainHeight, float4((t * (res - 1) + 0.5) / res, 0, 0)).r * _WC_TerrainSize.y * (65535.0 / 32766.0) + _WC_TerrainPos.y;
+                KeepOnlyCoveredGround(i.uv, h);
+                depth = DepthOf(h);
+                return float4(h, 0, 0, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass // 2: walls, cut at knee height; seen from above they would have no area
+        {
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma require geometry
+            #pragma vertex vert
+            #pragma geometry geom
+            #pragma fragment frag
+            struct v2g { float3 w : TEXCOORD0; };
+            struct g2f { float4 pos : SV_POSITION; };
+            v2g vert(float4 vertex : POSITION)
+            {
+                v2g o;
+                o.w = mul(unity_ObjectToWorld, float4(vertex.xyz, 1)).xyz;
+                return o;
+            }
+            [maxvertexcount(4)]
+            void geom(triangle v2g v[3], inout TriangleStream<g2f> stream)
+            {
+                float2 centre = (v[0].w.xz + v[1].w.xz + v[2].w.xz) / 3;
+                float2 uv = (centre - _WC_CapRect.xy) * _WC_CapRect.w;
+                bool draw = all(uv > -0.2) && all(uv < 1.2);
+                float cut = At(_WC_Guess, saturate(uv)).x + 0.6;
+                float2 p[2] = { float2(0, 0), float2(0, 0) };
+                int n = 0;
+                [unroll] for (int k = 0; k < 3; k++)
+                {
+                    float3 a = v[k].w, b = v[k == 2 ? 0 : k + 1].w;
+                    if ((a.y > cut) != (b.y > cut) && n < 2) { p[n] = lerp(a.xz, b.xz, (cut - a.y) / (b.y - a.y)); n++; }
+                }
+                float2 along = p[1] - p[0];
+                float len = length(along);
+                draw = draw && n == 2 && len > 0.02;
+                along = len > 0.0001 ? along / len : float2(1, 0);
+                float half_ = _WC_Step.y * 0.75;
+                float2 side = float2(along.y, -along.x) * half_;
+                p[0] -= along * half_; p[1] += along * half_;
+                float2 c[4] = { p[0] - side, p[0] + side, p[1] - side, p[1] + side };
+                [unroll] for (int j = 0; j < 4; j++)
+                {
+                    if (!draw) break;
+                    g2f o = (g2f)0;
+                    o.pos = ClipFromUv((c[j] - _WC_CapRect.xy) * _WC_CapRect.w, 0.5);
+                    stream.Append(o);
+                }
+            }
+            float4 frag(g2f i) : SV_Target { return 1; }
+            ENDHLSL
+        }
+
+        Pass // 3: start
+        {
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex FullVert
+            #pragma fragment frag
+            float4 frag(FullOut i) : SV_Target { return float4(At(_WC_Raw, i.uv), 0, 1); }
+            ENDHLSL
+        }
+
+        Pass // 4: one step further in
+        {
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex FullVert
+            #pragma fragment frag
+            float4 frag(FullOut i) : SV_Target
+            {
+                float4 me = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
+                float2 raw = At(_WC_Raw, i.uv), under = At(_WC_Peel, i.uv);
+                bool through = _WC_Step.z > 0.5;
+                for (int k = 0; k < 9; k++)
+                {
+                    if (k == 4) continue;
+                    float2 o = float2(k % 3 - 1, k / 3 - 1);
+                    float2 uv = i.uv + o * _WC_Step.x;
+                    if (any(uv < 0) || any(uv > 1)) continue;
+                    if (!through && At(_WC_Walls, uv).x > 0.5) continue;
+                    float4 s = tex2Dlod(_MainTex, float4(uv, 0, 0));
+                    float way = _WC_Step.w > 0 ? _WC_Step.w : s.z + length(o) * _WC_Step.y;
+                    if (me.z <= 0)
+                    {
+                        if (raw.x - s.x < 0.22) continue; // open ground, it has its own snow
+                        if (through) me = float4(s.xy, way, 1);
+                        else if (abs(under.x - s.x) < 0.3) me = float4(under, way, 1);
+                    }
+                    else if (!through && abs(me.x - s.x) < 0.3) me.z = min(me.z, way);
+                }
+                return me;
+            }
+            ENDHLSL
+        }
+
+        Pass // 5: edges and heat: R = m to a drop, G = melted, B = m to something higher
+        {
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex FullVert
+            #pragma fragment frag
+            #define RANGE 0.4
+            float4 frag(FullOut i) : SV_Target
+            {
+                float h = At(_WC_Raw, i.uv).x, low = RANGE, high = RANGE;
+                for (int d = 0; d < 16; d++)
+                {
+                    float a = d * 0.39269908;
+                    float2 dir = float2(cos(a), sin(a));
+                    for (int k = 1; k <= 7; k++)
+                    {
+                        float m = k * RANGE / 7.0;
+                        float s = At(_WC_Raw, i.uv + dir * m * _WC_CapRect.w).x;
+                        if (h - s > 0.2 + 1.2 * m) low = min(low, m - RANGE / 7.0);
+                        if (s - h > 0.2 + 1.2 * m) high = min(high, m - RANGE / 7.0);
+                    }
+                }
+                float2 xz = _WC_CapRect.xy + i.uv * _WC_CapRect.z;
+                float melted = 0;
+                int count = (int)_WC_HeatCount;
+                for (int j = 0; j < count; j++)
+                {
+                    float4 heat = _WC_Heat[j], reach = _WC_HeatY[j];
+                    if (h < reach.x || h > reach.y) continue;
+                    float r = distance(xz, heat.xz) / heat.w;
+                    melted = max(melted, reach.z * saturate(1.4 - r * 1.4));
+                }
+                return float4(low, melted, high, 1);
+            }
+            ENDHLSL
+        }
+    }
+}

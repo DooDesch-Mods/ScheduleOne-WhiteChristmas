@@ -1,0 +1,53 @@
+#ifndef WC_NOISE_INCLUDED
+#define WC_NOISE_INCLUDED
+
+// Integer hash: float hashes based on frac() repeat visibly at map coordinates.
+float WC_Hash(float2 cell)
+{
+    uint2 q = uint2(int2(floor(cell))) * uint2(1597334677u, 3812015801u);
+    uint n = (q.x ^ q.y) * 1597334677u;
+    n ^= n >> 15; n *= 2246822519u; n ^= n >> 13;
+    return n * (1.0 / 4294967295.0);
+}
+
+float2 WC_Hash2(float2 cell) { return float2(WC_Hash(cell), WC_Hash(cell + float2(4711, 917))); }
+
+// Gradient noise, about -0.7..0.7, without the grid look of value noise.
+float WC_Noise(float2 p)
+{
+    float2 i = floor(p), f = p - i;
+    float2 u = f * f * f * (f * (f * 6 - 15) + 10);
+    float v[4];
+    [unroll] for (int k = 0; k < 4; k++)
+    {
+        float2 c = float2(k & 1, k >> 1);
+        float a = WC_Hash(i + c) * 6.2831853;
+        v[k] = dot(float2(cos(a), sin(a)), f - c);
+    }
+    return lerp(lerp(v[0], v[1], u.x), lerp(v[2], v[3], u.x), u.y);
+}
+
+float2 WC_Turn(float2 p) { return float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); }
+
+// Distance to the nearest cell border (0 on a crack) and the cell's random value.
+float2 WC_Cracks(float2 p)
+{
+    float2 i = floor(p), f = p - i, nearest = 0, toNearest = 0;
+    float best = 8, id = 0;
+    int x, y;
+    [unroll] for (y = -1; y <= 1; y++) [unroll] for (x = -1; x <= 1; x++)
+    {
+        float2 g = float2(x, y), r = g + WC_Hash2(i + g) - f;
+        float d = dot(r, r);
+        if (d < best) { best = d; nearest = g; toNearest = r; id = WC_Hash(i + g + 31); }
+    }
+    float border = 8;
+    [unroll] for (y = -2; y <= 2; y++) [unroll] for (x = -2; x <= 2; x++)
+    {
+        float2 g = nearest + float2(x, y), r = g + WC_Hash2(i + g) - f, d = r - toNearest;
+        if (dot(d, d) > 0.0001) border = min(border, dot(0.5 * (toNearest + r), normalize(d)));
+    }
+    return float2(border, id);
+}
+
+#endif

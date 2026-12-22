@@ -1,0 +1,163 @@
+using DooDesch.Localization;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Il2CppScheduleOne.UI;
+using Il2CppTMPro;
+using UnityEngine.UI;
+using WhiteChristmas.Net;
+
+namespace WhiteChristmas.Snowballs;
+
+/// <summary>What the player sees and feels: hit calls with a streak at the crosshair, and snow in the face when hit.</summary>
+internal static class Feedback
+{
+    private const float StreakSeconds = 6f;
+
+    private sealed class Flake
+    {
+        internal RectTransform Rect = null!;
+        internal Image Image = null!;
+        internal float Born, Life, Slide, Alpha;
+    }
+
+    private static GameObject? _root;
+    private static TextMeshProUGUI? _call;
+    private static float _callBorn = -10f, _lastHit = -100f;
+    private static int _streak;
+    private static readonly List<Flake> Lens = new();
+    private static Sprite? _blot;
+
+    internal static void Begin()
+    {
+        Balls.Struck += OnPlayerStruck;
+        var canvas = Singleton<HUD>.Instance.canvas;
+        _root = new GameObject("WhiteChristmas Feedback");
+        var rect = _root.AddComponent<RectTransform>();
+        rect.SetParent(canvas.transform, false);
+        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        rect.SetAsFirstSibling();
+
+        var go = new GameObject("call");
+        var r = go.AddComponent<RectTransform>();
+        r.SetParent(rect, false);
+        r.anchoredPosition = new Vector2(0, 92);
+        r.sizeDelta = new Vector2(900, 90);
+        _call = go.AddComponent<TextMeshProUGUI>();
+        _call.font = Singleton<HUD>.Instance.selectedItemLabel.font;
+        _call.fontSize = 34;
+        _call.fontStyle = FontStyles.Bold;
+        _call.alignment = TextAlignmentOptions.Center;
+        _call.raycastTarget = false;
+        _call.text = "";
+    }
+
+    /// <summary>The local player hit somebody.</summary>
+    internal static void Hit(bool head)
+    {
+        _streak = Time.time - _lastHit < StreakSeconds ? _streak + 1 : 1;
+        _lastHit = Time.time;
+        string text = head ? L10n.T("Right in the face!") : L10n.T("Hit!");
+        if (_streak > 1) text += "  x" + _streak;
+        Say(text, head ? new Color(1f, 0.82f, 0.35f) : new Color(0.86f, 0.94f, 1f));
+        if (head || _streak > 2) Sounds.Play("ding", null, 0.4f, 0.9f + 0.09f * Mathf.Min(_streak, 8));
+        PlayerSingleton<PlayerCamera>.Instance.StartCameraShake(head ? 0.22f : 0.12f, 0.12f);
+    }
+
+    internal static void Say(string text) => Say(text, new Color(0.86f, 0.94f, 1f));
+
+    private static void Say(string text, Color colour)
+    {
+        if (_call == null) return;
+        _call.text = text;
+        _call.color = colour;
+        _callBorn = Time.time;
+    }
+
+    private static void OnPlayerStruck(Balls.PlayerHit hit)
+    {
+        if (hit.Peer >= 0 && hit.Npc < 0 && hit.Peer == Bus.LocalPeer) Hit(hit.Head);
+        if (hit.Victim != Bus.LocalPeer) return;
+        var cam = PlayerSingleton<PlayerCamera>.Instance;
+        cam.StartCameraShake(hit.Head ? 0.8f : 0.45f, 0.3f);
+        cam.JoltCamera();
+        Sounds.PlayAny("splat", 3, null, 0.8f);
+        // Only snow from the front lands on the eyes.
+        bool front = Vector3.Dot(new Vector3(hit.Dx, hit.Dy, hit.Dz), cam.transform.forward) < 0.2f;
+        if (front) Blind(hit.Head ? 9 : 4);
+    }
+
+    private static void Blind(int blots)
+    {
+        if (_root == null) return;
+        for (int i = 0; i < blots; i++)
+        {
+            var go = new GameObject("snow on the eyes");
+            var r = go.AddComponent<RectTransform>();
+            r.SetParent(_root.transform, false);
+            r.anchorMin = r.anchorMax = new Vector2(Random.Range(0.08f, 0.92f), Random.Range(0.12f, 0.95f));
+            float s = Random.Range(160f, 520f);
+            r.sizeDelta = new Vector2(s, s * Random.Range(0.75f, 1.15f));
+            r.localRotation = Quaternion.Euler(0, 0, Random.Range(0f, 360f));
+            var image = go.AddComponent<Image>();
+            image.sprite = _blot != null ? _blot : _blot = Blot();
+            image.raycastTarget = false;
+            Lens.Add(new Flake { Rect = r, Image = image, Born = Time.time, Life = Random.Range(1.8f, 3.6f), Slide = Random.Range(12f, 60f), Alpha = Random.Range(0.75f, 0.97f) });
+        }
+    }
+
+    // A clump of snow pressed against the eye: solid in the middle, crumbs around it.
+    private static Sprite Blot()
+    {
+        const int n = 160;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Il2CppStructArray<Color32>(n * n);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2 - 1, v = (y + 0.5f) / n * 2 - 1;
+                float d = Mathf.Sqrt(u * u + v * v);
+                float edge = Mathf.PerlinNoise(u * 2.6f + 7, v * 2.6f + 3) * 0.5f + Mathf.PerlinNoise(u * 9f + 17, v * 9f + 31) * 0.28f;
+                float a = Mathf.SmoothStep(0, 1, Mathf.Clamp01((0.42f + edge - d) / 0.22f)) * Mathf.Clamp01((1f - d) * 6f);
+                float shade = 0.86f + 0.14f * Mathf.PerlinNoise(u * 6f + 50, v * 6f + 60);
+                pixels[y * n + x] = new Color(shade * 0.95f, shade * 0.98f, 1f, a);
+            }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, false);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
+    }
+
+    internal static void Tick()
+    {
+        if (_call != null)
+        {
+            float t = Time.time - _callBorn;
+            float pop = t < 0.12f ? Mathf.Lerp(0.6f, 1.25f, t / 0.12f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((t - 0.12f) / 0.12f));
+            _call.transform.localScale = Vector3.one * pop;
+            _call.alpha = 1f - Mathf.Clamp01((t - 0.9f) / 0.35f);
+        }
+        for (int i = Lens.Count - 1; i >= 0; i--)
+        {
+            var f = Lens[i];
+            float t = (Time.time - f.Born) / f.Life;
+            if (f.Rect == null || t >= 1f)
+            {
+                if (f.Rect != null) Object.Destroy(f.Rect.gameObject);
+                Lens.RemoveAt(i);
+                continue;
+            }
+            f.Rect.anchoredPosition += Vector2.down * f.Slide * t * Time.deltaTime;
+            f.Image.color = new Color(1, 1, 1, f.Alpha * (1f - t * t));
+        }
+    }
+
+    internal static void End()
+    {
+        Balls.Struck -= OnPlayerStruck;
+        Lens.Clear();
+        if (_root != null) Object.Destroy(_root);
+        _root = null;
+        _call = null;
+    }
+}

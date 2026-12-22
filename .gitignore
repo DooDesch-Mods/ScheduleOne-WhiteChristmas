@@ -23,3 +23,4 @@ unity/UserSettings/
 unity/AssetBundlesOut/
 unity/*.log
 tests/*.log
+tests/shots/

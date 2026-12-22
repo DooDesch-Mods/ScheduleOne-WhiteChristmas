@@ -10,22 +10,33 @@ namespace WhiteChristmas.Snow;
 /// </summary>
 internal static class Tracks
 {
-    private const int Resolution = 2048;
-    private const float Size = 112f;
-    private const float Slack = 10f;
+    private const float Slack = 6f;
     /// <summary>Minutes until light snowfall has closed a track; a blizzard is about three times as fast.</summary>
-    private const float RefillMinutes = 7f;
-    private const float WalkerRange = 48f, WheelRange = 52f;
+    private const float RefillMinutes = 9f;
+    private const float WalkerRange = 60f, WheelRange = 72f;
+    /// <summary>Metres a wheel carries snow along after it has left it.</summary>
+    private const float CarryMetres = 11f;
 
-    internal const float Texel = Size / Resolution;
+    internal const float Texel = 40f / 2048f;
 
-    private enum Kind { Shoe = 0, Tyre = 1, Dent = 2 }
+    private enum Kind { Shoe = 0, Tyre = 1, Dent = 2, Carried = 3 }
 
-    private static RenderTexture? _front, _back;
+    /// <summary>One texture of tracks that follows the camera. Near is fine enough for a boot, far remembers whole streets.</summary>
+    private sealed class Sheet
+    {
+        internal readonly string Name;
+        internal readonly int Resolution;
+        internal readonly float Size;
+        internal RenderTexture? Front, Back;
+        internal Vector2 Origin;
+        internal bool Placed;
+        internal Vector4 Rect => new(Origin.x, Origin.y, Size, 1f / Size);
+        internal Sheet(string name, int resolution, float size) { Name = name; Resolution = resolution; Size = size; }
+    }
+
+    private static readonly Sheet Near = new("Near", 2048, 40f), Far = new("Far", 1536, 150f);
     private static Material? _mat;
     private static Mesh? _mesh;
-    private static Vector2 _origin;
-    private static bool _placed;
     private static float _nextFill, _lastFill, _nextScan;
 
     private static readonly List<Vector3> Verts = new();
@@ -42,6 +53,7 @@ internal static class Tracks
         internal float Since;
         internal bool Left;
         internal bool Seen;
+        internal float Snow;
     }
 
     private sealed class Tyre
@@ -50,6 +62,8 @@ internal static class Tracks
         internal Vector3 Last;
         internal bool HasLast;
         internal float Along;
+        internal float Snow, NextLook;
+        internal bool Open;
     }
 
     private sealed class Car
@@ -70,21 +84,20 @@ internal static class Tracks
     internal static void Begin()
     {
         _mat = Bundle.Material("Hidden/WhiteChristmas/Track");
-        _front = Make(); _back = Make();
+        foreach (var sheet in new[] { Near, Far })
+        {
+            sheet.Front = Make(sheet); sheet.Back = Make(sheet);
+            sheet.Placed = false;
+        }
         _mesh = Shapes.Keep(new Mesh(), "stamps");
         _mesh.MarkDynamic();
-        _placed = false;
         _lastFill = Time.time;
         _nextScan = 0;
     }
 
-    private static RenderTexture Make()
+    private static RenderTexture Make(Sheet sheet)
     {
-        var rt = new RenderTexture(Resolution, Resolution, 0, RenderTextureFormat.RGHalf, RenderTextureReadWrite.Linear)
-        {
-            name = "WC_Track", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
-        };
-        rt.Create();
+        var rt = HeightMap.Make("track " + sheet.Name, sheet.Resolution, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBHalf);
         var cmd = new CommandBuffer();
         cmd.SetRenderTarget(new RenderTargetIdentifier(rt));
         cmd.ClearRenderTarget(false, true, Color.clear);
@@ -97,43 +110,63 @@ internal static class Tracks
     {
         if (!SnowField.Ready) return;
         Vector3 cam = PlayerSingleton<PlayerCamera>.Instance.transform.position;
-        Follow(cam);
+        float fill = 0;
+        if (Time.time >= _nextFill)
+        {
+            _nextFill = Time.time + 1f;
+            fill = (Time.time - _lastFill) / (RefillMinutes * 60f) * Mathf.Lerp(0.6f, 2f, Snowfall.Strength);
+            _lastFill = Time.time;
+        }
+        // Near first: what comes into its square is read from the far sheet.
+        Follow(Near, cam, fill, Far);
+        Follow(Far, cam, fill, null);
         if (Time.unscaledTime >= _nextScan) { _nextScan = Time.unscaledTime + 0.5f; Scan(cam); }
         foreach (var w in Walkers.Values) Walk(w);
         foreach (var c in Cars.Values) Drive(c);
         Flush();
-        Shader.SetGlobalTexture("_WC_Track", _front!);
-        Shader.SetGlobalVector("_WC_TrackRect", new Vector4(_origin.x, _origin.y, Size, 1f / Size));
+        Shader.SetGlobalTexture("_WC_TrackNear", Near.Front!);
+        Shader.SetGlobalTexture("_WC_TrackFar", Far.Front!);
+        Shader.SetGlobalVector("_WC_TrackNearRect", Near.Rect);
+        Shader.SetGlobalVector("_WC_TrackFarRect", Far.Rect);
     }
 
     /// <summary>A round dent, for snowballs, scoops and bodies. <paramref name="depth"/> is 0..1 of the snow's depth.</summary>
     internal static void Dent(Vector3 at, float radius, float depth, float rim) =>
         Quad(at, Vector3.forward, radius * 1.4f, radius * 1.4f, Kind.Dent, depth, rim, 0, 0);
 
-    // Keeps the texture under the camera, and lets the snow that fell meanwhile close the tracks.
-    private static void Follow(Vector3 cam)
+    // Keeps a sheet under the camera, and lets the snow that fell meanwhile close the tracks.
+    private static void Follow(Sheet sheet, Vector3 cam, float fill, Sheet? wider)
     {
-        var want = new Vector2(Snap(cam.x - Size * 0.5f), Snap(cam.z - Size * 0.5f));
-        bool move = !_placed || Mathf.Abs(want.x - _origin.x) > Slack || Mathf.Abs(want.y - _origin.y) > Slack;
-        if (!move && Time.time < _nextFill) return;
-        _nextFill = Time.time + 1f;
-        float fill = (Time.time - _lastFill) / (RefillMinutes * 60f) * Mathf.Lerp(0.6f, 2f, Snowfall.Strength);
-        _lastFill = Time.time;
-        if (!_placed) { _origin = want; _placed = true; }
-        Vector2 shift = move ? (want - _origin) / Size : Vector2.zero;
-        if (move) _origin = want;
+        float texel = sheet.Size / sheet.Resolution;
+        var want = new Vector2(Snap(cam.x - sheet.Size * 0.5f, texel), Snap(cam.z - sheet.Size * 0.5f, texel));
+        bool move = !sheet.Placed || Mathf.Abs(want.x - sheet.Origin.x) > Slack || Mathf.Abs(want.y - sheet.Origin.y) > Slack;
+        if (!move && fill <= 0) return;
+        if (!sheet.Placed) { sheet.Origin = want; sheet.Placed = true; }
+        Vector2 shift = move ? (want - sheet.Origin) / sheet.Size : Vector2.zero;
+        if (move) sheet.Origin = want;
 
         var cmd = new CommandBuffer { name = "WC track scroll" };
-        cmd.SetRenderTarget(new RenderTargetIdentifier(_back!));
-        cmd.SetGlobalTexture("_MainTex", new RenderTargetIdentifier(_front!));
-        cmd.SetGlobalVector("_WC_Scroll", new Vector4(shift.x, shift.y, fill, 0));
+        cmd.SetRenderTarget(new RenderTargetIdentifier(sheet.Back!));
+        cmd.SetGlobalTexture("_MainTex", new RenderTargetIdentifier(sheet.Front!));
+        bool widerReady = wider != null && wider.Placed;
+        cmd.SetGlobalVector("_WC_Scroll", new Vector4(shift.x, shift.y, fill, widerReady ? 1 : 0));
+        cmd.SetGlobalVector("_WC_NewRect", sheet.Rect);
+        cmd.SetGlobalTexture("_WC_Wider", new RenderTargetIdentifier(widerReady ? wider!.Front! : sheet.Front!));
+        cmd.SetGlobalVector("_WC_WiderRect", widerReady ? wider!.Rect : sheet.Rect);
         cmd.DrawMesh(Shapes.FullScreen, Matrix4x4.identity, _mat!, 0, 0);
         Graphics.ExecuteCommandBuffer(cmd);
         cmd.Release();
-        (_front, _back) = (_back, _front);
+        (sheet.Front, sheet.Back) = (sheet.Back, sheet.Front);
     }
 
-    private static float Snap(float v) => Mathf.Round(v / Texel) * Texel;
+    private static float Snap(float v, float texel) => Mathf.Round(v / texel) * texel;
+
+    /// <summary>Whether the sky is open above a point, so snow lies there.</summary>
+    internal static bool UnderOpenSky(Vector3 at) =>
+        !Physics.Raycast(at + Vector3.up * 1.2f, Vector3.up, 60f, SkyMask, QueryTriggerInteraction.Ignore);
+
+    private static int _skyMask;
+    private static int SkyMask => _skyMask != 0 ? _skyMask : _skyMask = LayerMask.GetMask("Default", "Terrain");
 
     private static void Scan(Vector3 cam)
     {
@@ -214,7 +247,13 @@ internal static class Tracks
         Vector3 dir = new Vector3(step.x, 0, step.z).normalized;
         Vector3 side = new Vector3(dir.z, 0, -dir.x) * (w.Left ? -0.11f : 0.11f);
         Vector3 foot = FeetOf(w, at) + side;
-        Quad(foot, dir, 0.085f, 0.165f, Kind.Shoe, 0.92f, 0.55f, 0, 0);
+        Boot(foot, dir, Mathf.Clamp01((speed - 1.2f) / 5f));
+        if (UnderOpenSky(foot)) w.Snow = 1f;
+        else if (w.Snow > 0.05f)
+        {
+            Quad(foot, dir, 0.13f, 0.2f, Kind.Carried, w.Snow, 0, 0, 0);
+            w.Snow *= 0.72f;
+        }
         Stepped?.Invoke(foot, w.Player != null && w.Player == Player.Local);
     }
 
@@ -237,9 +276,27 @@ internal static class Tracks
             Vector3 dir = d / len, mid = (at + t.Last) * 0.5f;
             Quad(mid, dir, 0.2f, len * 0.5f + 0.01f, Kind.Tyre, 1f, 0.75f, t.Along, t.Along + len);
             t.Along = (t.Along + len) % 32f;
+            if (Time.time >= t.NextLook) { t.NextLook = Time.time + 0.15f; t.Open = UnderOpenSky(at); }
+            if (t.Open) t.Snow = 1f;
+            else if (t.Snow > 0.02f)
+            {
+                Vector3 jitter = new Vector3(dir.z, 0, -dir.x) * Random.Range(-0.08f, 0.08f);
+                Quad(mid + jitter, dir, 0.24f, len * 0.5f + 0.12f, Kind.Carried, t.Snow, 0, 0, 0);
+                t.Snow = Mathf.Max(0, t.Snow - len / CarryMetres);
+            }
             Rolled?.Invoke(at, dir, len / Mathf.Max(Time.deltaTime, 0.001f));
             t.Last = at;
         }
+    }
+
+    /// <summary>A boot print with the trough the foot drags; <paramref name="run"/> is 0 walking to 1 sprinting.</summary>
+    private static void Boot(Vector3 at, Vector3 dir, float run)
+    {
+        const float halfWidth = 0.3f, halfLength = 0.62f, back = -0.12f;
+        int i = Verts.Count;
+        Quad(at + dir * back, dir, halfWidth, halfLength, Kind.Shoe, 0.96f, 1f, run * 64f, run * 64f);
+        // The shader draws a boot in metres.
+        for (int k = 0; k < 4; k++) Uvs[i + k] = new Vector2(Uvs[i + k].x * halfWidth, Uvs[i + k].y * halfLength + back);
     }
 
     private static void Quad(Vector3 at, Vector3 dir, float halfWidth, float halfLength, Kind kind, float depth, float rim, float from, float to)
@@ -263,22 +320,29 @@ internal static class Tracks
         _mesh.colors = Cols.ToArray();
         _mesh.triangles = Tris.ToArray();
         var cmd = new CommandBuffer { name = "WC track stamps" };
-        cmd.SetRenderTarget(new RenderTargetIdentifier(_front!));
-        cmd.SetGlobalVector("_WC_StampRect", new Vector4(_origin.x, _origin.y, Size, 1f / Size));
-        cmd.DrawMesh(_mesh, Matrix4x4.identity, _mat!, 0, 1);
+        foreach (var sheet in new[] { Near, Far })
+        {
+            cmd.SetRenderTarget(new RenderTargetIdentifier(sheet.Front!));
+            cmd.SetGlobalVector("_WC_StampRect", sheet.Rect);
+            cmd.DrawMesh(_mesh, Matrix4x4.identity, _mat!, 0, 1);
+        }
         Graphics.ExecuteCommandBuffer(cmd);
         cmd.Release();
         Verts.Clear(); Uvs.Clear(); Cols.Clear(); Tris.Clear();
     }
 
-    internal static string Describe() => $"{Walkers.Count} walkers, {Cars.Count} cars, origin {_origin}";
+    internal static string Describe() => $"{Walkers.Count} walkers, {Cars.Count} cars, origin {Near.Origin}";
 
     internal static void End()
     {
         Walkers.Clear(); Cars.Clear();
         Verts.Clear(); Uvs.Clear(); Cols.Clear(); Tris.Clear();
-        foreach (var rt in new[] { _front, _back }) if (rt != null) { rt.Release(); Object.Destroy(rt); }
-        _front = _back = null;
+        foreach (var sheet in new[] { Near, Far })
+        {
+            HeightMap.Drop(sheet.Front, sheet.Back);
+            sheet.Front = sheet.Back = null;
+            sheet.Placed = false;
+        }
         if (_mesh != null) Object.Destroy(_mesh);
         _mesh = null;
     }

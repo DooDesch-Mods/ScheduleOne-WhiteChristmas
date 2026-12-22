@@ -6,6 +6,7 @@ global using Random = UnityEngine.Random;
 
 using MelonLoader;
 using WhiteChristmas.Snow;
+using WhiteChristmas.Snowballs;
 
 [assembly: MelonInfo(typeof(WhiteChristmas.Core), "White Christmas", DooDesch.ModVersion.Current, "DooDesch", "https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas")]
 [assembly: MelonGame("TVGS", "Schedule I")]
@@ -43,12 +44,22 @@ public sealed class Core : MelonMod
     {
         Log = LoggerInstance;
         Season.Init();
+        Hands.Init();
 #if DEBUG
         Debugging.DevConsole.Init();
 #endif
         Register("net", Net.Bus.Begin, Net.Bus.Tick, null, Net.Bus.End);
+        Register("gifts", Gifts.GiftService.Begin, Gifts.GiftService.Tick, null, Gifts.GiftService.End);
         Register("snow", SnowField.Begin, SnowField.Tick, SnowField.LateTick, SnowField.End);
+        Register("ice", Ice.Begin, null, null, Ice.End);
+        Register("firs", Firs.Begin, Firs.Tick, null, Firs.End);
         Register("tracks", Tracks.Begin, null, Tracks.LateTick, Tracks.End);
+        Register("effects", null, Effects.Tick, null, () => { Effects.End(); Sounds.End(); });
+        Register("snowballs", Balls.Begin, Balls.Tick, null, Balls.End);
+        Register("splats", null, Splats.Tick, null, Splats.End);
+        Register("reactions", Reactions.Begin, Reactions.Tick, null, Reactions.End);
+        Register("feedback", Feedback.Begin, Feedback.Tick, null, Feedback.End);
+        Register("hands", Hands.Begin, Hands.Tick, null, Hands.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);
         Log.Msg("White Christmas loaded, " + Season.Describe());
     }

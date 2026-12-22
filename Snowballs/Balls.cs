@@ -1,0 +1,226 @@
+using Il2CppScheduleOne.NPCs;
+using WhiteChristmas.Net;
+using WhiteChristmas.Snow;
+
+namespace WhiteChristmas.Snowballs;
+
+/// <summary>
+/// Snowballs in the air. Every machine flies its own copy. The thrower's machine decides whether an NPC was hit, and
+/// each player's machine whether that player was, so a hit is what the person involved saw.
+/// </summary>
+internal static class Balls
+{
+    internal const float Gravity = 9.2f, Radius = 0.06f;
+    private const string Throw = "ball.throw", Fly = "ball.fly", HitNpc = "ball.hit", HitPlayer = "ball.hitplayer", PlayerStruck = "ball.player";
+
+    /// <summary>A throw as it travels between machines; Npc is the thrower's network id, or -1 for a player.</summary>
+    internal sealed class Flight
+    {
+        public int Peer = -1, Npc = -1;
+        public float X, Y, Z, Vx, Vy, Vz, Size = 1f;
+    }
+
+    internal sealed class NpcHit
+    {
+        public int Npc;
+        public int Peer = -1;
+        public float Dx, Dy, Dz, Size = 1f;
+        public bool Head;
+    }
+
+    internal sealed class PlayerHit
+    {
+        public int Victim, Peer = -1, Npc = -1;
+        public float Dx, Dy, Dz;
+        public bool Head;
+    }
+
+    private sealed class Ball
+    {
+        internal Transform Body = null!;
+        internal Vector3 At, Velocity;
+        internal float Size, Age;
+        internal int Peer, Npc;
+        internal bool Mine;
+    }
+
+    private static readonly List<Ball> Flying = new();
+    private static int _mask;
+
+    /// <summary>A player was hit, on every machine.</summary>
+    internal static event Action<PlayerHit>? Struck;
+
+    internal static void Begin()
+    {
+        // Everything solid; players are tested apart, so nobody hits the own body.
+        _mask = ~LayerMask.GetMask("TransparentFX", "Ignore Raycast", "Water", "UI", "Player", "Viewmodel", "Temporary", "NPCTrigger", "Overlay",
+            "Invisible", "PlayerBlocker", "VehicleBlocker", "LightSource", "Task", "Sky", "Grass");
+        Bus.HandleOnHost<Flight>(Throw, (peer, f) => { f.Peer = peer; f.Npc = -1; Bus.ToEveryone(Fly, f); });
+        Bus.HandleEverywhere<Flight>(Fly, f =>
+        {
+            // The thrower already sees the own ball.
+            if (f.Npc < 0 && f.Peer == Bus.LocalPeer) return;
+            Launch(f, false);
+        });
+        Bus.HandleOnHost<NpcHit>(HitNpc, (peer, h) => { h.Peer = peer; Reactions.OnHit(h); });
+        Bus.HandleOnHost<PlayerHit>(HitPlayer, (peer, h) => { h.Victim = peer; Bus.ToEveryone(PlayerStruck, h); });
+        Bus.HandleEverywhere<PlayerHit>(PlayerStruck, h => Struck?.Invoke(h));
+    }
+
+    /// <summary>The local player throws.</summary>
+    internal static void ThrowMine(Vector3 from, Vector3 velocity, float size)
+    {
+        var f = new Flight { Peer = Bus.LocalPeer, X = from.x, Y = from.y, Z = from.z, Vx = velocity.x, Vy = velocity.y, Vz = velocity.z, Size = size };
+        Launch(f, true);
+        Bus.ToHost(Throw, f);
+    }
+
+    /// <summary>Host only: an NPC throws.</summary>
+    internal static void ThrowFrom(NPC npc, Vector3 from, Vector3 velocity, float size) => Bus.ToEveryone(Fly, new Flight
+    {
+        Npc = npc.ObjectId, X = from.x, Y = from.y, Z = from.z, Vx = velocity.x, Vy = velocity.y, Vz = velocity.z, Size = size,
+    });
+
+    private static void Launch(Flight f, bool mine)
+    {
+        var body = Effects.Lump("snowball", 0).transform;
+        var at = new Vector3(f.X, f.Y, f.Z);
+        body.position = at;
+        body.localScale = Vector3.one * Radius * f.Size;
+        var trail = Object.Instantiate(Bundle.Prefab("BallTrail"), body);
+        trail.transform.localPosition = Vector3.zero;
+        trail.transform.localScale = Vector3.one / (Radius * f.Size);
+        Flying.Add(new Ball { Body = body, At = at, Velocity = new Vector3(f.Vx, f.Vy, f.Vz), Size = f.Size, Peer = f.Peer, Npc = f.Npc, Mine = mine });
+        Sounds.PlayAny("whoosh", 2, mine ? null : at, 0.55f, Mathf.Lerp(1.15f, 0.8f, (f.Size - 1f) / 0.8f));
+    }
+
+    internal static void Tick()
+    {
+        for (int i = Flying.Count - 1; i >= 0; i--)
+        {
+            var b = Flying[i];
+            b.Age += Time.deltaTime;
+            if (b.Body != null && b.Age < 8f && !Step(b)) continue;
+            Flying.RemoveAt(i);
+            if (b.Body == null) continue;
+            // The trail outlives the ball for a moment.
+            foreach (var ps in b.Body.GetComponentsInChildren<ParticleSystem>())
+            {
+                ps.transform.SetParent(null, true);
+                ps.Stop();
+                Object.Destroy(ps.gameObject, 1f);
+            }
+            Object.Destroy(b.Body.gameObject);
+        }
+    }
+
+    // Moves a ball by one frame. True when it is gone.
+    private static bool Step(Ball b)
+    {
+        Vector3 from = b.At;
+        b.Velocity += Vector3.down * Gravity * Time.deltaTime;
+        Vector3 way = b.Velocity * Time.deltaTime;
+        float length = way.magnitude;
+        if (length < 0.0001f) return false;
+        Vector3 dir = way / length;
+        float r = Radius * b.Size;
+
+        bool solid = Physics.SphereCast(from, r * 0.8f, dir, out RaycastHit hit, length, _mask, QueryTriggerInteraction.Ignore);
+        NPC? npc = solid ? hit.collider.GetComponentInParent<NPC>() : null;
+        // The thrower stands in the way of the own arm.
+        if (npc != null && npc.ObjectId == b.Npc && b.Age < 0.5f) { solid = false; npc = null; }
+
+        var player = PlayerOnTheWay(b, from, from + way, r, out Vector3 where, out bool head);
+        if (player != null && (!solid || (where - from).magnitude <= hit.distance))
+        {
+            Burst(where, -dir, b.Size, null);
+            if (player == Player.Local)
+                Bus.ToHost(HitPlayer, new PlayerHit { Peer = b.Peer, Npc = b.Npc, Dx = dir.x, Dy = dir.y, Dz = dir.z, Head = head });
+            return true;
+        }
+        if (solid)
+        {
+            Vector3 point = hit.distance > 0 ? hit.point : from;
+            Vector3 normal = hit.distance > 0 ? hit.normal : -dir;
+            if (npc != null)
+            {
+                bool face = IsHead(npc, point);
+                Burst(point, normal, b.Size, null);
+                Splats.OnNpc(npc, point, dir, face, b.Size);
+                if (b.Mine)
+                {
+                    Feedback.Hit(face);
+                    Bus.ToHost(HitNpc, new NpcHit { Npc = npc.ObjectId, Dx = dir.x, Dy = dir.y, Dz = dir.z, Head = face, Size = b.Size });
+                }
+                return true;
+            }
+            Burst(point, normal, b.Size, hit.collider);
+            return true;
+        }
+        b.At = from + way;
+        b.Body.position = b.At;
+        b.Body.Rotate(new Vector3(620f, 210f, 90f) * Time.deltaTime, Space.Self);
+        return false;
+    }
+
+    internal static bool IsHead(NPC npc, Vector3 point)
+    {
+        var bone = npc.Avatar?.Effects?.HeadBone;
+        return bone != null && point.y > bone.position.y - 0.06f;
+    }
+
+    private static Player? PlayerOnTheWay(Ball b, Vector3 from, Vector3 to, float r, out Vector3 where, out bool head)
+    {
+        where = default; head = false;
+        var players = Player.PlayerList;
+        for (int i = 0; i < players.Count; i++)
+        {
+            var p = players[i];
+            if (p == null || p.CurrentVehicle != null || p.Avatar == null) continue;
+            if (b.Npc < 0 && p.Connection != null && p.Connection.ClientId == b.Peer) continue;
+            Vector3 feet = p == Player.Local ? p.PlayerBasePosition : p.Avatar.transform.position;
+            float height = p.Crouched ? 1.2f : 1.85f;
+            // Sample the short way of one frame against an upright capsule.
+            for (int k = 0; k <= 4; k++)
+            {
+                Vector3 q = Vector3.Lerp(from, to, k / 4f);
+                float up = Mathf.Clamp(q.y, feet.y + 0.3f, feet.y + height - 0.25f);
+                if ((q - new Vector3(feet.x, up, feet.z)).sqrMagnitude > (0.3f + r) * (0.3f + r)) continue;
+                where = q;
+                head = q.y > feet.y + height - 0.4f;
+                return p;
+            }
+        }
+        return null;
+    }
+
+    // Snow flies off, the sound, a dent on the ground or a splat on a wall.
+    private static void Burst(Vector3 at, Vector3 normal, float size, Collider? on)
+    {
+        Effects.Burst("BallBurst", at, normal, Mathf.Lerp(0.85f, 1.5f, (size - 1f) / 0.8f));
+        Sounds.PlayAny("splat", 3, at, 0.95f, Mathf.Lerp(1.08f, 0.8f, (size - 1f) / 0.8f), 35f);
+        if (on == null) return;
+        if (normal.y > 0.6f && Tracks.UnderOpenSky(at)) Tracks.Dent(at, 0.16f * size, 0.75f, 0.9f);
+        else Splats.OnSurface(on.transform, at, normal, size);
+    }
+
+    internal static NPC? Find(int objectId)
+    {
+        var all = NPCManager.NPCRegistry;
+        for (int i = 0; i < all.Count; i++) if (all[i] != null && all[i].ObjectId == objectId) return all[i];
+        return null;
+    }
+
+    internal static Player? PlayerOf(int peer)
+    {
+        var all = Player.PlayerList;
+        for (int i = 0; i < all.Count; i++) if (all[i] != null && all[i].Connection != null && all[i].Connection.ClientId == peer) return all[i];
+        return peer == Bus.LocalPeer ? Player.Local : null;
+    }
+
+    internal static void End()
+    {
+        foreach (var b in Flying) if (b.Body != null) Object.Destroy(b.Body.gameObject);
+        Flying.Clear();
+    }
+}
