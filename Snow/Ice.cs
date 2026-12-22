@@ -53,8 +53,6 @@ internal static class Ice
         var b = mesh.GetSubMesh(part).bounds;
         // A batched mesh is stored in world space.
         var from = model.isPartOfStaticBatch ? null : model.transform;
-        var go = new GameObject("ice " + model.name) { layer = LayerMask.NameToLayer("Default") };
-        go.transform.SetParent(_root!.transform, false);
         Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
         for (int i = 0; i < 8; i++)
         {
@@ -63,10 +61,17 @@ internal static class Ice
             min = Vector3.Min(min, corner);
             max = Vector3.Max(max, corner);
         }
+        if (max.y - min.y > 0.5f)
+        {
+            // A level sheet would close a sloped tunnel. Its own floor lies just below the water and carries.
+            Core.Log.Msg($"ice: the water in {model.name} runs down {max.y - min.y:0.0} m, its floor carries");
+            return false;
+        }
         const float thick = 0.2f;
+        var go = new GameObject("ice " + model.name) { layer = LayerMask.NameToLayer("Default") };
+        go.transform.SetParent(_root!.transform, false);
         go.transform.position = new Vector3((min.x + max.x) * 0.5f, max.y - thick * 0.5f, (min.z + max.z) * 0.5f);
         go.AddComponent<BoxCollider>().size = new Vector3(max.x - min.x, thick, max.z - min.z);
-        Core.Log.Msg($"ice: only the water of {model.name} is frozen, at height {max.y:0.00}, {max.y - min.y:0.00} m of slope, {max.x - min.x:0.0} x {max.z - min.z:0.0} m");
         return true;
     }
 
