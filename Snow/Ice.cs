@@ -21,10 +21,11 @@ internal static class Ice
         {
             if (r == null) continue;
             var materials = r.sharedMaterials;
-            if (materials == null || !materials.Any(m => m != null && m.name.StartsWith("StylizedWater", StringComparison.Ordinal) && !m.name.Contains("Gasoline"))) continue;
+            if (materials == null || !materials.Any(IsWater)) continue;
             Frozen.Add((r, materials));
+            // A sewer tunnel is one model: walls and ceiling keep their brick, only the water in it freezes.
             var ice = new Material[materials.Length];
-            for (int i = 0; i < ice.Length; i++) ice[i] = _ice;
+            for (int i = 0; i < ice.Length; i++) ice[i] = IsWater(materials[i]) ? _ice : materials[i];
             r.sharedMaterials = ice;
         }
 
@@ -35,9 +36,38 @@ internal static class Ice
                 c.enabled = false;
                 Resting.Add(c);
             }
-        int solid = Frozen.Count(f => Carry(f.Renderer));
+        int solid = Frozen.Count(f => f.Original.All(IsWater) ? Carry(f.Renderer) : CarryPart(f.Renderer, f.Original));
         Sea();
         Core.Log.Msg($"ice: {Frozen.Count} waters frozen, {solid} of them carry weight, {Resting.Count} water triggers rest");
+    }
+
+    private static bool IsWater(Material m) => m != null && m.name.StartsWith("StylizedWater", StringComparison.Ordinal) && !m.name.Contains("Gasoline");
+
+    // The water is one part of a larger model; the sheet lies where that part is.
+    private static bool CarryPart(MeshRenderer model, Material[] materials)
+    {
+        var filter = model.GetComponent<MeshFilter>();
+        var mesh = filter == null ? null : filter.sharedMesh;
+        int part = Array.FindIndex(materials, m => IsWater(m)) + (model.isPartOfStaticBatch ? model.subMeshStartIndex : 0);
+        if (mesh == null || part >= mesh.subMeshCount) { Core.Log.Warning($"ice: the water in {model.name} has no shape, it carries nobody"); return false; }
+        var b = mesh.GetSubMesh(part).bounds;
+        // A batched mesh is stored in world space.
+        var from = model.isPartOfStaticBatch ? null : model.transform;
+        var go = new GameObject("ice " + model.name) { layer = LayerMask.NameToLayer("Default") };
+        go.transform.SetParent(_root!.transform, false);
+        Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2 & 1) * 2 - 1));
+            if (from != null) corner = from.TransformPoint(corner);
+            min = Vector3.Min(min, corner);
+            max = Vector3.Max(max, corner);
+        }
+        const float thick = 0.2f;
+        go.transform.position = new Vector3((min.x + max.x) * 0.5f, max.y - thick * 0.5f, (min.z + max.z) * 0.5f);
+        go.AddComponent<BoxCollider>().size = new Vector3(max.x - min.x, thick, max.z - min.z);
+        Core.Log.Msg($"ice: only the water of {model.name} is frozen, at height {max.y:0.00}, {max.y - min.y:0.00} m of slope, {max.x - min.x:0.0} x {max.z - min.z:0.0} m");
+        return true;
     }
 
     // A solid sheet where a pond, canal or sewer draws its surface.
