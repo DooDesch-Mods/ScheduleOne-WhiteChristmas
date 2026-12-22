@@ -26,8 +26,17 @@ internal static class Coats
         internal int Kind, Parts = 1;
         internal Look Now;
         internal CarSnow? Car;
+        internal Level? Level;
     }
 
+    // A stand-in is drawn while its group is smaller on the screen than Below and at least AtLeast.
+    private sealed class Level
+    {
+        internal Vector3 At;
+        internal float Size, Below, AtLeast;
+    }
+
+    private static readonly Dictionary<int, Level> Levels = new();
     private static readonly List<Coat> All = new();
     private static readonly Material[] Slabs = new Material[4];
     private static Material? _far;
@@ -38,38 +47,61 @@ internal static class Coats
     // Thickness for small props, furniture, walls and roofs, and cars.
     private static readonly float[] Depths = { 0.03f, 0.055f, 0.1f, 0.035f };
 
-    internal static void Begin(List<HeightMap.Surface> surfaces, HeightMap map, Material capture)
+    internal static void Begin(List<HeightMap.Surface> surfaces, List<HeightMap.Surface> standIns, HeightMap map, Material capture)
     {
         _far = Bundle.Material("WhiteChristmas/CoatFar");
+        Later.Clear();
         for (int i = 0; i < Slabs.Length; i++)
         {
             Slabs[i] = Bundle.Material("WhiteChristmas/Coat");
             Slabs[i].SetFloat("_Depth", Depths[i]);
             if (i == 3) Slabs[i].SetFloat("_Flat", 0.72f); // the doors of a car stay clean
         }
-        float[] sky = ReadSky(map, capture);
         _covered = _failed = 0;
         _world = new GameObject("WhiteChristmas Batch Space").transform;
         _setBatch = HarmonyLib.AccessTools.Method(typeof(Renderer), "SetStaticBatchInfo");
         if (_setBatch == null) Core.Log.Error("snow: Renderer.SetStaticBatchInfo is missing, buildings stay without snow");
-        var coarse = Coarse();
         foreach (var s in surfaces)
         {
             if (!s.Coat || s.Renderer == null) continue;
-            if (coarse.Contains(s.Renderer.GetInstanceID())) continue;
-            if (Covered(s, sky, map.Rect)) { _covered++; continue; }
-            Add(s);
+            Later.Add(s);
         }
-        _coarse = coarse;
+        // Seen from afar a sunken roof is the flat top of the stand-in, which lies above the snow of the real one.
+        Later.AddRange(standIns.Where(s => s.Coat && Mathf.Min(s.Max.x - s.Min.x, s.Max.z - s.Min.z) >= 4f && Levels.ContainsKey(s.Renderer.GetInstanceID())));
+        Judge(map, capture);
+        Levels.Clear();
         Cars.Clear();
         Moving.Clear();
         _nextCars = 0;
+    }
+
+    // Models of a world whose map is not drawn yet.
+    private static readonly List<HeightMap.Surface> Later = new();
+
+    /// <summary>Sorts out what is covered in the world of a new map; the models of other worlds wait for theirs.</summary>
+    internal static void Judge(HeightMap map, Material capture)
+    {
+        if (Later.Count == 0) return;
+        float[] sky = ReadSky(map, capture);
+        bool apart = Worlds.Apart;
+        var rect = map.Rect;
+        Later.RemoveAll(s =>
+        {
+            if (s.Renderer == null) return true;
+            if (apart && s.Hidden) return false;
+            // Beyond the edge of the map nothing is known, so nothing there counts as covered.
+            bool known = s.Max.x >= rect.x && s.Min.x <= rect.x + rect.z && s.Max.z >= rect.y && s.Min.z <= rect.y + rect.z;
+            if (known && Covered(s, sky, rect)) _covered++;
+            else Add(s);
+            return true;
+        });
     }
 
     private static void Add(HeightMap.Surface s)
     {
         float wide = Mathf.Max(s.Max.x - s.Min.x, s.Max.z - s.Min.z), thin = Mathf.Min(s.Max.x - s.Min.x, s.Max.z - s.Min.z);
         Add(s.Renderer, (s.Min + s.Max) * 0.5f, wide * 0.7f, wide < 0.8f || thin < 0.2f ? 0 : wide < 4f ? 1 : 2, null);
+        if (s.StandIn) All[^1].Level = Levels.GetValueOrDefault(s.Renderer.GetInstanceID());
     }
 
     /// <summary>Snow for models that the game switched on after the start, all of them below <paramref name="root"/>.</summary>
@@ -222,22 +254,39 @@ internal static class Coats
         All.Add(new Coat { Renderer = r, At = at, Reach = reach, Kind = kind, Moves = moves });
 
     // The simpler stand-ins of models with levels of detail; snow lies on the finest one only.
-    private static HashSet<int> Coarse()
+    internal static HashSet<int> Coarse()
     {
         HashSet<int> fine = new(), coarse = new();
-        foreach (var group in Object.FindObjectsOfType<LODGroup>()) SplitLevels(group, fine, coarse);
+        Levels.Clear();
+        foreach (var group in Object.FindObjectsOfType<LODGroup>()) SplitLevels(group, fine, coarse, Levels);
         coarse.ExceptWith(fine);
+        _coarse = coarse;
         return coarse;
     }
 
-    private static void SplitLevels(LODGroup group, HashSet<int> fine, HashSet<int> coarse)
+    private static void SplitLevels(LODGroup group, HashSet<int> fine, HashSet<int> coarse, Dictionary<int, Level>? shown = null)
     {
         var levels = group.GetLODs();
         for (int i = 0; i < levels.Length; i++)
         {
             var renderers = levels[i].renderers;
             for (int j = 0; renderers != null && j < renderers.Length; j++)
-                if (renderers[j] != null) (i == 0 ? fine : coarse).Add(renderers[j].GetInstanceID());
+            {
+                if (renderers[j] == null) continue;
+                int id = renderers[j].GetInstanceID();
+                (i == 0 ? fine : coarse).Add(id);
+                if (i == 0 || shown == null) continue;
+                if (!shown.TryGetValue(id, out var level))
+                {
+                    var scale = group.transform.lossyScale;
+                    shown[id] = level = new Level
+                    {
+                        At = group.transform.TransformPoint(group.localReferencePoint), Below = levels[i - 1].screenRelativeTransitionHeight,
+                        Size = group.size * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)),
+                    };
+                }
+                level.AtLeast = levels[i].screenRelativeTransitionHeight;
+            }
         }
     }
 
@@ -280,6 +329,8 @@ internal static class Coats
         Blow(cam);
         if (All.Count == 0) return;
         int dressed = 0;
+        bool apart = Worlds.Apart;
+        float zoom = QualitySettings.lodBias * 0.5f / Mathf.Tan(PlayerSingleton<PlayerCamera>.Instance.Camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
         for (int i = 0; i < PerFrame && i < All.Count; i++)
         {
             _next = (_next + 1) % All.Count;
@@ -288,6 +339,13 @@ internal static class Coats
             Vector3 at = c.Moves != null ? c.Moves.position : c.At;
             float d = Mathf.Max(0, (at - cam).magnitude - c.Reach);
             var want = d > (c.Reach < 1.1f ? SmallDistance : c.Reach < 3.1f ? MiddleDistance : 9999f) ? Look.None : d < SlabDistance + (c.Now == Look.Slab ? Slack : 0) ? Look.Slab : Look.Far;
+            if (c.Level is { } level)
+            {
+                float high = level.Size * zoom / Mathf.Max(0.1f, (level.At - cam).magnitude);
+                // A little early, because the models take turns.
+                want = high < level.Below * 1.04f && high >= level.AtLeast ? Look.Far : Look.None;
+            }
+            if (apart && c.Renderer.forceRenderingOff) want = Look.None;
             if (want == c.Now) continue;
             Dress(c, want);
             if (++dressed == DressedPerFrame) return;
@@ -342,7 +400,7 @@ internal static class Coats
     }
 
     internal static string Describe() =>
-        $"{All.Count} models carry snow ({All.Count(c => c.Now == Look.Slab)} thick, {All.Count(c => c.Now == Look.Far)} thin), {_covered} are covered, {_failed} failed";
+        $"{All.Count} models carry snow ({All.Count(c => c.Now == Look.Slab)} thick, {All.Count(c => c.Now == Look.Far)} thin), {_covered} are covered, {Later.Count} wait for their world, {_failed} failed";
 
     /// <summary>The largest flat models that count as things and not as ground.</summary>
     internal static string Flats(Vector3 near) => string.Join("\n", All.Where(c => c.Renderer != null && c.Moves == null && c.Renderer.bounds.size.y < 1.5f && (c.At - near).magnitude < 90f + c.Reach)
@@ -362,6 +420,7 @@ internal static class Coats
     {
         foreach (var c in All) if (c.Snow != null) Object.Destroy(c.Snow.gameObject);
         All.Clear();
+        Later.Clear();
         Moving.Clear();
         if (_powder != null) Object.Destroy(_powder);
         _powder = null;

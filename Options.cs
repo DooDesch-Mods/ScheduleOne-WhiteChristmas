@@ -1,0 +1,51 @@
+using MelonLoader;
+
+namespace WhiteChristmas;
+
+/// <summary>Switches for the parts of winter that a player may not want. All are on by default.</summary>
+internal static class Options
+{
+    private static MelonPreferences_Entry<bool> _tree = null!, _gifts = null!, _lights = null!, _quests = null!, _ice = null!, _days = null!, _yellow = null!;
+
+    internal static void Init()
+    {
+        var cat = MelonPreferences.CreateCategory("WhiteChristmas");
+        _tree = cat.CreateEntry("ChristmasTree", true, "Christmas tree", "The big tree on the town square. The gifts lie under it, so they go with it.");
+        _gifts = cat.CreateEntry("Gifts", true, "Gifts", "Gifts under the tree. In co-op the host decides.");
+        _lights = cat.CreateEntry("FairyLights", true, "Fairy lights", "Strings of lights between poles and along roofs.");
+        _quests = cat.CreateEntry("Quests", true, "Quests", "The three winter quests. Their progress is kept while they are off.");
+        _ice = cat.CreateEntry("Ice", true, "Ice", "Frozen water that carries you.");
+        _days = cat.CreateEntry("ShortDays", true, "Short days", "Sunrise at 8:00 and sunset at 16:30.");
+        _yellow = cat.CreateEntry("YellowSnow", true, "Yellow snow", "Yellow patches in the snow and their quest.");
+    }
+
+    internal static bool Tree => _tree.Value;
+    internal static bool Gifts => _gifts.Value && _tree.Value;
+    internal static bool Lights => _lights.Value;
+    internal static bool Quests => _quests.Value;
+    internal static bool Ice => _ice.Value;
+    internal static bool Days => _days.Value;
+    internal static bool Yellow => _yellow.Value;
+
+    /// <summary>All switches in one number, to notice a change while the game runs.</summary>
+    internal static int State => (Tree ? 1 : 0) | (Gifts ? 2 : 0) | (Lights ? 4 : 0) | (Quests ? 8 : 0) | (Ice ? 16 : 0) | (Days ? 32 : 0) | (Yellow ? 64 : 0);
+
+    internal static string Describe()
+    {
+        var off = new (string Name, bool On)[]
+            { ("tree", Tree), ("gifts", Gifts), ("fairy lights", Lights), ("quests", Quests), ("ice", Ice), ("short days", Days), ("yellow snow", Yellow) }
+            .Where(o => !o.On).Select(o => o.Name).ToArray();
+        return off.Length == 0 ? "everything on" : "switched off: " + string.Join(", ", off);
+    }
+
+#if DEBUG
+    /// <summary>Turns a switch by its name in the preferences, for this run only unless something saves them.</summary>
+    internal static string Set(string name, bool on)
+    {
+        var entry = new[] { _tree, _gifts, _lights, _quests, _ice, _days, _yellow }.FirstOrDefault(e => e.Identifier.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (entry == null) return "no switch " + name + "; " + Describe();
+        entry.Value = on;
+        return Describe();
+    }
+#endif
+}

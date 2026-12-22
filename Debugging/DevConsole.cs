@@ -18,6 +18,7 @@ internal static class DevConsole
     {
         Add("help", "lists the commands", _ => Help());
         Add("winter", "on | off | auto", a => { Season.Forced = Arg(a, 0) switch { "on" => true, "off" => false, _ => null }; Say(Season.Describe()); });
+        Add("option", "[name] [on|off] the switches of the preferences", a => Say(Options.Set(Arg(a, 0), Arg(a, 1) != "off")));
         Add("snow", "state of the snow", _ => Say(SnowField.Describe() + " | " + Tracks.Describe() + $" | snowfall {Snowfall.Strength:0.00}"));
         Add("hands", "[scoop|throw|sniff] does what the key does and says what is in the hand", a => Say(Snowballs.Hands.Do(Arg(a, 0))));
         Add("arms", "[load] [x y z] rests the arm there and tells where the ball is", a => Say(Snowballs.Hands.Arms(a)));

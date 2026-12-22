@@ -24,14 +24,15 @@ public sealed class Core : MelonMod
     {
         internal string Name = "";
         internal Action? Begin, Tick, LateTick, End;
-        internal bool Broken;
+        internal Func<bool>? Wanted;
+        internal bool Broken, Off;
 #if DEBUG
         internal double Total, Longest;
 #endif
 
         internal void Run(Action? action, string phase)
         {
-            if (action == null || (Broken && phase != "end")) return;
+            if (action == null || Off || (Broken && phase != "end")) return;
 #if DEBUG
             long from = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
@@ -50,6 +51,7 @@ public sealed class Core : MelonMod
     }
 
     private bool _inMap, _running, _itemsKnown;
+    private int _options;
 #if DEBUG
     private static int _costFrom;
 
@@ -69,28 +71,29 @@ public sealed class Core : MelonMod
     {
         Log = LoggerInstance;
         Season.Init();
+        Options.Init();
         Hands.Init();
 #if DEBUG
         Debugging.DevConsole.Init();
 #endif
         Register("net", Net.Bus.Begin, Net.Bus.Tick, null, Net.Bus.End);
-        Register("gifts", Gifts.GiftService.Begin, Gifts.GiftService.Tick, null, Gifts.GiftService.End);
+        Register("gifts", Gifts.GiftService.Begin, Gifts.GiftService.Tick, null, Gifts.GiftService.End, () => Options.Gifts);
         Register("snow", SnowField.Begin, SnowField.Tick, SnowField.LateTick, SnowField.End);
-        Register("days", WinterDays.Begin, null, null, WinterDays.End);
+        Register("days", WinterDays.Begin, null, null, WinterDays.End, () => Options.Days);
         Register("glare", null, Glare.Tick, null, Glare.End);
-        Register("ice", Ice.Begin, null, null, Ice.End);
+        Register("ice", Ice.Begin, null, null, Ice.End, () => Options.Ice);
         Register("firs", Firs.Begin, Firs.Tick, null, Firs.End);
         Register("tracks", Tracks.Begin, null, Tracks.LateTick, Tracks.End);
         Register("steps", Festive.Steps.Begin, null, null, Festive.Steps.End);
         Register("effects", null, Effects.Tick, null, () => { Effects.End(); Sounds.End(); });
-        Register("tree", Tree.BigTree.Begin, Tree.BigTree.Tick, null, Tree.BigTree.End);
+        Register("tree", Tree.BigTree.Begin, Tree.BigTree.Tick, null, Tree.BigTree.End, () => Options.Tree);
         Register("snowballs", Balls.Begin, Balls.Tick, null, Balls.End);
         Register("splats", null, Splats.Tick, null, Splats.End);
         Register("crumbs", null, Crumbs.Tick, null, Crumbs.End);
         Register("reactions", Reactions.Begin, Reactions.Tick, null, Reactions.End);
         Register("feedback", Feedback.Begin, Feedback.Tick, null, Feedback.End);
         Register("hands", Hands.Begin, Hands.Tick, null, Hands.End);
-        Register("yellow snow", YellowSnow.Begin, YellowSnow.Tick, null, YellowSnow.End);
+        Register("yellow snow", YellowSnow.Begin, YellowSnow.Tick, null, YellowSnow.End, () => Options.Yellow);
         Register("sniff", Sniff.Begin, Sniff.Tick, Sniff.LateTick, Sniff.End);
         Register("lights", Festive.Lights.Begin, Festive.Lights.Tick, null, Festive.Lights.End);
         Register("hats", Festive.Hats.Begin, Festive.Hats.Tick, null, Festive.Hats.End);
@@ -98,11 +101,11 @@ public sealed class Core : MelonMod
         Register("bells", Festive.Bells.Begin, Festive.Bells.Tick, null, Festive.Bells.End);
         Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);
-        Log.Msg("White Christmas loaded, " + Season.Describe());
+        Log.Msg("White Christmas loaded, " + Season.Describe() + ", " + Options.Describe());
     }
 
-    internal static void Register(string name, Action? begin, Action? tick, Action? lateTick, Action? end) =>
-        Parts.Add(new Part { Name = name, Begin = begin, Tick = tick, LateTick = lateTick, End = end });
+    internal static void Register(string name, Action? begin, Action? tick, Action? lateTick, Action? end, Func<bool>? wanted = null) =>
+        Parts.Add(new Part { Name = name, Begin = begin, Tick = tick, LateTick = lateTick, End = end, Wanted = wanted });
 
     public override void OnSceneWasInitialized(int buildIndex, string sceneName) => _inMap = sceneName == "Main";
 
@@ -134,6 +137,8 @@ public sealed class Core : MelonMod
             catch (Exception e) { Log.Error("letters: " + e); Gifts.Letters.End(); }
         }
         bool want = _inMap && Season.Active && Player.Local != null && PlayerSingleton<PlayerCamera>.InstanceExists;
+        // The parts lean on each other, so a switch that is turned during the game starts all of them again.
+        if (_running && _options != Options.State) Stop("the settings changed");
         if (want && !_running) StartParts();
         else if (!want && _running) Stop(_inMap ? "winter was switched off" : "the map is gone");
         if (_running) foreach (var p in Parts) p.Run(p.Tick, "tick");
@@ -147,8 +152,9 @@ public sealed class Core : MelonMod
     private void StartParts()
     {
         _running = true;
-        foreach (var p in Parts) { p.Broken = false; p.Run(p.Begin, "start"); }
-        Log.Msg("Winter begins: " + string.Join(", ", Parts.Where(p => !p.Broken).Select(p => p.Name)));
+        _options = Options.State;
+        foreach (var p in Parts) { p.Broken = false; p.Off = p.Wanted?.Invoke() == false; p.Run(p.Begin, "start"); }
+        Log.Msg("Winter begins: " + string.Join(", ", Parts.Where(p => !p.Broken && !p.Off).Select(p => p.Name)) + "; " + Options.Describe());
     }
 
     private void Stop(string why)

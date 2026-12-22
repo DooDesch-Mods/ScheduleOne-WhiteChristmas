@@ -46,7 +46,7 @@ You need a free hotbar slot for snow and for letters.
 
 ## Settings
 
-Winter runs from December 1 to January 6. In `UserData/MelonPreferences.cfg`, section `WhiteChristmas`:
+Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`. Every part can be switched off on its own. In `UserData/MelonPreferences.cfg`, section `WhiteChristmas`:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -54,6 +54,13 @@ Winter runs from December 1 to January 6. In `UserData/MelonPreferences.cfg`, se
 | `SnowDepth` | `1` | `0.5` is half as deep, `2` is the most |
 | `Snowfall` | `1` | Share of the falling flakes, `0` to `1` |
 | `SnowballKey` | `G` | Key to pick up snow |
+| `ChristmasTree` | `true` | The big tree on the town square |
+| `Gifts` | `true` | Gifts under the tree, needs the tree. In co-op the host decides |
+| `FairyLights` | `true` | Strings of lights on poles and roofs |
+| `Quests` | `true` | The winter quests. The tree quest needs the gifts |
+| `Ice` | `true` | Frozen water you can walk on |
+| `ShortDays` | `true` | Late sunrise and early sunset |
+| `YellowSnow` | `true` | You know what it is |
 | `SantaHats` | `true` | Hats on townspeople and players |
 | `Music` | `true` | Sleigh bells, the carol and the hour chime |
 

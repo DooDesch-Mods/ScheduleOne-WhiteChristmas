@@ -28,15 +28,18 @@ internal static class Plants
 
     // The terrain draws the grass of the meadows from a prefab, which no scene holds. The list of its grasses cannot be
     // read here (the interop type of its entries is no object), so the prefab is found by its name.
+    private static readonly string[] Meadows = { "GrassSingle", "Wheat_LOD0" };
+
     private static void Meadow()
     {
         foreach (var r in Resources.FindObjectsOfTypeAll<MeshRenderer>())
         {
-            if (r == null || r.gameObject.scene.IsValid() || !r.gameObject.name.StartsWith("GrassSingle", StringComparison.Ordinal)) continue;
+            if (r == null || r.gameObject.scene.IsValid() || !Meadows.Any(n => r.gameObject.name.StartsWith(n, StringComparison.Ordinal))) continue;
             Material[] original = r.sharedMaterials;
             Dressed.Add((r, original));
             _meadow++;
-            r.sharedMaterials = original.Select(m => Make(m, true)).ToArray();
+            bool grass = r.gameObject.name.StartsWith(Meadows[0], StringComparison.Ordinal);
+            r.sharedMaterials = original.Select(m => Make(m, grass)).ToArray();
         }
         if (_meadow == 0) Core.Log.Warning("plants: the grass of the meadows was not found, it stays green");
         else Refresh();
