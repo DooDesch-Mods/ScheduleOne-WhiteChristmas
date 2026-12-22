@@ -1,3 +1,5 @@
+using System.Reflection;
+using S1API.Utils;
 using WhiteChristmas.Gifts;
 
 namespace WhiteChristmas.Tree;
@@ -17,6 +19,7 @@ internal static class Wrapping
     private const int Papers = 8, GoldPaper = 5, DealerPaper = 8, KraftPaper = 9;
     private static readonly Material?[] Paper = new Material?[10];
     private static readonly Dictionary<string, Material> Ribbons = new();
+    private static Material? _sticker;
 
     private static readonly Color Red = new(0.66f, 0.05f, 0.07f), Green = new(0.07f, 0.42f, 0.18f), DeepGreen = new(0.03f, 0.25f, 0.14f),
         Blue = new(0.07f, 0.2f, 0.55f), White = new(0.94f, 0.95f, 0.97f), Gold = new(0.95f, 0.72f, 0.24f), Silver = new(0.82f, 0.85f, 0.9f),
@@ -26,6 +29,7 @@ internal static class Wrapping
     {
         Array.Clear(Paper, 0, Paper.Length);
         Ribbons.Clear();
+        _sticker = null;
     }
 
     /// <summary>The size grows with the value of what is inside.</summary>
@@ -69,8 +73,45 @@ internal static class Wrapping
         float free = w / 2f - band / 2f, tag = Mathf.Min(0.24f, free * 0.86f), x = band / 2f + free * 0.5f;
         // On a drum the card stands out like a tangent, half its bulge away from the wall.
         float turn = Mathf.Atan2(box.Edge(x - 0.02f, d, w) - box.Edge(x + 0.02f, d, w), 0.04f), gap = 0.012f + (round < 3f ? tag * tag / (4f * w) : 0f);
+        if (gift.Friend.Length > 0 && gift.Friend != Friends.Maker) Stickers(box, body, hash, band, h - lidHigh);
         var tagAt = new Vector3(x + Mathf.Sin(turn) * gap, (h - lidHigh) * 0.55f, box.Edge(x, d, w) + Mathf.Cos(turn) * gap);
         return new Box(w, h, d, body, lid, tagAt, tag, turn * Mathf.Rad2Deg);
+    }
+
+    // Gifts from people of the Discord carry its sticker: beside the tag on the front and on both sides.
+    private static void Stickers(Shell box, Transform body, uint hash, float band, float high)
+    {
+        var look = StickerMaterial();
+        if (look == null) return;
+        for (int k = 0; k < 3; k++)
+        {
+            bool across = k > 0;
+            float side = k == 2 ? -1f : 1f, free = (across ? box.Deep : box.Wide) / 2f - band / 2f;
+            float radius = Mathf.Min(0.1f, free * 0.42f, high * 0.38f), turn = (int)((hash >> (k * 5)) % 41u) - 20;
+            // The tag hangs on the other half of the front. On a drum the halves of two sides meet, so there the
+            // stickers of the sides keep to the back.
+            float half = across && box.Roundness >= 3f && (hash >> (k + 3) & 1u) == 0u ? 1f : -1f;
+            Make.Show("sticker", body, Vector3.zero, box.Sticker(across, side, half * (band / 2f + free * 0.48f), high * 0.58f, radius, turn), look, false);
+        }
+    }
+
+    private static Material? StickerMaterial()
+    {
+        if (_sticker != null) return _sticker;
+        var picture = ImageUtils.LoadImageFromResource(Assembly.GetExecutingAssembly(), "WhiteChristmas.sticker-discord.png");
+        if (picture == null)
+        {
+            Core.Log.Error("tree: the Discord sticker did not load, gifts go without it");
+            return null;
+        }
+        // Copied into a texture with smaller steps, which keeps the mark calm from far away.
+        var from = picture.texture;
+        var texture = Make.Own(new Texture2D(from.width, from.height, TextureFormat.RGBA32, true), "sticker");
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.anisoLevel = 8;
+        texture.SetPixels32(from.GetPixels32());
+        texture.Apply(true);
+        return _sticker = Make.Lit("sticker", Color.white, 0f, 0.6f, texture);
     }
 
     /// <summary>A box or a drum with rounded edges: one outline, drawn up from the ground and closed on top.</summary>
@@ -185,6 +226,40 @@ internal static class Wrapping
             Disc(g, Outline(out _), Bevel + 0.008f, at => foot + high * level + high * 0.22f * (Mathf.PerlinNoise(at.x * 9f + n, at.y * 9f + 3f) - 0.5f)
                 + 0.05f * (Mathf.PerlinNoise(at.x * 31f + n, at.y * 31f + 7f) - 0.5f) - 0.12f * high * (1f - Mathf.Clamp01(at.magnitude / dip)), Vector3.up, 16);
             return g.Mesh("tissue");
+        }
+
+        /// <summary>A round sticker that follows the side, its picture upright as seen from outside.</summary>
+        internal Mesh Sticker(bool across, float side, float offset, float height, float radius, float turn)
+        {
+            const float lift = 0.003f;
+            var g = new Grid();
+            float along = across ? Wide : Deep, other = across ? Deep : Wide;
+            Shell self = this;
+            Vector3 Out(float at)
+            {
+                float slope = (self.Edge(at - 0.01f, along, other) - self.Edge(at + 0.01f, along, other)) / 0.02f;
+                var n = new Vector3(slope, 0f, side).normalized;
+                return across ? new Vector3(n.z, 0f, n.x) : n;
+            }
+            var facing = Out(offset);
+            // On a drum the side runs away from the viewer, so the same length covers less of the offset.
+            float narrow = Mathf.Abs(across ? facing.x : facing.z);
+            var right = Vector3.Cross(Vector3.up, -(across ? Vector3.right : Vector3.forward) * side);
+            float way = across ? right.z : right.x;
+            var spin = Quaternion.Euler(0f, 0f, turn);
+            // The last ring closes the border down to the paper.
+            var rings = new (float Part, float Lift)[] { (0f, 1f), (0.35f, 1f), (0.7f, 1f), (0.97f, 1f), (1f, 0.6f), (1.01f, -0.5f) };
+            g.Add(rings.Length, 41, (r, k) =>
+            {
+                float a = Mathf.PI * 2f * k / 40f;
+                var on = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * rings[r].Part;
+                var seen = spin * on * radius;
+                float at = offset + seen.x * narrow * way, far = self.Edge(at, along, other) * side;
+                var n = Out(at);
+                var p = self.Dent(across ? new Vector3(far, height + seen.y, at) : new Vector3(at, height + seen.y, far));
+                return (p + n * (lift * rings[r].Lift), n, new Vector2(0.5f + on.x * 0.5f, 0.5f + on.y * 0.5f));
+            });
+            return g.Mesh("sticker");
         }
 
         /// <summary>A ribbon that lies on the shell: up one side and, on a lid, over the top and down the other.</summary>
