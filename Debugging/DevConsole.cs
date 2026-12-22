@@ -55,6 +55,7 @@ internal static class DevConsole
         Add("cars", "how much snow the cars have lost", _ => Say("\n" + Snow.Coats.DescribeCars(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("push", "<km/h> <s> drives the closest car", a => Say(Snow.Coats.Push(PlayerSingleton<PlayerCamera>.Instance.transform.position, Number(a, 0, 40), Number(a, 1, 2))));
         Add("flats", "large flat models around that are not ground", _ => Say("\n" + Snow.Coats.Flats(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
+        Add("glare", "[limit] sunlight up to which snow stays fully bright", a => Say(Glare.Describe(Number(a, 0, 0f))));
         Add("dent", "a round dent at the player", _ => Tracks.Dent(Player.Local.transform.position, 0.6f, 1f, 1f));
     }
 

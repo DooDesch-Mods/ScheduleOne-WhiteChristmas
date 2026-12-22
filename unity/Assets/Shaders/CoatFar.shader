@@ -51,7 +51,7 @@ Shader "WhiteChristmas/CoatFar"
         float2 grain = float2(WC_Noise(q * 23.0), WC_Noise(q * 23.0 + 91.7)) * 0.10 * saturate(1 - dist / 18.0);
         n.xz += dune + grain;
         n = normalize(n);
-        half3 albedo = _Fresh.rgb * (0.95 + 0.06 * WC_Noise(q * 0.9));
+        half3 albedo = WC_Tone(_Fresh.rgb) * (0.95 + 0.06 * WC_Noise(q * 0.9));
         half smoothness = 0.2;
         float sparkle = step(0.988, WC_Hash(floor(q * 90.0))) * saturate(1 - dist / 14.0);
         float2 tilt = WC_Hash2(floor(q * 90.0) + 3) - 0.5;

@@ -1,6 +1,11 @@
 #ifndef WC_NOISE_INCLUDED
 #define WC_NOISE_INCLUDED
 
+float _WC_Dim; // share of its brightness snow gives up under a strong sun, 0..1; set by Snow/Glare.cs
+
+// Snow colour that keeps its relief in full sun instead of burning out to plain white.
+half3 WC_Tone(half3 snow) { return snow * (1 - _WC_Dim); }
+
 // Integer hash: float hashes based on frac() repeat visibly at map coordinates.
 float WC_Hash(float2 cell)
 {
