@@ -73,7 +73,7 @@ Shader "WhiteChristmas/Plant"
                     ? max(1 - smoothstep(0.17, 0.3, above + clumps * 0.12), smoothstep(0.26, 0.42, above + clumps * 0.13)) * 0.94
                     : smoothstep(0.12, 0.42, face.y * 0.75 + clumps * 0.4 + saturate(above * 0.25));
                 lies *= saturate(_WC_Amount) * (WC_Open(i.positionWS + float3(0, 0.6, 0)) ? 1 : 0);
-                half3 albedo = lerp(_BaseColor.rgb * tex.rgb, _SnowColor.rgb, lies * 0.95);
+                half3 albedo = lerp(_BaseColor.rgb * tex.rgb, WC_Tone(_SnowColor.rgb), lies * 0.95);
                 float3 n = normalize(i.normalWS);
                 n = normalize(lerp(n, float3(face.x * 0.4, 1, face.z * 0.4), max(lies * 0.7, _Blades * 0.8)));
 

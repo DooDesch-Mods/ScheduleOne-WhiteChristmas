@@ -90,7 +90,7 @@ Shader "WhiteChristmas/Ice"
                 float frost = saturate(WC_Noise(p * 0.35 + 70) * 1.2 + WC_Noise(p * 1.7) * 0.4 - 0.1) * 0.45;
                 float snow = smoothstep(0.25 - _Snow * 0.45, 0.5 - _Snow * 0.35, Blown(i.positionWS.xz));
                 albedo = lerp(albedo, _White.rgb, saturate(max(crack, frost) * 0.85));
-                albedo = lerp(albedo, half3(0.86, 0.90, 0.97), snow);
+                albedo = lerp(albedo, WC_Tone(half3(0.86, 0.90, 0.97)), snow);
 
                 float3 n = normalize(i.normalWS);
                 if (n.y < 0) n = -n;

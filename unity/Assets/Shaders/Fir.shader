@@ -115,7 +115,7 @@ Shader "WhiteChristmas/Fir"
                 if (needles) clip(tex.a - lerp(_Cutoff, _Cutoff * 0.35, lies));
 
                 half3 albedo = needles ? _Needles.rgb * (tex.rgb * 1.6) * (0.75 + 0.5 * saturate(i.height / 12)) : _Bark.rgb * tex.rgb;
-                albedo = lerp(albedo, _SnowColor.rgb * (0.85 + 0.25 * tex.g), lies * (needles ? 0.96 : 0.9));
+                albedo = lerp(albedo, WC_Tone(_SnowColor.rgb) * (0.85 + 0.25 * tex.g), lies * (needles ? 0.96 : 0.9));
 
                 // Needles keep the mesh's round normals; flat faces would flicker as cards.
                 float3 n = normalize(lerp(normalize(i.normalWS), float3(face.x * 0.5, 1, face.z * 0.5), lies * 0.6));

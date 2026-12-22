@@ -105,6 +105,8 @@ FragmentOutput Shade(Varyings i, out float thick)
     // Thin snow lets a hint of the ground through.
     albedo *= lerp(0.88, 1.0, saturate(thick / 0.03));
 
+    albedo = WC_Tone(albedo);
+
     half smoothness = lerp(lerp(0.2, 0.5, press * saturate(g.y)), 0.75, max(melted, yellow * 0.7));
 
     // Glitter: rare cells tilt towards a random direction and act as mirrors for every light in the scene.
