@@ -76,7 +76,8 @@ Shader "WhiteChristmas/CoatFar"
 
     SubShader
     {
-        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry+22" "UniversalMaterialType" = "Lit" }
+        // Merged small parts lose their own space, and the pattern of a moving car would run over them.
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry+22" "UniversalMaterialType" = "Lit" "DisableBatching" = "True" }
         Pass
         {
             Name "GBuffer"

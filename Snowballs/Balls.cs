@@ -135,7 +135,7 @@ internal static class Balls
         var player = PlayerOnTheWay(b, from, from + way, r, out Vector3 where, out bool head);
         if (player != null && (!solid || (where - from).magnitude <= hit.distance))
         {
-            Burst(where, -dir, b.Size, null);
+            Burst(where, -dir, b.Size, null, b.Yellow);
             if (player == Player.Local)
                 Bus.ToHost(HitPlayer, new PlayerHit { Peer = b.Peer, Npc = b.Npc, Dx = dir.x, Dy = dir.y, Dz = dir.z, Head = head });
             return true;
@@ -147,7 +147,7 @@ internal static class Balls
             if (npc != null)
             {
                 bool face = IsHead(npc, point);
-                Burst(point, normal, b.Size, null);
+                Burst(point, normal, b.Size, null, b.Yellow);
                 Splats.OnNpc(npc, point, dir, face, b.Size, b.Yellow);
                 if (b.Mine)
                 {
@@ -210,6 +210,29 @@ internal static class Balls
     }
 
 #if DEBUG
+    /// <summary>Console: a ball bursts on the closest wall around the player, one in the sun if there is any.</summary>
+    internal static string BurstOnWall(bool yellow)
+    {
+        Vector3 eye = PlayerSingleton<PlayerCamera>.Instance.transform.position;
+        RaycastHit best = default;
+        bool any = false;
+        float nearest = float.MaxValue;
+        var sun = RenderSettings.sun;
+        for (int i = 0; i < 36; i++)
+        {
+            Vector3 way = Quaternion.Euler(0, i * 10f, 0) * Vector3.forward;
+            if (!Physics.Raycast(eye, way, out RaycastHit hit, 25f, _mask, QueryTriggerInteraction.Ignore) || Mathf.Abs(hit.normal.y) > 0.3f || hit.collider.bounds.size.y < 2f) continue;
+            float far = hit.distance + (sun != null && Vector3.Dot(hit.normal, -sun.transform.forward) < 0.25f ? 100f : 0f);
+            if (far >= nearest) continue;
+            nearest = far;
+            best = hit;
+            any = true;
+        }
+        if (!any) return "no wall within 25 m";
+        Burst(best.point, best.normal, 1f, best.collider, yellow);
+        return FormattableString.Invariant($"burst on {best.collider.name} at {best.point.x:0.00} {best.point.y:0.00} {best.point.z:0.00} facing {best.normal.x:0.00} {best.normal.y:0.00} {best.normal.z:0.00}");
+    }
+
     /// <summary>Console: a ball bursts in the air, as if against a wall that faces the player.</summary>
     internal static void BurstAhead(float metres, bool yellow)
     {

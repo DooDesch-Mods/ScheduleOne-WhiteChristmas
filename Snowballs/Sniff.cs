@@ -63,7 +63,6 @@ internal static class Sniff
     {
         var cam = PlayerSingleton<PlayerCamera>.Instance;
         Transform view = cam.transform;
-        Snort();
         Player.Local.SendAnimationTrigger("Snort");
         Effects.Burst("Scoop", view.position + view.forward * 0.3f - view.up * 0.08f, view.up, 0.3f);
         cam.StartCameraShake(0.5f, 0.8f);
@@ -76,7 +75,7 @@ internal static class Sniff
     }
 
     // The game's own snort, which every NPC carries for using cocaine.
-    private static void Snort()
+    internal static void Snort()
     {
         if (_snort == null)
         {
