@@ -2,6 +2,17 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.0.2] - 2026-12-23
+
+### Fixed
+
+- Bins, crates and post boxes shake off their snow when you knock them over. The snow used to stay on them.
+- No more snow inside the RV in a new game or in the back room of the laundromat. Thanks to B.A. and mikołek for the
+  reports!
+- Snow edges stopped flickering, for example on the phone booths.
+- With Based, snow no longer hangs in the air while the bungalow gets its second floor, and the new roof snows in.
+- The bows on the gifts are complete again.
+
 ## [1.0.1] - 2026-12-22
 
 ### Added
