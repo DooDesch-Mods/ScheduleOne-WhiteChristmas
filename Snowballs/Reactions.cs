@@ -14,7 +14,7 @@ namespace WhiteChristmas.Snowballs;
 /// </summary>
 internal static class Reactions
 {
-    private enum Mood { Grumpy, Playful, Furious, Fleeing, Police, Chasing, Busy }
+    private enum Mood { Grumpy, Playful, Furious, Fleeing, Police, Chasing, Busy, GivenUp }
 
     private sealed class Struck
     {
@@ -25,15 +25,29 @@ internal static class Reactions
         public bool Head, Silent, Yellow;
     }
 
-    private const string StruckNotice = "ball.struck";
-    private const float ForgetSeconds = 45f, ChaseSeconds = 13f, ChaseEvery = 0.4f;
+    /// <summary>What an officer thinks of one player: how often he was hit, and whether he runs after them.</summary>
+    private sealed class Anger
+    {
+        public int Npc, Hits;
+        public bool Chasing;
+    }
+
+    private const string StruckNotice = "ball.struck", AngerNotice = "ball.anger";
+    private const float ForgetSeconds = 45f, ChaseEvery = 0.4f;
+    // An officer runs until he is out of breath, then he is slower than a walking player.
+    private const float ChaseSeconds = 60f, BreathSeconds = 7f, Run = 0.62f, Pant = 0.2f, ThrowAgain = 5f, ThrowRange = 15f;
+    // Metres of lead that shake him off, and what is enough when he gives up by himself.
+    internal const int EscapeMetres = 25;
+    private const float LeadAtTheEnd = 10f;
+    internal const int HitsForAChase = 3;
 
     private sealed class Grudge
     {
         internal NPC Npc = null!;
         internal Player? Against;
         internal int Hits, Throws;
-        internal float Last, NextThrow, ChaseUntil, NextStep;
+        internal float Last, NextThrow, ChaseUntil, NextStep, Tired;
+        internal int Peer;
         internal bool Crouched;
     }
 
@@ -48,6 +62,7 @@ internal static class Reactions
         [Mood.Fleeing] = new[] { "Leave me alone!", "Somebody stop this maniac!", "I'm out of here!" },
         [Mood.Police] = new[] { "Assaulting an officer? With snow?!", "Knock it off, kid.", "I'm warning you!" },
         [Mood.Chasing] = new[] { "Get back here!", "Now you've done it!", "Stop right there, Frosty!" },
+        [Mood.GivenUp] = new[] { "I'm... too old... for this...", "Fine, run! I'll get you next winter!" },
     };
 
     private static readonly string[] YellowLines =
@@ -60,6 +75,22 @@ internal static class Reactions
     {
         Grudges.Clear();
         Bus.HandleEverywhere<Struck>(StruckNotice, Show);
+        Bus.HandleEverywhere<Anger>(AngerNotice, a =>
+        {
+            _anger = a;
+            _angerEnds = Time.time + (a.Chasing ? ChaseSeconds + 5f : ForgetSeconds);
+        });
+        _anger = null;
+    }
+
+    private static Anger? _anger;
+    private static float _angerEnds;
+
+    /// <summary>How the police see the local player: hits on the last officer, and the one who runs after them.</summary>
+    internal static (int Hits, NPC? Chaser) Police()
+    {
+        if (_anger == null || Time.time > _angerEnds) return (0, null);
+        return (_anger.Hits, _anger.Chasing ? Balls.Find(_anger.Npc) : null);
     }
 
     /// <summary>Host: a player's ball hit an NPC.</summary>
@@ -74,6 +105,7 @@ internal static class Reactions
         bool again = Time.time - g.Last < 0.35f;
         g.Last = Time.time;
         g.Against = by;
+        g.Peer = hit.Peer;
         if (!again) g.Hits += hit.Size > 1.5f ? 2 : 1;
 
         var mood = Decide(npc, g);
@@ -90,7 +122,7 @@ internal static class Reactions
     private static Mood Decide(NPC npc, Grudge g)
     {
         if (!npc.IsConscious || npc.IsInVehicle || npc.Avatar.Ragdolled || HasBetterThingsToDo(npc)) return Mood.Busy;
-        if (npc.TryCast<PoliceOfficer>() != null) return g.Hits >= 3 ? Mood.Chasing : Mood.Police;
+        if (npc.TryCast<PoliceOfficer>() != null) return g.Hits >= HitsForAChase ? Mood.Chasing : Mood.Police;
         float character = Character(npc);
         if (g.Hits >= (character < 0.35f ? 6 : 4)) return npc.Aggression + (character > 0.8f ? 0.4f : 0f) > 0.5f ? Mood.Furious : Mood.Fleeing;
         return character < 0.35f ? Mood.Playful : Mood.Grumpy;
@@ -126,11 +158,15 @@ internal static class Reactions
             case Mood.Police:
                 Face(npc, by, 4f);
                 g.Throws = 0;
+                Tell(g, false);
                 break;
             case Mood.Chasing:
                 Face(npc, by, ChaseSeconds);
-                if (g.ChaseUntil < Time.time) npc.Movement.SpeedController.AddSpeedControl("whitechristmas", 0.62f, 60);
+                Core.Log.Msg($"snowballs: {npc.FullName} runs after player {g.Peer}");
+                Hurry(npc, Run);
+                g.Tired = Time.time + BreathSeconds;
                 g.ChaseUntil = Time.time + ChaseSeconds;
+                Tell(g, true);
                 g.NextStep = 0;
                 g.Throws = 3;
                 g.NextThrow = Time.time + 2.2f;
@@ -145,6 +181,15 @@ internal static class Reactions
                 g.Hits = 0;
                 break;
         }
+    }
+
+    private static void Tell(Grudge g, bool chasing) =>
+        Bus.ToPeer(g.Peer, AngerNotice, new Anger { Npc = g.Npc.ObjectId, Hits = g.Hits, Chasing = chasing });
+
+    private static void Hurry(NPC npc, float speed)
+    {
+        npc.Movement.SpeedController.RemoveSpeedControl("whitechristmas");
+        npc.Movement.SpeedController.AddSpeedControl("whitechristmas", speed, 60);
     }
 
     private static void Face(NPC npc, Player by, float seconds)
@@ -179,20 +224,30 @@ internal static class Reactions
 
     private static void Chase(Grudge g)
     {
-        bool over = Time.time >= g.ChaseUntil || !g.Npc.IsConscious || HasBetterThingsToDo(g.Npc);
-        if (over)
+        float lead = (g.Against!.PlayerBasePosition - g.Npc.transform.position).magnitude;
+        bool busy = !g.Npc.IsConscious || HasBetterThingsToDo(g.Npc), late = Time.time >= g.ChaseUntil;
+        if (busy || late || lead >= EscapeMetres)
         {
+            bool escaped = !busy && lead >= (late ? LeadAtTheEnd : EscapeMetres);
+            Core.Log.Msg($"snowballs: {g.Npc.FullName} stops, {lead:0} m behind player {g.Peer}, {(busy ? "busy with something else" : escaped ? "shaken off" : "bored")}");
             g.ChaseUntil = 0;
             g.Hits = 0;
             g.Throws = 0;
+            if (g.Crouched) { g.Crouched = false; g.Npc.SetCrouched_Networked(false); }
             g.Npc.Movement.SpeedController.RemoveSpeedControl("whitechristmas");
+            Tell(g, false);
+            if (busy) return;
             g.Npc.Movement.Stop();
+            g.Npc.Behaviour.FaceTargetBehaviour.Disable_Networked(null);
+            Bus.ToEveryone(StruckNotice, new Struck { Npc = g.Npc.ObjectId, Mood = Mood.GivenUp, Line = Random.Range(0, Lines[Mood.GivenUp].Length) });
+            if (escaped) Quests.Questline.ShookOff(g.Peer);
             return;
         }
+        if (g.Tired > 0 && Time.time >= g.Tired) { g.Tired = 0; Hurry(g.Npc, Pant); }
+        if (g.Throws <= 0 && lead < ThrowRange) { g.Throws = 1; g.NextThrow = Time.time + ThrowAgain; }
         if (Time.time < g.NextStep) return;
         g.NextStep = Time.time + ChaseEvery;
-        Vector3 to = g.Against!.PlayerBasePosition;
-        if ((to - g.Npc.transform.position).magnitude > 2.2f) g.Npc.Movement.SetDestination(to);
+        if (lead > 2.2f) g.Npc.Movement.SetDestination(g.Against.PlayerBasePosition);
         else g.Npc.Movement.Stop();
     }
 
@@ -215,7 +270,7 @@ internal static class Reactions
     {
         var npc = Balls.Find(s.Npc);
         if (npc == null || npc.Avatar == null) return;
-        if (!npc.Avatar.Ragdolled && npc.IsConscious)
+        if (!npc.Avatar.Ragdolled && npc.IsConscious && s.Mood != Mood.GivenUp)
             npc.Avatar.Animation.Flinch(new Vector3(s.Dx, 0, s.Dz).normalized, AvatarAnimation.EFlinchType.Light);
         if (s.Silent || s.Mood == Mood.Busy) return;
         bool happy = s.Mood == Mood.Playful;
@@ -227,6 +282,7 @@ internal static class Reactions
             Mood.Furious => EVOLineType.Angry,
             Mood.Chasing => EVOLineType.Command,
             Mood.Police => EVOLineType.Command,
+            Mood.GivenUp => EVOLineType.Annoyed,
             _ => s.Head ? EVOLineType.Hurt : EVOLineType.Annoyed,
         });
         var lines = s.Yellow ? YellowLines : Lines.TryGetValue(s.Mood, out var known) ? known : null;

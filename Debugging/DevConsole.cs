@@ -25,11 +25,12 @@ internal static class DevConsole
         Add("splat", "[yellow] bursts a snowball on the closest wall", a => Say(Snowballs.Balls.BurstOnWall(Arg(a, 0) == "yellow")));
         Add("throw", "[power 0..1] [size 1..1.8] throws a snowball where you look", a => Snowballs.Hands.ThrowNow(Number(a, 0, 0.6f), Number(a, 1, 1f)));
         Add("atme", "the nearest NPC throws at you", _ => Nearest(n => Snowballs.Reactions.ThrowAt(n, Player.Local)));
-        Add("hit", "[times] hits the nearest NPC with your snowballs", a => Nearest(n =>
+        Driver.Init();
+        Add("hit", "[times] [officer] hits the nearest NPC or officer with your snowballs", a => Nearest(n =>
         {
             for (int i = 0; i < (int)Number(a, 0, 1); i++)
                 Net.Bus.ToHost("ball.hit", new Snowballs.Balls.NpcHit { Npc = n.ObjectId, Dx = 0, Dz = 1, Size = 1f });
-        }));
+        }, Arg(a, 1) == "officer"));
         Add("grudges", "who is angry about snowballs", _ => Say(Snowballs.Reactions.Describe()));
         Add("sniff", "[yellow] takes snow up the nose", a => Snowballs.Sniff.Take(Arg(a, 0) == "yellow"));
         Add("yellow", "the nearest yellow patch", _ => Say(Snowballs.YellowSnow.Describe()));
@@ -64,7 +65,7 @@ internal static class DevConsole
         i < a.Length && float.TryParse(a[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : otherwise;
     internal static void Say(string text) => Core.Log.Msg("[wc] " + text);
 
-    private static void Nearest(Action<Il2CppScheduleOne.NPCs.NPC> then)
+    private static void Nearest(Action<Il2CppScheduleOne.NPCs.NPC> then, bool officer = false)
     {
         Il2CppScheduleOne.NPCs.NPC? best = null;
         float near = float.MaxValue;
@@ -72,7 +73,8 @@ internal static class DevConsole
         for (int i = 0; i < all.Count; i++)
         {
             var n = all[i];
-            if (n == null || !n.gameObject.activeInHierarchy || !n.IsConscious || n.isInBuilding) continue;
+            if (n == null || !n.gameObject.activeInHierarchy || !n.IsConscious || n.isInBuilding || n.IsInVehicle) continue;
+            if (officer && n.TryCast<Il2CppScheduleOne.Police.PoliceOfficer>() == null) continue;
             float d = (n.transform.position - Player.Local.transform.position).sqrMagnitude;
             if (d < near) { near = d; best = n; }
         }
