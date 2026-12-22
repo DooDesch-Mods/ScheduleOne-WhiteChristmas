@@ -52,10 +52,19 @@ internal static class DevConsole
             foreach (string id in a) Say($"{id}: {Gifts.GiftItems.Definition(id)?.Name ?? "unknown"}");
         });
         Add("cost", "what each part cost per frame since the last call", _ => Say("\n" + Core.Cost()));
+        Add("follow", "[on|off] snow follows what is built", a => { Snow.SnowField.Follows = a.Length == 0 || a[0] != "off"; Say($"snow follows buildings: {Snow.SnowField.Follows}"); });
         Add("probe", "<x> <z> [m] ground, sky, cover on a line of 24 spots towards the east", a => Say("\n" + Snow.SnowField.Probe(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 6))));
         Add("near", "<x> <y> <z> [m] what is drawn there", a => Say("\n" + Snow.Coats.Around(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 1), Snow.SnowField.Surfaces)));
         Add("cars", "how much snow the cars have lost", _ => Say("\n" + Snow.Coats.DescribeCars(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("push", "<km/h> <s> drives the closest car", a => Say(Snow.Coats.Push(PlayerSingleton<PlayerCamera>.Instance.transform.position, Number(a, 0, 40), Number(a, 1, 2))));
+        Add("homes", "every property and where its rooms are", _ => Say("\n" + Snow.SnowField.Homes()));
+        Add("indoors", "<x> <z> <x> <z> covered ground in there and how much of it the snow reaches", a => Say(Snow.SnowField.Indoors(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0), Number(a, 3, 0))));
+        Add("loose", "[on|off] things that can be pushed; off keeps their snow on", a =>
+        {
+            if (Arg(a, 0) != "") Snow.Coats.Shakes = Arg(a, 0) != "off";
+            Say("\n" + Snow.Coats.DescribeLoose(PlayerSingleton<PlayerCamera>.Instance.transform.position));
+        });
+        Add("knock", "<name> <m/s> knocks the closest loose thing with that name", a => Say(Snow.Coats.Knock(PlayerSingleton<PlayerCamera>.Instance.transform.position, Arg(a, 0), Number(a, 1, 3))));
         Add("flats", "large flat models around that are not ground", _ => Say("\n" + Snow.Coats.Flats(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("glare", "[limit] sunlight up to which snow stays fully bright", a => Say(Glare.Describe(Number(a, 0, 0f))));
         Add("dent", "a round dent at the player", _ => Tracks.Dent(Player.Local.transform.position, 0.6f, 1f, 1f));

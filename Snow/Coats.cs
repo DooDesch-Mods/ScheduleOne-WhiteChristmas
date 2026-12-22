@@ -20,6 +20,8 @@ internal static class Coats
     {
         internal MeshRenderer Renderer = null!;
         internal MeshRenderer? Snow;
+        internal MeshFilter? Filter;
+        internal IntPtr Mesh;
         internal Transform? Moves;
         internal Vector3 At;
         internal float Reach;
@@ -68,10 +70,11 @@ internal static class Coats
         }
         // Seen from afar a sunken roof is the flat top of the stand-in, which lies above the snow of the real one.
         Later.AddRange(standIns.Where(s => s.Coat && Mathf.Min(s.Max.x - s.Min.x, s.Max.z - s.Min.z) >= 4f && Levels.ContainsKey(s.Renderer.GetInstanceID())));
-        Judge(map, capture);
-        Levels.Clear();
         Cars.Clear();
         Moving.Clear();
+        FindLoose();
+        Judge(map, capture);
+        Levels.Clear();
         _nextCars = 0;
     }
 
@@ -102,6 +105,43 @@ internal static class Coats
         float wide = Mathf.Max(s.Max.x - s.Min.x, s.Max.z - s.Min.z), thin = Mathf.Min(s.Max.x - s.Min.x, s.Max.z - s.Min.z);
         Add(s.Renderer, (s.Min + s.Max) * 0.5f, wide * 0.7f, wide < 0.8f || thin < 0.2f ? 0 : wide < 4f ? 1 : 2, null);
         if (s.StandIn) All[^1].Level = Levels.GetValueOrDefault(s.Renderer.GetInstanceID());
+        if (!Bodies.TryGetValue(s.Renderer.GetInstanceID(), out var loose)) return;
+        All[^1].Car = loose;
+        All[^1].Moves = s.Renderer.transform;
+        if (loose.Parts.Count == 0) Loose.Add(loose);
+        loose.Parts.Add(All[^1]);
+    }
+
+    private const string CoatName = "WhiteChristmas coat";
+
+    /// <summary>
+    /// Mods that copy a building copy the snow below it as well. That copy hangs in the air, because the corners of a
+    /// batched model stay where the first one stands, and nobody looks after it.
+    /// </summary>
+    internal static void DropCopies()
+    {
+        var own = new HashSet<int>(All.Where(c => c.Snow != null).Select(c => c.Snow!.GetInstanceID()));
+        int dropped = 0;
+        foreach (var r in Object.FindObjectsOfType<MeshRenderer>())
+        {
+            if (r.name != CoatName || own.Contains(r.GetInstanceID())) continue;
+            r.gameObject.SetActive(false);
+            dropped++;
+        }
+        if (dropped > 0) Core.Log.Msg($"snow: {dropped} copies of snow on copied buildings are hidden");
+    }
+
+    // Reach of a model that is a part of a building and no prop.
+    private const float Building = 2.8f;
+
+    /// <summary>After a change to the map: every model without snow is judged again with the next far map.</summary>
+    internal static void Renew(List<HeightMap.Surface> surfaces)
+    {
+        var known = new HashSet<int>(All.Where(c => c.Renderer != null).Select(c => c.Renderer.GetInstanceID()));
+        All.RemoveAll(c => c.Renderer == null);
+        Later.RemoveAll(s => !s.StandIn);
+        Later.AddRange(surfaces.Where(s => s.Coat && !known.Contains(s.Renderer.GetInstanceID())));
+        _covered = 0;
     }
 
     /// <summary>Snow for models that the game switched on after the start, all of them below <paramref name="root"/>.</summary>
@@ -154,12 +194,71 @@ internal static class Coats
         }
     }
 
-    /// <summary>The snow on one car: the wind of a drive takes it off, a parked car snows in again.</summary>
+    private static readonly Dictionary<int, CarSnow> Bodies = new();
+    private static readonly List<CarSnow> Loose = new();
+    private static int _nextLoose;
+
+    // Things that can be pushed around: cones, bins, balls.
+    private static void FindLoose()
+    {
+        Bodies.Clear();
+        Loose.Clear();
+        foreach (var body in Object.FindObjectsOfType<Rigidbody>())
+        {
+            if (body.GetComponent<LandVehicle>() != null) continue;
+            var at = body.transform;
+            var snow = new CarSnow { Body = at, Was = at.position, Turned = at.rotation };
+            foreach (var r in body.GetComponentsInChildren<MeshRenderer>(true))
+                if (!r.isPartOfStaticBatch) Bodies[r.GetInstanceID()] = snow;
+        }
+    }
+
+    // Metres a thing has to move, and degrees it has to turn, until all of its snow is off.
+    private const float ShakenMetres = 0.6f, ShakenDegrees = 50f;
+    private const int LoosePerFrame = 120;
+
+    // The snow always lies on top, so on a thing that rolls it would seem to hang in the air. It falls off instead.
+    private static void Shake(Vector3 cam)
+    {
+#if DEBUG
+        if (!Shakes) return;
+#endif
+        for (int i = 0; i < LoosePerFrame && i < Loose.Count; i++)
+        {
+            _nextLoose = (_nextLoose + 1) % Loose.Count;
+            var c = Loose[_nextLoose];
+            if (c.Body == null) { Loose.RemoveAt(_nextLoose); continue; }
+            float dt = Time.time - c.Seen;
+            c.Seen = Time.time;
+            Vector3 at = c.Body.position, way = at - c.Was;
+            var turned = c.Body.rotation;
+            float far = way.magnitude, angle = Quaternion.Angle(turned, c.Turned);
+            if (far < 0.01f && angle < 1f)
+            {
+                if (c.Shed > 0f) c.Shed = Mathf.Max(0f, c.Shed - dt / SnowedIn);
+            }
+            else
+            {
+                c.Was = at;
+                c.Turned = turned;
+                if (far > 5f) continue; // the game put it somewhere else
+                if (c.Shed < 1f)
+                {
+                    c.Shed = Mathf.Min(1f, c.Shed + far / ShakenMetres + angle / ShakenDegrees);
+                    Powder(c, far > 0.001f ? way / far : Vector3.down, cam);
+                }
+            }
+            Draw(c);
+        }
+    }
+
+    /// <summary>The snow on one car or loose thing: a drive or a push takes it off, at rest it snows in again.</summary>
     private sealed class CarSnow
     {
         internal Transform Body = null!;
         internal Vector3 Was;
-        internal float Shed, Drawn, Speed, NextPuff;
+        internal Quaternion Turned;
+        internal float Shed, Drawn, Speed, NextPuff, Seen;
         internal readonly List<Coat> Parts = new();
     }
 
@@ -182,6 +281,24 @@ internal static class Coats
         if (_pushed == null) return "there is no car with a rigidbody";
         (_push, _pushUntil) = (kmh / 3.6f, Time.time + seconds);
         return $"{c!.Body.name} drives {kmh} km/h for {seconds} s";
+    }
+
+    /// <summary>Off leaves the snow on loose things as it was before they shook it off.</summary>
+    internal static bool Shakes = true;
+
+    /// <summary>The loose things with snow, the closest first.</summary>
+    internal static string DescribeLoose(Vector3 near) => $"{Loose.Count} loose things\n" + string.Join("\n", Loose.Where(c => c.Body != null).OrderBy(c => (c.Body.position - near).sqrMagnitude).Take(40)
+        .Select(c => $"{c.Body.name} < {c.Body.parent?.name} at {c.Body.position}: {c.Shed * 100:0} % off, {c.Parts.Count} parts, {(c.Body.GetComponent<Rigidbody>() is { } b && b.isKinematic ? "fixed" : "free")}"));
+
+    /// <summary>Knocks the closest thing that can move and whose name contains <paramref name="name"/>.</summary>
+    internal static string Knock(Vector3 near, string name, float speed)
+    {
+        var body = Loose.Where(c => c.Body != null && c.Body.name.Replace(" ", "_").Contains(name, StringComparison.OrdinalIgnoreCase)).OrderBy(c => (c.Body.position - near).sqrMagnitude)
+            .Select(c => c.Body.GetComponent<Rigidbody>()).FirstOrDefault(b => b != null && !b.isKinematic);
+        if (body == null) return "nothing loose with that name";
+        body.velocity = new Vector3(speed, speed * 0.3f, 0f);
+        body.angularVelocity = new Vector3(0f, 0f, -speed * 2f);
+        return $"{body.name} at {body.position} is knocked with {speed} m/s";
     }
 #endif
 
@@ -213,10 +330,15 @@ internal static class Coats
                 Powder(c, way.normalized, cam);
             }
             else if (c.Speed < 2f && c.Shed > 0f) c.Shed = Mathf.Max(0f, c.Shed - dt / SnowedIn);
-            if (Mathf.Abs(c.Shed - c.Drawn) < 0.004f && (c.Shed is > 0f and < 1f || c.Shed == c.Drawn)) continue;
-            c.Drawn = c.Shed;
-            foreach (var part in c.Parts) ShowShed(part);
+            Draw(c);
         }
+    }
+
+    private static void Draw(CarSnow c)
+    {
+        if (Mathf.Abs(c.Shed - c.Drawn) < 0.004f && (c.Shed is > 0f and < 1f || c.Shed == c.Drawn)) return;
+        c.Drawn = c.Shed;
+        foreach (var part in c.Parts) ShowShed(part);
     }
 
     private static void ShowShed(Coat part)
@@ -327,6 +449,7 @@ internal static class Coats
     {
         FindCars();
         Blow(cam);
+        Shake(cam);
         if (All.Count == 0) return;
         int dressed = 0;
         bool apart = Worlds.Apart;
@@ -335,7 +458,26 @@ internal static class Coats
         {
             _next = (_next + 1) % All.Count;
             var c = All[_next];
-            if (c.Renderer == null) { All[_next] = All[^1]; All.RemoveAt(All.Count - 1); if (All.Count == 0) return; continue; }
+            if (c.Renderer == null)
+            {
+                if (c.Moves == null && c.Reach >= Building && !SnowField.Looking) SnowField.Changed("a building that is gone");
+                All[_next] = All[^1];
+                All.RemoveAt(All.Count - 1);
+                if (All.Count == 0) return;
+                continue;
+            }
+            if (
+#if DEBUG
+                SnowField.Follows &&
+#endif
+                c.Now != Look.None && c.Snow != null && c.Filter != null && (c.Filter.sharedMesh?.Pointer ?? IntPtr.Zero) != c.Mesh)
+            {
+                // Someone cut the model or gave it another shape, its snow still has the old one.
+                Object.Destroy(c.Snow.gameObject);
+                c.Snow = null;
+                c.Now = Look.None;
+                if (c.Moves == null && c.Reach >= Building) SnowField.Changed(c.Renderer.name + " with a new shape");
+            }
             Vector3 at = c.Moves != null ? c.Moves.position : c.At;
             float d = Mathf.Max(0, (at - cam).magnitude - c.Reach);
             var want = d > (c.Reach < 1.1f ? SmallDistance : c.Reach < 3.1f ? MiddleDistance : 9999f) ? Look.None : d < SlabDistance + (c.Now == Look.Slab ? Slack : 0) ? Look.Slab : Look.Far;
@@ -345,7 +487,7 @@ internal static class Coats
                 // A little early, because the models take turns.
                 want = high < level.Below * 1.04f && high >= level.AtLeast ? Look.Far : Look.None;
             }
-            if (apart && c.Renderer.forceRenderingOff) want = Look.None;
+            if (apart && c.Renderer.forceRenderingOff || !c.Renderer.enabled) want = Look.None;
             if (want == c.Now) continue;
             Dress(c, want);
             if (++dressed == DressedPerFrame) return;
@@ -379,9 +521,11 @@ internal static class Coats
         var from = c.Renderer;
         var mesh = from.GetComponent<MeshFilter>()?.sharedMesh;
         if (mesh == null) return null;
+        c.Filter = from.GetComponent<MeshFilter>();
+        c.Mesh = mesh.Pointer;
         bool batched = from.isPartOfStaticBatch;
         if (batched && _setBatch == null) return null;
-        var go = new GameObject("WhiteChristmas coat") { layer = from.gameObject.layer };
+        var go = new GameObject(CoatName) { layer = from.gameObject.layer };
         go.transform.SetParent(from.transform, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = go.AddComponent<MeshRenderer>();
@@ -422,6 +566,8 @@ internal static class Coats
         All.Clear();
         Later.Clear();
         Moving.Clear();
+        Bodies.Clear();
+        Loose.Clear();
         if (_powder != null) Object.Destroy(_powder);
         _powder = null;
         _powders = Array.Empty<ParticleSystem>();

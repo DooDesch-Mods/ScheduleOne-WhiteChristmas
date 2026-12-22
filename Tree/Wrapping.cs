@@ -395,7 +395,7 @@ internal static class Wrapping
         }
 
         void Loop(float reach, float half, Quaternion turn, float up) => Sheet(18,
-            u => new Vector3(reach * Mathf.Pow(Mathf.Sin(Mathf.PI * u), 0.8f), reach * (0.02f + 0.36f * Mathf.Max(0f, Mathf.Sin(Mathf.PI * u)) * (u < 0.5f ? 0.12f + 0.4f * u : 1f - (u - 0.5f) * 0.9f)), 0f),
+            u => new Vector3(reach * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * u)), 0.8f), reach * (0.02f + 0.36f * Mathf.Max(0f, Mathf.Sin(Mathf.PI * u)) * (u < 0.5f ? 0.12f + 0.4f * u : 1f - (u - 0.5f) * 0.9f)), 0f),
             u => half * (0.4f + 0.6f * Mathf.Sin(Mathf.PI * u)), (_, _) => 0f, turn, up);
 
         void Tail(float reach, float half, Quaternion turn) => Sheet(14,

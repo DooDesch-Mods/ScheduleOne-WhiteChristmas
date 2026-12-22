@@ -177,9 +177,11 @@ Shader "WhiteChristmas/Coat"
                     side = normalize(side + float3(1e-5, 0, 0));
                     // The normals bend up towards the top, which rounds the rim off in the light.
                     float3 low = normalize(side + float3(0, 0.15, 0)), high = normalize(side * 0.5 + float3(0, 1, 0));
-                    stream.Append(Point_(v[e].ws, -0.004, low, 0));
+                    // The foot stands out a little. Upright it would lie in one plane with a wall that goes on above, and flicker.
+                    float3 foot = side * (0.008 + 0.0004 * distance(middle, _WorldSpaceCameraPos));
+                    stream.Append(Point_(v[e].ws + foot, -0.004, low, 0));
                     stream.Append(Point_(v[e].ws, h[e], high, 1));
-                    stream.Append(Point_(v[f].ws, -0.004, low, 0));
+                    stream.Append(Point_(v[f].ws + foot, -0.004, low, 0));
                     stream.Append(Point_(v[f].ws, h[f], high, 1));
                     stream.RestartStrip();
                 }
