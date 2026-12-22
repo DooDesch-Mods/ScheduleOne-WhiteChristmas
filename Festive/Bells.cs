@@ -39,8 +39,8 @@ internal static class Bells
 
         Vector3 cam = PlayerSingleton<PlayerCamera>.Instance.transform.position;
         float toTree = (cam - Tree).sqrMagnitude;
-        if (newHour && toTree < DingRange * DingRange) Ding();
-        if (toTree < TreeRange * TreeRange && Time.time >= _nextCarol)
+        if (Options.Tree && newHour && toTree < DingRange * DingRange) Ding();
+        if (Options.Tree && toTree < TreeRange * TreeRange && Time.time >= _nextCarol)
         {
             _nextCarol = Time.time + CarolSeconds * Random.Range(0.9f, 1.1f);
             Carol();

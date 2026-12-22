@@ -64,7 +64,8 @@ internal static class Lights
         _cable = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "WC cable", hideFlags = HideFlags.HideAndDontSave };
         _cable.SetColor("_BaseColor", new Color(0.02f, 0.03f, 0.02f));
         _cable.SetFloat("_Smoothness", 0.1f);
-        _job = Build();
+        // The clock runs without the strings too, the tree goes by it.
+        _job = Options.Lights ? Build() : null;
     }
 
     internal static void Tick()

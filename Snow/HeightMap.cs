@@ -5,7 +5,7 @@ namespace WhiteChristmas.Snow;
 /// <summary>
 /// The map seen from above, drawn into two height textures: the ground (terrain, roads, pavements), where the sheet of
 /// snow lies, and the sky side of everything, which tells what is covered. Nothing is placed by hand.
-/// Far covers the whole map once, Near a finer square around the camera that moves along.
+/// Far covers the whole map once for each world, Near a finer square around the camera that moves along.
 /// </summary>
 internal sealed class HeightMap
 {
@@ -68,8 +68,9 @@ internal sealed class HeightMap
         var rect = new Vector4(ox, oz, _size, 1f / _size);
         Rect = rect;
         Inside.Clear();
+        bool apart = Worlds.Apart;
         foreach (var s in surfaces)
-            if (s.Max.x >= rect.x && s.Min.x <= rect.x + rect.z && s.Max.z >= rect.y && s.Min.z <= rect.y + rect.z) Inside.Add(s);
+            if (s.Max.x >= rect.x && s.Min.x <= rect.x + rect.z && s.Max.z >= rect.y && s.Min.z <= rect.y + rect.z && !(apart && s.Hidden)) Inside.Add(s);
         yield return null;
 
         foreach (bool ground in new[] { true, false })
@@ -130,7 +131,7 @@ internal sealed class HeightMap
     {
         foreach (var terrain in Terrain.activeTerrains)
         {
-            if (terrain == null || terrain.terrainData == null) continue;
+            if (terrain == null || !terrain.drawHeightmap || terrain.terrainData == null) continue;
             var data = terrain.terrainData;
             var size = data.size;
             cmd.SetGlobalTexture("_WC_TerrainHeight", new RenderTargetIdentifier(data.heightmapTexture));
@@ -210,6 +211,10 @@ internal sealed class HeightMap
         internal Vector3 Min, Max;
         internal int SubMeshes;
         internal bool Road, Ground, Stops, Coat;
+        /// <summary>The plain shape that a house or a prop is drawn with from far away.</summary>
+        internal bool StandIn;
+        /// <summary>It belongs to the world the camera is not in, see <see cref="Worlds"/>.</summary>
+        internal bool Hidden => Renderer != null && Renderer.forceRenderingOff;
     }
 
     // Layers whose meshes move, are invisible, or stand on the ground as clutter.
@@ -256,7 +261,7 @@ internal sealed class HeightMap
         private readonly bool[] _skip = Enumerable.Range(0, 32).Select(i => SkippedLayers.Contains(LayerMask.LayerToName(i))).ToArray();
         private readonly int _door = LayerMask.NameToLayer("Door");
         private readonly Dictionary<int, (bool Road, bool Airy, bool Ground)> _kinds = new();
-        private readonly Terrain? _terrain = Terrain.activeTerrain;
+        private readonly List<(Terrain Terrain, Vector3 At, Vector3 Size)> _terrains = Worlds.Terrains();
 
         private (bool Road, bool Airy, bool Ground) Kind(Material mat)
         {
@@ -289,7 +294,7 @@ internal sealed class HeightMap
             bool stops = y >= 1f && Mathf.Max(x, z) >= 0.6f && !(kind.Airy && !see);
             bool solid = !see && !kind.Airy && Mathf.Min(x, z) >= 0.06f;
             if (!solid && !stops) return null;
-            bool ground = solid && !isDoor && Mathf.Min(x, z) >= 1.2f && IsGround(go.name, kind.Ground, kind.Road, min, max, _terrain);
+            bool ground = solid && !isDoor && Mathf.Min(x, z) >= 1.2f && IsGround(go.name, kind.Ground, kind.Road, min, max, _terrains);
             return new Surface
             {
                 Renderer = r, Min = min, Max = max, SubMeshes = Mathf.Max(1, all.Length), Road = kind.Road && ground,
@@ -299,7 +304,7 @@ internal sealed class HeightMap
     }
 
     // Roads anywhere, bridge decks included; other flat meshes when they lie on the terrain.
-    private static bool IsGround(string name, bool byMaterial, bool road, Vector3 min, Vector3 max, Terrain? terrain)
+    private static bool IsGround(string name, bool byMaterial, bool road, Vector3 min, Vector3 max, List<(Terrain Terrain, Vector3 At, Vector3 Size)> terrains)
     {
         float y = max.y - min.y, wide = Mathf.Max(max.x - min.x, max.z - min.z);
         if (road && y < Mathf.Max(1f, wide * 0.35f)) return true;
@@ -307,9 +312,14 @@ internal sealed class HeightMap
         bool named = byMaterial || GroundWords.Any(n.Contains);
         // Pavements and yards also lie on quays and decks, where the terrain is far below.
         if (named && y < 0.5f && wide > 2f) return true;
-        if (y > (named ? Mathf.Max(0.7f, wide * 0.2f) : 0.45f) || terrain == null) return false;
+        if (y > (named ? Mathf.Max(0.7f, wide * 0.2f) : 0.45f)) return false;
         var middle = new Vector3((min.x + max.x) * 0.5f, 0, (min.z + max.z) * 0.5f);
-        float under = terrain.SampleHeight(middle) + terrain.transform.position.y;
-        return under > min.y - 0.9f && under < max.y + 0.4f;
+        foreach (var (terrain, at, size) in terrains)
+        {
+            if (middle.x < at.x || middle.z < at.z || middle.x > at.x + size.x || middle.z > at.z + size.z) continue;
+            float under = terrain.SampleHeight(middle) + at.y;
+            if (under > min.y - 0.9f && under < max.y + 0.4f) return true;
+        }
+        return false;
     }
 }

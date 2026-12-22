@@ -67,27 +67,6 @@ JINGLE = [(1, 0.6, 0.14), (1.51, 0.5, 0.1), (2.13, 0.35, 0.07), (2.76, 0.3, 0.05
 CHIME = [(1, 1, 0.9), (2.0, 0.35, 0.5), (2.76, 0.3, 0.35), (5.4, 0.12, 0.12)]
 
 
-def crunch(rng):
-    """A step in packed snow: the heel presses in, the ball of the foot follows. The grains stick and slip against each
-    other many times a second, which is the low creak; there is little above 3 kHz."""
-    s = silence(0.5)
-    second = rng.uniform(0.14, 0.18)
-    for at, gain, length in ((0.0, 1.0, rng.uniform(0.16, 0.2)), (second, 0.62, rng.uniform(0.19, 0.25))):
-        fast, slow = rng.uniform(200, 260), rng.uniform(95, 130)
-        tone = rng.uniform(0.85, 1.2)
-        t = 0.0
-        while t < length:
-            u = t / length
-            env = math.sin(math.pi * u ** 0.62) ** 1.3 * gain
-            for f, g in ((430, 1.0), (980, 0.75), (1900, 0.32)):
-                f *= tone * (1 - 0.28 * u) * rng.uniform(0.85, 1.15)
-                add(s, grain(rng, f * 0.7, f * 1.25, rng.uniform(0.003, 0.0075)), at + t, env * g * rng.uniform(0.35, 1.0))
-            t += rng.uniform(0.55, 1.5) / (fast + (slow - fast) * u)
-        add(s, shaped(band(noise(rng, length * 1.5), 220, 1500), 0.035, 0.06), at, 0.7 * gain)
-    add(s, shaped(band(noise(rng, 0.16), 45, 150), 0.012, 0.04), 0, 2.2)
-    return band(s, 40, 3400)
-
-
 def splat(rng):
     s = silence(0.55)
     add(s, shaped(band(noise(rng, 0.2), 70, 420), 0.001, 0.032), 0, 3.2)
@@ -196,9 +175,7 @@ def save(name, samples, peak):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    steps, rng = random.Random(2412), random.Random(1224)
-    for i in range(1, 6):
-        save(f"crunch{i}", crunch(steps), 0.7)
+    rng = random.Random(1224)
     for i in range(1, 4):
         save(f"splat{i}", splat(rng), 0.95)
     save("whoosh1", whoosh(rng, 0.32), 0.7)

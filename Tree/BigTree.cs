@@ -299,6 +299,7 @@ internal static class BigTree
     // Eight places around the basin, so the rim can be used from every side.
     private static void Rim(Transform tree)
     {
+        if (!Options.Gifts) return;
         for (int i = 0; i < 8; i++)
         {
             float angle = i * Mathf.PI / 4f;

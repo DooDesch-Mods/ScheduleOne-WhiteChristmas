@@ -85,11 +85,31 @@ internal static class Questline
         if (!_ready && !Ready()) return;
         WatchPlayer();
         if (_view == null) return;
-        Sync(TreeTitle, typeof(TannenbaumQuest), TreeSteps(_view), TreeDone(_view), _ => Square);
-        Vector3 officer = Officer(Player.Local.PlayerBasePosition);
-        Sync(FightTitle, typeof(SnowballFightQuest), FightSteps(_view), FightDone(_view), i => i == 2 ? officer : Square);
+        if (Page(TreeTitle)) Sync(TreeTitle, typeof(TannenbaumQuest), TreeSteps(_view), TreeDone(_view), _ => Square);
+        if (Page(FightTitle))
+        {
+            Vector3 officer = Officer(Player.Local.PlayerBasePosition);
+            Sync(FightTitle, typeof(SnowballFightQuest), FightSteps(_view), FightDone(_view), i => i == 2 ? officer : Square);
+        }
+        if (!Page(YellowTitle)) return;
         Vector3 patch = YellowSnow.Nearest(Player.Local.PlayerBasePosition, out var at) ? at : Square;
         Sync(YellowTitle, typeof(YellowSnowQuest), YellowSteps(_view), YellowDone(_view), _ => patch);
+    }
+
+    /// <summary>False for a quest that is switched off or needs a part that is.</summary>
+    internal static bool Wanted(string title) =>
+        Options.Quests && (title != TreeTitle || Options.Gifts) && (title != YellowTitle || Options.Yellow);
+
+    // Takes the page of a quest that is switched off out of the journal. The progress stays and writes it again.
+    private static bool Page(string title)
+    {
+        if (Wanted(title)) return true;
+        if (QuestManager.GetQuestByName(title) is { } quest && VanillaQuest.GetQuest(title)?.State == VanillaEntryState.Active)
+        {
+            quest.Cancel();
+            Core.Log.Msg($"quests: '{title}' is cancelled, it is switched off");
+        }
+        return false;
     }
 
     // The journal and the save have to be there before a page is looked for, or a second one would be made.
@@ -162,7 +182,10 @@ internal static class Questline
         return L10n.T("Run from the officer ({0}/{1} m)", Mathf.Min(lead, Reactions.EscapeMetres), Reactions.EscapeMetres);
     }
 
-    private static void Report(string what) => Bus.ToHost(Event, what);
+    private static void Report(string what)
+    {
+        if (Options.Quests) Bus.ToHost(Event, what);
+    }
 
     private static void OnOpened(Gift gift, bool mine) { if (mine) Report("opened"); }
     private static void OnAdded(Gift gift, bool mine) { if (mine) Report("put"); }

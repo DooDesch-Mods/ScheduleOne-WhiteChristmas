@@ -34,7 +34,7 @@ internal static class Steps
         try
         {
             if (CameraDistance(at) > HearRange * HearRange || !Tracks.UnderOpenSky(at)) return;
-            Sounds.PlayAny("crunch", 5, at, local ? 0.35f : 0.5f, 1f, HearRange);
+            Sounds.PlayAny("crunch", 8, at, local ? 0.35f : 0.5f, 1f, HearRange);
             Puffs.Play(at + Vector3.up * 0.03f, Vector3.up, local ? 0.55f : 0.7f);
         }
         catch (Exception e) { Fail("step", e); }

@@ -28,6 +28,9 @@ struct Varyings
     float3 positionWS : TEXCOORD0;
 };
 
+// 0 within 70 m of the camera, 0.7 m from 270 m on.
+float WC_FarOff(float dist) { return saturate((dist - 70) / 200) * 0.7; }
+
 Varyings Vert(Attributes v)
 {
     Varyings o;
@@ -37,6 +40,8 @@ Varyings Vert(Attributes v)
     ws.y = g.x + WC_Thickness(ws.xz, g.y, WC_Pressed(ws.xz), _Layer) - 0.004 + v.positionOS.y * 0.25;
     // Below the open snow the lower sheet sinks, so that its end stays hidden and a low view meets no gap.
     if (_Layer > 0.5) ws.y -= 0.035 * (1 - WC_Deck(ws.xz, 0.18));
+    // The terrain is drawn coarser there as well, so the sheet rises a little above it.
+    ws.y += WC_FarOff(distance(_WorldSpaceCameraPos, ws)) * 0.4;
     o.positionWS = ws;
     o.positionCS = TransformWorldToHClip(ws);
     return o;
@@ -69,7 +74,8 @@ FragmentOutput Shade(Varyings i, out float thick)
     float4 wide = float4(WC_Base(xz - float2(r, 0), _Layer).x, WC_Base(xz + float2(r, 0), _Layer).x, WC_Base(xz - float2(0, r), _Layer).x, WC_Base(xz + float2(0, r), _Layer).x);
     // Over a kerb the sheet may slope down; at a bridge or a wall it has to stay on its level.
     float drop = max(max(wide.x, wide.y), max(wide.z, wide.w)) - min(min(wide.x, wide.y), min(wide.z, wide.w));
-    clip((drop > 0.45 && (_HasLow > 0.5 || _Layer > 0.5) ? 0.09 : 0.35) - abs(i.positionWS.y - g.x - thick));
+    // Far away the grid is metres wide and cuts through hills.
+    clip((drop > 0.45 && (_HasLow > 0.5 || _Layer > 0.5) ? 0.09 : 0.35 + WC_FarOff(dist)) - abs(i.positionWS.y - g.x - thick));
 
     // Snow slides off steep banks. A step rises on one side only and is none.
     float2 before = (g.x - wide.xz) / r, after = (wide.yw - g.x) / r;
