@@ -74,6 +74,8 @@
     <!-- Item icons, drawn by Assets/icons.py. -->
     <EmbeddedResource Include="Assets/icon-*.png" LogicalName="WhiteChristmas.%(Filename).png" />
     <EmbeddedResource Include="Assets/whitechristmas" LogicalName="WhiteChristmas.bundle" Condition="Exists('Assets/whitechristmas')" />
+    <!-- Rendered from the SVG beside it with resvg, 256 px wide. -->
+    <EmbeddedResource Include="Assets/sticker-discord.png" LogicalName="WhiteChristmas.sticker-discord.png" />
     <!-- Sounds, made by Assets/sounds.py. -->
     <EmbeddedResource Include="Assets/sounds/*.wav" LogicalName="WhiteChristmas.sounds.%(Filename)" />
   </ItemGroup>
