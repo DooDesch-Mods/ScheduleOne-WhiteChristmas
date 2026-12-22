@@ -16,7 +16,10 @@ internal static class Hands
 {
     private enum State { Empty, Scooping, Holding, Winding, Throwing, Sniffing }
 
-    private const float ScoopSeconds = 0.42f, AgainSeconds = 0.12f, WindSeconds = 0.75f, ThrowSeconds = 0.34f, SniffSeconds = 0.55f;
+    private const float ScoopSeconds = 0.42f, AgainSeconds = 0.12f, WindSeconds = 0.75f, ThrowSeconds = 0.34f;
+    // The ball comes up to the face, then goes up the nose in a few pulls.
+    private const float FaceSeconds = 0.4f, InhaleSeconds = 0.85f;
+    private const int Pulls = 3;
     private const float SlowThrow = 10f, FastThrow = 25f, BiggestBall = 1.8f;
 
     private static MelonPreferences_Entry<KeyCode> _key = null!;
@@ -26,10 +29,22 @@ internal static class Hands
     private static PunchController? _punch;
     // Which snow is in the hand, and which one the scoop under way brings up.
     private static bool _yellow, _scoopYellow, _putAway, _onSnow;
-    private static Vector3 _sniffFrom, _sniffScale;
+    private static Vector3 _sniffFrom, _sniffScale, _leaning;
+    private static int _pull;
+
+    private sealed class Grain
+    {
+        internal Transform Body = null!;
+        internal Vector3 From, To;
+        internal float Born, Life, Size;
+    }
+
+    private static readonly List<Grain> Grains = new();
+    private static readonly Vector3 Face = new(0f, -0.011f, 0.047f);
+    private const string SniffLabel = "whitechristmas sniff";
     // The game shows the arms as a miniature close to the camera. _rest brings the hand with the ball into the view.
-    private static Vector3 _rest = new(-0.018f, 0.004f, 0.04f);
-    private static float _restLoad = 0.35f, _miniature = 0.011f, _above = 0.75f, _along = 0.8f;
+    private static Vector3 _rest = new(0.03f, -0.004f, 0.03f);
+    private static float _restLoad = 0.35f;
 
     /// <summary>While the hands are full of snow, the game's fists rest.</summary>
     internal static bool Busy => _state != State.Empty;
@@ -83,10 +98,13 @@ internal static class Hands
                 ToTheNose(held);
                 break;
             case State.Throwing:
-                if (_since < ThrowSeconds) break;
+                if (_since < ThrowSeconds) { Lean(_leaning * (1f - Mathf.SmoothStep(0, 1, _since / ThrowSeconds))); break; }
+                _leaning = Vector3.zero;
                 if (held != null) Hold(); else LetGo();
                 break;
         }
+        Inhale();
+        Grip.Wanted = _state is State.Holding or State.Winding or State.Sniffing || _state == State.Scooping && _ball != null ? 1f : 0f;
         ShowKeys(other);
     }
 
@@ -169,28 +187,97 @@ internal static class Hands
     {
         _state = State.Sniffing;
         _since = 0;
+        _pull = 0;
         if (_ball == null) return;
         _sniffFrom = PlayerSingleton<PlayerCamera>.Instance.transform.InverseTransformPoint(_ball.position);
         _sniffScale = _ball.localScale;
     }
 
-    // The ball comes up to the face and vanishes into the nose.
+    // The hand brings the ball right in front of the eyes; then it goes up the nose in pulls, grain by grain.
     private static void ToTheNose(Il2CppScheduleOne.ItemFramework.ItemSlot held)
     {
-        float k = Mathf.SmoothStep(0, 1, _since / SniffSeconds);
-        if (_ball != null)
+        var cam = PlayerSingleton<PlayerCamera>.Instance;
+        float inhale = Mathf.Clamp01((_since - FaceSeconds) / InhaleSeconds) * Pulls;
+        int pull = Mathf.Min(Pulls, Mathf.CeilToInt(inhale));
+        float inPull = inhale - Mathf.Floor(inhale), strength = inhale > 0f && inhale < Pulls ? Mathf.Sin(Mathf.PI * Mathf.Clamp01(inPull * 1.5f)) : 0f;
+        _leaning = (Face - _sniffFrom) * Mathf.SmoothStep(0, 1, _since / FaceSeconds);
+        Lean(_leaning + Random.insideUnitSphere * 0.0005f * strength);
+        cam.FoVChangeSmoother.AddOverride(-6f * Mathf.SmoothStep(0, 1, _since / FaceSeconds) - 4f * strength, 8, SniffLabel);
+        if (pull > _pull)
         {
-            Transform view = PlayerSingleton<PlayerCamera>.Instance.transform;
-            _ball.position = view.TransformPoint(Vector3.Lerp(_sniffFrom, new Vector3(0f, -0.014f, 0.05f), k));
-            _ball.localScale = _sniffScale * (1f - 0.6f * k);
+            if (_pull == 0) Sniff.Snort();
+            _pull = pull;
+            cam.StartCameraShake(0.18f, 0.15f);
+            DrawIn(26);
         }
-        if (_since < SniffSeconds) return;
+        if (_ball != null && inhale > 0f)
+        {
+            float gone = (Mathf.Floor(inhale) + Mathf.SmoothStep(0, 1, inPull * 1.5f)) / Pulls;
+            _ball.localScale = _sniffScale * Mathf.Max(0.02f, 1f - gone);
+            _ball.Rotate(0f, 0f, 260f * strength * Time.deltaTime, Space.Self);
+        }
+        if (_since < FaceSeconds + InhaleSeconds) return;
         bool yellow = _yellow;
         Drop();
+        cam.FoVChangeSmoother.RemoveOverride(SniffLabel);
         held.ChangeQuantity(-1, false);
         _state = State.Throwing;
         _since = 0;
         Sniff.Take(yellow);
+    }
+
+    // Grains leave the ball and rush past the lower edge of the view, where the nose is.
+    private static void DrawIn(int count)
+    {
+        if (_ball == null) return;
+        Transform view = PlayerSingleton<PlayerCamera>.Instance.transform;
+        Vector3 middle = view.InverseTransformPoint(_ball.position);
+        float wide = _ball.lossyScale.x;
+        for (int i = 0; i < count; i++)
+        {
+            var body = Effects.Lump("snow grain", LayerMask.NameToLayer("Viewmodel")).transform;
+            var look = body.GetComponent<MeshRenderer>();
+            look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (_yellow) look.sharedMaterial = YellowSnow.Material;
+            body.SetParent(view, false);
+            Vector3 way = Random.onUnitSphere;
+            way.z = -Mathf.Abs(way.z);
+            var g = new Grain
+            {
+                Body = body, From = middle + way * wide, To = new Vector3(Random.value < 0.5f ? -0.0035f : 0.0035f, -0.009f, 0.011f),
+                Born = Time.time + Random.Range(0f, 0.12f), Life = Random.Range(0.1f, 0.22f), Size = wide * Random.Range(0.035f, 0.12f),
+            };
+            body.localPosition = g.From;
+            body.localScale = Vector3.one * g.Size;
+            Grains.Add(g);
+        }
+    }
+
+    private static void Inhale()
+    {
+        for (int i = Grains.Count - 1; i >= 0; i--)
+        {
+            var g = Grains[i];
+            float t = (Time.time - g.Born) / g.Life;
+            if (g.Body == null || t >= 1f)
+            {
+                if (g.Body != null) Object.Destroy(g.Body.gameObject);
+                Grains.RemoveAt(i);
+                continue;
+            }
+            if (t < 0f) continue;
+            g.Body.localPosition = Vector3.Lerp(g.From, g.To, t * t);
+            g.Body.localScale = Vector3.one * g.Size * (1f - 0.6f * t);
+        }
+    }
+
+    // Leaves nothing of a sniff behind that was broken off.
+    private static void StopSniff()
+    {
+        foreach (var g in Grains) if (g.Body != null) Object.Destroy(g.Body.gameObject);
+        Grains.Clear();
+        _leaning = Vector3.zero;
+        if (PlayerSingleton<PlayerCamera>.InstanceExists) PlayerSingleton<PlayerCamera>.Instance.FoVChangeSmoother.RemoveOverride(SniffLabel);
     }
 
     private static void ShowArms()
@@ -225,13 +312,7 @@ internal static class Hands
         var r = _ball.GetComponent<MeshRenderer>();
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         if (yellow) r.sharedMaterial = YellowSnow.Material;
-        _ball.SetParent(Singleton<ViewmodelAvatar>.Instance.RightHandContainer, false);
-        Vector3 parent = _ball.parent.lossyScale;
-        float wide = _miniature;
-        _ball.localScale = new Vector3(wide / Mathf.Max(0.001f, parent.x), wide / Mathf.Max(0.001f, parent.y), wide / Mathf.Max(0.001f, parent.z));
-        // The container sits in the palm; the ball rests on the fingers around it.
-        Transform palm = _ball.parent, arm = palm.parent;
-        _ball.position = palm.position + ((palm.position - arm.position).normalized * _along + PlayerSingleton<PlayerCamera>.Instance.transform.up * _above) * wide;
+        Grip.Lay(_ball);
         Sounds.Play("pack", null, 0.5f, Random.Range(1f, 1.15f));
     }
 
@@ -280,6 +361,8 @@ internal static class Hands
     {
         if (_state == State.Empty) return;
         _state = State.Empty;
+        Grip.Wanted = 0f;
+        StopSniff();
         Drop();
         FreeBar(true);
         if (PlayerSingleton<PlayerCamera>.InstanceExists) PlayerSingleton<PlayerCamera>.Instance.Animator.SetFloat("Load", 0f);
@@ -307,14 +390,12 @@ internal static class Hands
     }
 
 #if DEBUG
-    /// <summary>Console: load, x y z, ball radius, height above the palm, way along the arm; moves the resting arm and tells where the ball is, seen from the camera.</summary>
+    /// <summary>Console: load, x y z, then the numbers of Grip.Tune; moves the resting arm and tells where the ball is, seen from the camera.</summary>
     internal static string Arms(string[] a)
     {
         if (a.Length > 0) _restLoad = Debugging.DevConsole.Number(a, 0, 0.35f);
         if (a.Length > 3) _rest = new Vector3(Debugging.DevConsole.Number(a, 1, 0f), Debugging.DevConsole.Number(a, 2, 0f), Debugging.DevConsole.Number(a, 3, 0f));
-        if (a.Length > 4) _miniature = Debugging.DevConsole.Number(a, 4, _miniature);
-        if (a.Length > 5) _above = Debugging.DevConsole.Number(a, 5, _above);
-        if (a.Length > 6) _along = Debugging.DevConsole.Number(a, 6, _along);
+        Grip.Tune(a, 4);
         SetLoad(0f);
         Lean(Vector3.zero);
         if (_ball != null) Form(_yellow);

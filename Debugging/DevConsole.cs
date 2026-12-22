@@ -22,6 +22,7 @@ internal static class DevConsole
         Add("hands", "[scoop|throw|sniff] does what the key does and says what is in the hand", a => Say(Snowballs.Hands.Do(Arg(a, 0))));
         Add("arms", "[load] [x y z] rests the arm there and tells where the ball is", a => Say(Snowballs.Hands.Arms(a)));
         Add("burst", "[metres] [yellow] lets a snowball burst that far in front of the eyes", a => Snowballs.Balls.BurstAhead(Number(a, 0, 3f), Arg(a, 1) == "yellow"));
+        Add("splat", "[yellow] bursts a snowball on the closest wall", a => Say(Snowballs.Balls.BurstOnWall(Arg(a, 0) == "yellow")));
         Add("throw", "[power 0..1] [size 1..1.8] throws a snowball where you look", a => Snowballs.Hands.ThrowNow(Number(a, 0, 0.6f), Number(a, 1, 1f)));
         Add("atme", "the nearest NPC throws at you", _ => Nearest(n => Snowballs.Reactions.ThrowAt(n, Player.Local)));
         Add("hit", "[times] hits the nearest NPC with your snowballs", a => Nearest(n =>

@@ -17,7 +17,7 @@ internal static class Crumbs
     private static readonly List<Crumb> All = new();
     private static int _next;
 
-    internal static void Scatter(Vector3 at, Vector3 normal, float size, bool yellow)
+    internal static void Scatter(Vector3 at, Vector3 normal, float size, bool yellow, float force = 1f)
     {
         float floor = Physics.Raycast(at + normal * 0.15f + Vector3.up * 0.05f, Vector3.down, out var hit, 4f, ~LayerMask.GetMask("Ignore Raycast", "Player", "NPC"), QueryTriggerInteraction.Ignore) ? hit.point.y + 0.05f : at.y - 4f;
         int count = Mathf.RoundToInt(13 * size);
@@ -28,7 +28,7 @@ internal static class Crumbs
             float big = Mathf.Pow(Random.value, 2.6f);
             Vector3 way = Vector3.Slerp(normal, Random.onUnitSphere, Random.Range(0.25f, 0.62f));
             if (Vector3.Dot(way, normal) < 0.05f) way += normal * 0.4f;
-            c.Velocity = way.normalized * Mathf.Lerp(4.6f, 1.6f, big) * Random.Range(0.6f, 1.15f) + Vector3.up * 0.9f;
+            c.Velocity = way.normalized * Mathf.Lerp(4.6f, 1.6f, big) * Random.Range(0.6f, 1.15f) * force + Vector3.up * 0.9f * force;
             c.Spin = Random.onUnitSphere * Random.Range(200f, 900f);
             c.Size = Mathf.Lerp(0.007f, 0.032f, big) * size;
             c.Until = Time.time + Random.Range(0.7f, 1.5f);

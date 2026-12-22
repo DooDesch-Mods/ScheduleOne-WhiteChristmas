@@ -29,7 +29,7 @@ internal static class Ornaments
         Hang(tree, radius, tips, bottom, top, random);
         Star(tree, top + 0.55f);
         foreach (var (angle, height) in new[] { (0.6f, 3.4f), (0.6f + Mathf.PI, 3.4f) })
-            Lamp(tree, new Vector3(Mathf.Cos(angle) * 5.6f, height, Mathf.Sin(angle) * 5.6f), 15f, 0.5f, 8f);
+            Lamp(tree, new Vector3(Mathf.Cos(angle) * 5.6f, height, Mathf.Sin(angle) * 5.6f), 15f, 0.4f, 3.2f);
         Lamp(tree, new Vector3(0f, top + 0.6f, 0f), 10f, 0.5f, 5f);
     }
 
