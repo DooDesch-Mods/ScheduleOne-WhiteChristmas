@@ -98,6 +98,8 @@ Shader "Hidden/WhiteChristmas/Under"
             ENDHLSL
         }
 
+        // The guess is the bottom of a canal or a quay when a house stands beside one, and no wall reaches down there. So
+        // each wall is also cut above its own foot. R = cut above the guess, G = cut above the foot.
         Pass // 2: walls, cut at knee height; seen from above they would have no area
         {
             ZWrite Off
@@ -110,20 +112,18 @@ Shader "Hidden/WhiteChristmas/Under"
             #pragma geometry geom
             #pragma fragment frag
             struct v2g { float3 w : TEXCOORD0; };
-            struct g2f { float4 pos : SV_POSITION; float cut : TEXCOORD0; };
+            struct g2f { float4 pos : SV_POSITION; float2 cut : TEXCOORD0; };
             v2g vert(float4 vertex : POSITION)
             {
                 v2g o;
                 o.w = mul(unity_ObjectToWorld, float4(vertex.xyz, 1)).xyz;
                 return o;
             }
-            [maxvertexcount(4)]
-            void geom(triangle v2g v[3], inout TriangleStream<g2f> stream)
+            void Slice(v2g v[3], float cut, float2 value, inout TriangleStream<g2f> stream)
             {
                 float2 centre = (v[0].w.xz + v[1].w.xz + v[2].w.xz) / 3;
                 float2 uv = (centre - _WC_CapRect.xy) * _WC_CapRect.w;
                 bool draw = all(uv > -0.2) && all(uv < 1.2);
-                float cut = At(_WC_Guess, saturate(uv)).x + 0.6;
                 float2 p[2] = { float2(0, 0), float2(0, 0) };
                 int n = 0;
                 [unroll] for (int k = 0; k < 3; k++)
@@ -144,11 +144,20 @@ Shader "Hidden/WhiteChristmas/Under"
                     if (!draw) break;
                     g2f o = (g2f)0;
                     o.pos = ClipFromUv((c[j] - _WC_CapRect.xy) * _WC_CapRect.w, 0.5);
-                    o.cut = cut;
+                    o.cut = value;
                     stream.Append(o);
                 }
+                stream.RestartStrip();
             }
-            float4 frag(g2f i) : SV_Target { return i.cut; }
+            [maxvertexcount(8)]
+            void geom(triangle v2g v[3], inout TriangleStream<g2f> stream)
+            {
+                float2 uv = ((v[0].w.xz + v[1].w.xz + v[2].w.xz) / 3 - _WC_CapRect.xy) * _WC_CapRect.w;
+                float knee = At(_WC_Guess, saturate(uv)).x + 0.6, foot = min(v[0].w.y, min(v[1].w.y, v[2].w.y)) + 0.6;
+                Slice(v, knee, float2(knee, 1000), stream);
+                Slice(v, foot, float2(1000, foot), stream);
+            }
+            float4 frag(g2f i) : SV_Target { return float4(i.cut, 0, 0); }
             ENDHLSL
         }
 
@@ -179,6 +188,7 @@ Shader "Hidden/WhiteChristmas/Under"
                 float4 me = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
                 float2 raw = Fine(_WC_Raw, i.uv), under = At(_WC_Peel, i.uv);
                 bool through = _WC_Step.z > 0.5;
+                float guess = At(_WC_Guess, i.uv).x;
                 for (int k = 0; k < 9; k++)
                 {
                     if (k == 4) continue;
@@ -186,7 +196,9 @@ Shader "Hidden/WhiteChristmas/Under"
                     float2 uv = i.uv + o * _WC_Step.x;
                     if (any(uv < 0) || any(uv > 1)) continue;
                     float level = me.z <= 0 ? under.x : me.x;
-                    if (!through && abs(At(_WC_Walls, uv).x - 0.6 - level) < 1.5) continue;
+                    float2 wall = At(_WC_Walls, uv) - 0.6;
+                    bool lost = abs(guess - level) >= 1.5;
+                    if (!through && abs(wall.x - level) < 1.5 || lost && abs(wall.y - level) < 0.7) continue;
                     float4 s = tex2Dlod(_MainTex, float4(uv, 0, 0));
                     float way = _WC_Step.w > 0 ? _WC_Step.w : s.z + length(o) * _WC_Step.y;
                     if (s.z >= 10 && _WC_Step.w <= 0) continue;

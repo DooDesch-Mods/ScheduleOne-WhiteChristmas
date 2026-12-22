@@ -29,7 +29,7 @@ internal sealed class Cover
         _half = HeightMap.Make("guess half", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
         Guess = HeightMap.Make("guess", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
         Peel = HeightMap.Make("peel", Resolution, 32, FilterMode.Point, RenderTextureFormat.RGFloat);
-        Walls = HeightMap.Make("walls", Resolution, 0, FilterMode.Point, RenderTextureFormat.RFloat);
+        Walls = HeightMap.Make("walls", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
         Edge = HeightMap.Make("edge", EdgeResolution, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBHalf);
     }
 
@@ -74,7 +74,7 @@ internal sealed class Cover
         HeightMap.Run("cover walls", cmd =>
         {
             Into(cmd, Walls, "_WC_Walls");
-            cmd.ClearRenderTarget(false, true, new Color(1000f, 0, 0, 0));
+            cmd.ClearRenderTarget(false, true, new Color(1000f, 1000f, 0, 0));
         });
         pieces = HeightMap.DrawSurfaces(near.Inside, _under, 2, s => s.Stops, cmd => Into(cmd, Walls, "_WC_Walls"));
         while (pieces.MoveNext()) yield return null;

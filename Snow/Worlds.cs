@@ -26,6 +26,25 @@ internal static class Worlds
         }
     }
 
+    private static bool _listening;
+
+    /// <summary>MapExpansions, and with it Based, says when a stage of a building was put up.</summary>
+    internal static void Listen()
+    {
+        if (_listening) return;
+        _listening = true;
+        var mod = MelonLoader.MelonBase.RegisteredMelons.FirstOrDefault(m => m.Info.Name == "MapExpansions");
+        if (mod == null) return;
+        try
+        {
+            var api = mod.MelonAssembly.Assembly.GetType("MapExpansions.MapExpansionsApi", true)!;
+            api.GetEvent("WorldStateApplied")!.AddEventHandler(null, new Action<string, string>((id, state) => SnowField.Changed($"{id} {state}")));
+            api.GetEvent("ExpansionReady")!.AddEventHandler(null, new Action<string>(SnowField.Changed));
+            Core.Log.Msg("snow: MapExpansions tells about new buildings");
+        }
+        catch (Exception e) { Core.Log.Warning("snow: MapExpansions cannot tell about new buildings, their snow follows late: " + e.Message); }
+    }
+
     /// <summary>All loaded terrains with their place and size, those of the other worlds as well.</summary>
     internal static List<(Terrain Terrain, Vector3 At, Vector3 Size)> Terrains()
     {

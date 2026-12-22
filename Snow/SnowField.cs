@@ -94,6 +94,9 @@ internal static class SnowField
             _ready = true;
             _rv = null;
             _nextRv = 0f;
+            _changed = null;
+            _stale = false;
+            Worlds.Listen();
             _tilesAt = Vector3.one * 1e6f;
             Core.Log.Msg($"snow: {summary}, {standIns.Count} are stand-ins; map captured with {draws} draws in {watch.ElapsedMilliseconds} ms");
         }
@@ -117,6 +120,7 @@ internal static class SnowField
         Clock(null);
 #endif
         WatchRv();
+        WatchBuilders();
         WatchWorld(cam);
         // The periodic refresh picks up what was built or switched on since.
         if (_painting == null && (_near!.NeedsMove(cam, NearSlack) || Time.unscaledTime > _nextRefresh))
@@ -211,8 +215,8 @@ internal static class SnowField
             _drafted?.Dispose();
             _drafted = null;
         }
-        if (_wantedPlace == _place || Time.unscaledTime < _settled) return;
-        if (!Maps.TryGetValue(_wantedPlace, out var map))
+        if (_wantedPlace == _place && !_stale || Time.unscaledTime < _settled) return;
+        if (!Maps.TryGetValue(_wantedPlace, out var map) || _stale)
         {
             if (_drafting == null)
             {
@@ -223,7 +227,9 @@ internal static class SnowField
             bool more;
             do more = _drafting.MoveNext(); while (more && watch.Elapsed.TotalMilliseconds < DraftBudget);
             if (more) return;
+            map?.Dispose();
             map = Maps[_wantedPlace] = _drafted!;
+            _stale = false;
             _drafted = null;
             _drafting = null;
             Coats.Judge(map, _capture!);
@@ -235,11 +241,12 @@ internal static class SnowField
         Core.Log.Msg($"snow: the camera is in the world around {_place}, {Maps.Count} maps kept");
     }
 
-    private static Transform? _rv, _wreck;
-    private static bool _wrecked;
+    private static Transform? _rv, _wreck, _model;
+    private static bool _wrecked, _shown;
     private static float _nextRv;
 
     // The game swaps the RV for a wreck when the story blows it up, in a loaded save shortly after the start.
+    // The opening of a new game hides it, together with some things around it.
     private static void WatchRv()
     {
         if (Time.unscaledTime < _nextRv || _painting != null) return;
@@ -247,7 +254,9 @@ internal static class SnowField
         bool first = _rv == null;
         if (first)
         {
-            _rv = Object.FindObjectOfType<Il2CppScheduleOne.Property.RV>()?.transform;
+            var rv = Object.FindObjectOfType<Il2CppScheduleOne.Property.RV>();
+            _rv = rv?.transform;
+            _model = rv?.ModelContainer;
             _wreck = _rv == null ? null : _rv.Find("Destroyed RV");
             if (_wreck == null)
             {
@@ -257,8 +266,11 @@ internal static class SnowField
             }
         }
         bool wrecked = _wreck!.gameObject.activeInHierarchy;
-        if (!first && wrecked == _wrecked) return;
+        bool shown = _model != null && _model.gameObject.activeInHierarchy;
+        if (!first && wrecked == _wrecked && shown == _shown) return;
+        if (!first && shown && !_shown) Changed("the end of the opening");
         _wrecked = wrecked;
+        _shown = shown;
         int gone = Surfaces.RemoveAll(s => s.Renderer == null || s.Renderer.transform.IsChildOf(_rv));
         var judge = new HeightMap.Judge();
         var now = new List<HeightMap.Surface>();
@@ -267,7 +279,65 @@ internal static class SnowField
         Surfaces.AddRange(now);
         int coats = Coats.AddLate(_rv, now);
         _nextRefresh = 0f;
-        Core.Log.Msg($"snow: the RV is {(wrecked ? "a wreck" : "whole")}, {gone} models out, {now.Count} in, {coats} new ones carry snow");
+        Core.Log.Msg($"snow: the RV is {(wrecked ? "a wreck" : shown ? "whole" : "hidden")}, {gone} models out, {now.Count} in, {coats} new ones carry snow");
+    }
+
+#if DEBUG
+    /// <summary>Off leaves the snow as it was when the game was loaded, whatever is built.</summary>
+    internal static bool Follows = true;
+#endif
+    /// <summary>The map is being looked through again, or will be shortly.</summary>
+    internal static bool Looking => _changed != null || _collecting != null;
+    private static string? _changed;
+    private static float _changedAt;
+    private static bool _stale;
+
+    /// <summary>A building was changed: once it is quiet for two seconds the map is looked through again.</summary>
+    internal static void Changed(string what)
+    {
+        if (!_ready) return;
+#if DEBUG
+        if (!Follows) return;
+#endif
+        Coats.DropCopies();
+        _changed ??= what;
+        _changedAt = Time.unscaledTime + 2f;
+    }
+
+    // Mods build on while the game runs. Snow of what is gone has to go, and new roofs carry it and keep it out.
+    private static void WatchBuilders()
+    {
+        if (_changed == null || Time.unscaledTime < _changedAt || _collecting != null || _drafting != null) return;
+        string why = _changed;
+        _changed = null;
+        var now = new List<HeightMap.Surface>();
+        _collecting = MelonCoroutines.Start(HeightMap.Collect(now, _ => OnRebuilt(now, why), 400));
+    }
+
+    private static void OnRebuilt(List<HeightMap.Surface> now, string why)
+    {
+        _collecting = null;
+        try
+        {
+            var coarse = Coats.Coarse();
+            now.RemoveAll(s => s.Renderer == null || !s.Ground && coarse.Contains(s.Renderer.GetInstanceID()));
+            var before = new HashSet<int>(Surfaces.Where(s => s.Renderer != null).Select(s => s.Renderer.GetInstanceID()));
+            int gone = Surfaces.Count, came = now.Count(s => !before.Contains(s.Renderer.GetInstanceID()));
+            gone -= now.Count - came;
+            Surfaces.Clear();
+            Surfaces.AddRange(now);
+            Coats.Renew(Surfaces);
+            Coats.DropCopies();
+            foreach (var place in Maps.Keys.Where(p => p != _place).ToList())
+            {
+                Maps[place].Dispose();
+                Maps.Remove(place);
+            }
+            _stale = true;
+            _nextWorld = _nextRefresh = 0f;
+            Core.Log.Msg($"snow: looked through the map again because of {why}: {came} models came, {gone} went");
+        }
+        catch (Exception e) { Core.Log.Error($"snow: the map could not be looked through again after {why}: {e}"); }
     }
 
     private static System.Collections.IEnumerator Paint(Vector3 cam)
@@ -338,6 +408,58 @@ internal static class SnowField
     }
 
 #if DEBUG
+    /// <summary>The properties and where their rooms are.</summary>
+    internal static string Homes()
+    {
+        var lines = new List<string>();
+        foreach (var p in Il2CppScheduleOne.Property.Property.Properties)
+        {
+            if (p == null || p.InteriorSpawnPoint == null) continue;
+            var box = new Bounds(p.InteriorSpawnPoint.position, Vector3.zero);
+            foreach (var part in p.BoundingBox.GetComponentsInChildren<BoxCollider>(true)) box.Encapsulate(part.bounds);
+            lines.Add($"home {p.PropertyCode} at {p.InteriorSpawnPoint.position} from {box.min} to {box.max}");
+        }
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>How much covered ground in a rectangle of the near map the snow reaches, in square metres.</summary>
+    internal static string Indoors(float x0, float z0, float x1, float z1)
+    {
+        if (!_ready || _near == null) return "no map yet";
+        var low = _cover!.Low;
+        float scale = _near.Rect.w * low.width;
+        int left = Mathf.Max(0, (int)((x0 - _near.Rect.x) * scale)), down = Mathf.Max(0, (int)((z0 - _near.Rect.y) * scale));
+        int wide = Mathf.Min(low.width, (int)((x1 - _near.Rect.x) * scale)) - left, deep = Mathf.Min(low.width, (int)((z1 - _near.Rect.y) * scale)) - down;
+        if (wide <= 0 || deep <= 0) return "outside the near map";
+        var before = RenderTexture.active;
+        var tex = new Texture2D(wide, deep, TextureFormat.RGBAFloat, false, true);
+        RenderTexture.active = low;
+        tex.ReadPixels(new Rect(left, down, wide, deep), 0, 0, false);
+        tex.Apply(false, false);
+        RenderTexture.active = before;
+        var all = tex.GetPixels();
+        Object.Destroy(tex);
+        int covered = 0;
+        List<int> snowed = new(), dry = new();
+        for (int i = 0; i < all.Length; i++)
+        {
+            float way = all[i].b;
+            if (way <= 0f) continue;
+            covered++;
+            (way > 1.5f ? dry : snowed).Add(i);
+        }
+        float area = 1f / (scale * scale);
+        return $"covered {covered * area:0.0} m2, snow reaches {snowed.Count * area:0.0} m2, snow at {Middle(snowed)}, dry at {Middle(dry)}";
+
+        Vector3 Middle(List<int> spots)
+        {
+            if (spots.Count == 0) return Vector3.zero;
+            var mean = new Vector2((float)spots.Average(i => i % wide), (float)spots.Average(i => i / wide));
+            int best = spots.OrderBy(i => (new Vector2(i % wide, i / wide) - mean).sqrMagnitude).First();
+            return new Vector3(_near!.Rect.x + (left + best % wide) / scale, all[best].r, _near.Rect.y + (down + best / wide) / scale);
+        }
+    }
+
     internal static string Probe(float x, float z, float length)
     {
         if (!_ready || _near == null) return "no map yet";
@@ -346,7 +468,7 @@ internal static class SnowField
         {
             float at = x + length * i / 23f;
             Vector4 g = One(_near.Texture), s = One(_near.Sky), low = One(_cover!.Low), e = One(_cover.Edge), guess = One(_cover.Guess), peel = One(_cover.Peel), wall = One(_cover.Walls);
-            lines.Add($"{at:0.00}: {g.x:0.00} {g.y:0} | {s.x:0.00} | {low.x:0.00} {low.y:0} {low.z:0.00} {low.w:0} | {e.x:0.00} {e.y:0.00} {e.z:0.00} | {guess.x:0.00} {peel.x:0.00} {wall.x:0.00}");
+            lines.Add($"{at:0.00}: {g.x:0.00} {g.y:0} | {s.x:0.00} | {low.x:0.00} {low.y:0} {low.z:0.00} {low.w:0} | {e.x:0.00} {e.y:0.00} {e.z:0.00} | {guess.x:0.00} {peel.x:0.00} {wall.x:0.00} {wall.y:0.00}");
 
             Vector4 One(RenderTexture from)
             {

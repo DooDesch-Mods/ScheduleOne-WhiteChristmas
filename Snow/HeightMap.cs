@@ -68,9 +68,11 @@ internal sealed class HeightMap
         var rect = new Vector4(ox, oz, _size, 1f / _size);
         Rect = rect;
         Inside.Clear();
-        bool apart = Worlds.Apart;
+        bool apart = Worlds.Apart, near = Texel < 0.1f;
         foreach (var s in surfaces)
-            if (s.Max.x >= rect.x && s.Min.x <= rect.x + rect.z && s.Max.z >= rect.y && s.Min.z <= rect.y + rect.z && !(apart && s.Hidden)) Inside.Add(s);
+            if (s.Max.x >= rect.x && s.Min.x <= rect.x + rect.z && s.Max.z >= rect.y && s.Min.z <= rect.y + rect.z && !(apart && s.Hidden)
+                // What was switched off since would still be drawn into the map.
+                && !(near && !s.Shown)) Inside.Add(s);
         yield return null;
 
         foreach (bool ground in new[] { true, false })
@@ -214,6 +216,7 @@ internal sealed class HeightMap
         /// <summary>The plain shape that a house or a prop is drawn with from far away.</summary>
         internal bool StandIn;
         /// <summary>It belongs to the world the camera is not in, see <see cref="Worlds"/>.</summary>
+        internal bool Shown => Renderer != null && Renderer.enabled && Renderer.gameObject.activeInHierarchy;
         internal bool Hidden => Renderer != null && Renderer.forceRenderingOff;
     }
 
@@ -236,7 +239,7 @@ internal sealed class HeightMap
         { "road", "intersection", "asphalt", "parking", "sidewalk", "pavement", "footpath", "curb", "kerb", "driveway", "plaza", "ground", "crossing", "gravel", "dirt" };
 
     /// <summary>Lists the map's surfaces over several frames, so the game does not stall.</summary>
-    internal static System.Collections.IEnumerator Collect(List<Surface> into, Action<string> done)
+    internal static System.Collections.IEnumerator Collect(List<Surface> into, Action<string> done, int perFrame = 1500)
     {
         var judge = new Judge();
         // Cars drive away, Coats looks after them.
@@ -247,7 +250,7 @@ internal sealed class HeightMap
         int total = all.Length, seen = 0;
         for (int i = 0; i < total; i++)
         {
-            if (++seen % 1500 == 0) yield return null;
+            if (++seen % perFrame == 0) yield return null;
             var r = all[i];
             if (r == null || cars.Contains(r.GetInstanceID())) continue;
             if (judge.Look(r) is { } surface) into.Add(surface);
