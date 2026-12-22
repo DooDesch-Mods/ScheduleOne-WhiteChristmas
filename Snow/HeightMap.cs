@@ -233,11 +233,7 @@ internal sealed class HeightMap
     /// <summary>Lists the map's surfaces over several frames, so the game does not stall.</summary>
     internal static System.Collections.IEnumerator Collect(List<Surface> into, Action<string> done)
     {
-        var skip = new bool[32];
-        for (int i = 0; i < 32; i++) skip[i] = SkippedLayers.Contains(LayerMask.LayerToName(i));
-        int door = LayerMask.NameToLayer("Door");
-        var kinds = new Dictionary<int, (bool Road, bool Airy, bool Ground)>();
-        var terrain = Terrain.activeTerrain;
+        var judge = new Judge();
         // Cars drive away, Coats looks after them.
         var cars = new HashSet<int>();
         foreach (var car in Object.FindObjectsOfType<Il2CppScheduleOne.Vehicles.LandVehicle>(true))
@@ -248,36 +244,52 @@ internal sealed class HeightMap
         {
             if (++seen % 1500 == 0) yield return null;
             var r = all[i];
-            if (r == null || !r.enabled || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) continue;
+            if (r == null || cars.Contains(r.GetInstanceID())) continue;
+            if (judge.Look(r) is { } surface) into.Add(surface);
+        }
+        done($"{into.Count(s => s.Ground)} of {total} meshes are ground, {into.Count(s => s.Road)} of them road, {into.Count(s => s.Coat)} can carry snow, {into.Count(s => s.Stops)} stop it");
+    }
+
+    /// <summary>Decides what a mesh of the map means for the snow.</summary>
+    internal sealed class Judge
+    {
+        private readonly bool[] _skip = Enumerable.Range(0, 32).Select(i => SkippedLayers.Contains(LayerMask.LayerToName(i))).ToArray();
+        private readonly int _door = LayerMask.NameToLayer("Door");
+        private readonly Dictionary<int, (bool Road, bool Airy, bool Ground)> _kinds = new();
+        private readonly Terrain? _terrain = Terrain.activeTerrain;
+
+        /// <summary>Null when the mesh neither carries snow nor stops it.</summary>
+        internal Surface? Look(MeshRenderer r)
+        {
+            if (!r.enabled || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) return null;
             var go = r.gameObject;
-            if (skip[go.layer] || cars.Contains(r.GetInstanceID())) continue;
+            if (_skip[go.layer]) return null;
             var bounds = r.bounds;
             Vector3 min = bounds.min, max = bounds.max;
             float x = max.x - min.x, y = max.y - min.y, z = max.z - min.z;
             // Outside anything a player sees, a sky dome, or too small to notice.
-            if (max.y < LowestY || min.y > HighestY || x > 1500f || Mathf.Max(x, z) < 0.18f) continue;
+            if (max.y < LowestY || min.y > HighestY || x > 1500f || Mathf.Max(x, z) < 0.18f) return null;
             var mat = r.sharedMaterial;
-            if (mat == null) continue;
+            if (mat == null) return null;
             int id = mat.GetInstanceID();
-            if (!kinds.TryGetValue(id, out var kind))
+            if (!_kinds.TryGetValue(id, out var kind))
             {
                 string n = mat.name.ToLowerInvariant(), s = mat.shader.name.ToLowerInvariant();
                 bool road = (n.Contains("road") || n.Contains("intersection") || n.Contains("asphalt") || n.Contains("parking")) && !n.Contains("sidewalk");
-                kinds[id] = kind = (road, Airy.Any(w => n.Contains(w) || s.Contains(w)), GroundWords.Any(n.Contains));
+                _kinds[id] = kind = (road, Airy.Any(w => n.Contains(w) || s.Contains(w)), GroundWords.Any(n.Contains));
             }
-            bool see = mat.renderQueue > 2600, isDoor = go.layer == door;
+            bool see = mat.renderQueue > 2600, isDoor = go.layer == _door;
             // Doors and glass carry no snow of their own but keep it out.
             bool stops = y >= 1f && Mathf.Max(x, z) >= 0.6f && !(kind.Airy && !see);
             bool solid = !see && !kind.Airy && Mathf.Min(x, z) >= 0.06f;
-            if (!solid && !stops) continue;
-            bool ground = solid && !isDoor && Mathf.Min(x, z) >= 1.2f && IsGround(go.name, kind.Ground, kind.Road, min, max, terrain);
-            into.Add(new Surface
+            if (!solid && !stops) return null;
+            bool ground = solid && !isDoor && Mathf.Min(x, z) >= 1.2f && IsGround(go.name, kind.Ground, kind.Road, min, max, _terrain);
+            return new Surface
             {
                 Renderer = r, Min = min, Max = max, SubMeshes = Mathf.Max(1, r.sharedMaterials.Length), Road = kind.Road && ground,
                 Ground = ground, Stops = stops, Coat = solid && !ground && !isDoor,
-            });
+            };
         }
-        done($"{into.Count(s => s.Ground)} of {total} meshes are ground, {into.Count(s => s.Road)} of them road, {into.Count(s => s.Coat)} can carry snow, {into.Count(s => s.Stops)} stop it");
     }
 
     // Roads anywhere, bridge decks included; other flat meshes when they lie on the terrain.
