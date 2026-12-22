@@ -15,7 +15,7 @@ internal static class Tracks
     private const float RefillMinutes = 9f;
     private const float WalkerRange = 60f, WheelRange = 72f;
     /// <summary>Metres a wheel carries snow along after it has left it.</summary>
-    private const float CarryMetres = 11f;
+    private const float CarryMetres = 22f;
 
     internal const float Texel = 40f / 2048f;
 
@@ -251,8 +251,15 @@ internal static class Tracks
         if (UnderOpenSky(foot)) w.Snow = 1f;
         else if (w.Snow > 0.05f)
         {
-            Quad(foot, dir, 0.13f, 0.2f, Kind.Carried, w.Snow, 0, 0, 0);
-            w.Snow *= 0.72f;
+            // The sole leaves a slab of packed snow, and lumps fall off beside it.
+            Quad(foot, dir, 0.17f, 0.27f, Kind.Carried, w.Snow, 0, 0, 0);
+            for (int i = 0; i < 3; i++)
+            {
+                Vector2 off = Random.insideUnitCircle * 0.34f;
+                float wide = Random.Range(0.05f, 0.12f);
+                Quad(foot + dir * 0.12f + new Vector3(off.x, 0, off.y), dir, wide, wide, Kind.Carried, w.Snow * Random.Range(0.5f, 0.95f), 0, 0, 0);
+            }
+            w.Snow *= 0.88f;
         }
         Stepped?.Invoke(foot, w.Player != null && w.Player == Player.Local);
     }

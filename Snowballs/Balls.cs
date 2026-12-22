@@ -18,6 +18,7 @@ internal static class Balls
     {
         public int Peer = -1, Npc = -1;
         public float X, Y, Z, Vx, Vy, Vz, Size = 1f;
+        public bool Yellow;
     }
 
     internal sealed class NpcHit
@@ -25,7 +26,7 @@ internal static class Balls
         public int Npc;
         public int Peer = -1;
         public float Dx, Dy, Dz, Size = 1f;
-        public bool Head;
+        public bool Head, Yellow;
     }
 
     internal sealed class PlayerHit
@@ -41,7 +42,7 @@ internal static class Balls
         internal Vector3 At, Velocity;
         internal float Size, Age;
         internal int Peer, Npc;
-        internal bool Mine;
+        internal bool Mine, Yellow;
     }
 
     private static readonly List<Ball> Flying = new();
@@ -68,9 +69,9 @@ internal static class Balls
     }
 
     /// <summary>The local player throws.</summary>
-    internal static void ThrowMine(Vector3 from, Vector3 velocity, float size)
+    internal static void ThrowMine(Vector3 from, Vector3 velocity, float size, bool yellow = false)
     {
-        var f = new Flight { Peer = Bus.LocalPeer, X = from.x, Y = from.y, Z = from.z, Vx = velocity.x, Vy = velocity.y, Vz = velocity.z, Size = size };
+        var f = new Flight { Peer = Bus.LocalPeer, X = from.x, Y = from.y, Z = from.z, Vx = velocity.x, Vy = velocity.y, Vz = velocity.z, Size = size, Yellow = yellow };
         Launch(f, true);
         Bus.ToHost(Throw, f);
     }
@@ -87,10 +88,11 @@ internal static class Balls
         var at = new Vector3(f.X, f.Y, f.Z);
         body.position = at;
         body.localScale = Vector3.one * Radius * f.Size;
+        if (f.Yellow) body.GetComponent<MeshRenderer>().sharedMaterial = YellowSnow.Material;
         var trail = Object.Instantiate(Bundle.Prefab("BallTrail"), body);
         trail.transform.localPosition = Vector3.zero;
         trail.transform.localScale = Vector3.one / (Radius * f.Size);
-        Flying.Add(new Ball { Body = body, At = at, Velocity = new Vector3(f.Vx, f.Vy, f.Vz), Size = f.Size, Peer = f.Peer, Npc = f.Npc, Mine = mine });
+        Flying.Add(new Ball { Body = body, At = at, Velocity = new Vector3(f.Vx, f.Vy, f.Vz), Size = f.Size, Peer = f.Peer, Npc = f.Npc, Mine = mine, Yellow = f.Yellow });
         Sounds.PlayAny("whoosh", 2, mine ? null : at, 0.55f, Mathf.Lerp(1.15f, 0.8f, (f.Size - 1f) / 0.8f));
     }
 
@@ -146,15 +148,15 @@ internal static class Balls
             {
                 bool face = IsHead(npc, point);
                 Burst(point, normal, b.Size, null);
-                Splats.OnNpc(npc, point, dir, face, b.Size);
+                Splats.OnNpc(npc, point, dir, face, b.Size, b.Yellow);
                 if (b.Mine)
                 {
                     Feedback.Hit(face);
-                    Bus.ToHost(HitNpc, new NpcHit { Npc = npc.ObjectId, Dx = dir.x, Dy = dir.y, Dz = dir.z, Head = face, Size = b.Size });
+                    Bus.ToHost(HitNpc, new NpcHit { Npc = npc.ObjectId, Dx = dir.x, Dy = dir.y, Dz = dir.z, Head = face, Size = b.Size, Yellow = b.Yellow });
                 }
                 return true;
             }
-            Burst(point, normal, b.Size, hit.collider);
+            Burst(point, normal, b.Size, hit.collider, b.Yellow);
             return true;
         }
         b.At = from + way;
@@ -195,13 +197,15 @@ internal static class Balls
     }
 
     // Snow flies off, the sound, a dent on the ground or a splat on a wall.
-    private static void Burst(Vector3 at, Vector3 normal, float size, Collider? on)
+    private static void Burst(Vector3 at, Vector3 normal, float size, Collider? on, bool yellow = false)
     {
         Effects.Burst("BallBurst", at, normal, Mathf.Lerp(0.85f, 1.5f, (size - 1f) / 0.8f));
         Sounds.PlayAny("splat", 3, at, 0.95f, Mathf.Lerp(1.08f, 0.8f, (size - 1f) / 0.8f), 35f);
         if (on == null) return;
-        if (normal.y > 0.6f && Tracks.UnderOpenSky(at)) Tracks.Dent(at, 0.16f * size, 0.75f, 0.9f);
-        else Splats.OnSurface(on.transform, at, normal, size);
+        bool ground = normal.y > 0.6f && Tracks.UnderOpenSky(at);
+        if (ground) Tracks.Dent(at, 0.16f * size, 0.75f, 0.9f);
+        // A yellow ball leaves its colour on the ground too, where a white one only leaves a dent.
+        if (!ground || yellow) Splats.OnSurface(on.transform, at, normal, size, yellow);
     }
 
     internal static NPC? Find(int objectId)

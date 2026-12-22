@@ -1,0 +1,101 @@
+// Snow on models far away: whitens what faces the sky, without thickness. Coat.shader takes over close by.
+Shader "WhiteChristmas/CoatFar"
+{
+    Properties
+    {
+        _Fresh ("Fresh snow", Color) = (0.86, 0.90, 0.97, 1)
+        _Depth ("Thickness in m", Float) = 0.07
+    }
+    HLSLINCLUDE
+    #pragma target 4.5
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/UnityGBuffer.hlsl"
+    #include "SnowField.hlsl"
+
+    CBUFFER_START(UnityPerMaterial)
+    half4 _Fresh;
+    float _Depth;
+    CBUFFER_END
+
+    struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; };
+    struct Corner { float3 ws : TEXCOORD0; float3 n : TEXCOORD1; };
+    struct Varyings
+    {
+        float4 positionCS : SV_POSITION;
+        float3 positionWS : TEXCOORD0;
+        float3 normalWS : TEXCOORD1;
+        float2 base : TEXCOORD2; // height of the model below, 0 at the foot of a side .. 1 on top
+    };
+
+    FragmentOutput Shade(Varyings i)
+    {
+        float3 ws = i.positionWS;
+        clip(WC_Open(float3(ws.x, i.base.x, ws.z)) ? 1 : -1);
+        float dist = distance(_WorldSpaceCameraPos, ws);
+        float2 q = WC_Turn(ws.xz);
+        float3 n = normalize(i.normalWS);
+        float2 dune = float2(WC_Noise(q * 1.3), WC_Noise(q * 1.3 + 31.7)) * 0.14;
+        float2 grain = float2(WC_Noise(q * 23.0), WC_Noise(q * 23.0 + 91.7)) * 0.10 * saturate(1 - dist / 18.0);
+        n.xz += dune + grain;
+        n = normalize(n);
+        half3 albedo = _Fresh.rgb * (0.95 + 0.06 * WC_Noise(q * 0.9));
+        half smoothness = 0.2;
+        float sparkle = step(0.988, WC_Hash(floor(q * 90.0))) * saturate(1 - dist / 14.0);
+        float2 tilt = WC_Hash2(floor(q * 90.0) + 3) - 0.5;
+        n = normalize(n + float3(tilt.x, 0, tilt.y) * 1.3 * sparkle);
+        smoothness = lerp(smoothness, 0.93, sparkle);
+
+        InputData inputData = (InputData)0;
+        inputData.positionWS = ws;
+        inputData.positionCS = i.positionCS;
+        inputData.normalWS = n;
+        inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(ws);
+        inputData.bakedGI = SampleSH(n);
+        inputData.shadowMask = half4(1, 1, 1, 1);
+        BRDFData brdf;
+        half alpha = 1;
+        InitializeBRDFData(albedo, 0, half3(0, 0, 0), smoothness, alpha, brdf);
+        half occlusion = lerp(0.75, 1, i.base.y);
+        half3 gi = GlobalIllumination(brdf, inputData.bakedGI, occlusion, ws, n, inputData.viewDirectionWS);
+        return BRDFDataToGbuffer(brdf, inputData, smoothness, gi, occlusion);
+    }
+    ENDHLSL
+
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry+22" "UniversalMaterialType" = "Lit" }
+        Pass
+        {
+            Name "GBuffer"
+            Tags { "LightMode" = "UniversalGBuffer" }
+            ZWrite On
+            ZTest LEqual
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                float3 ws = TransformObjectToWorld(v.positionOS);
+                o.base = float2(ws.y, 1);
+                // Enough to win against the model at this distance.
+                ws.y += 0.03 + distance(ws, _WorldSpaceCameraPos) * 0.0008;
+                o.positionWS = ws;
+                o.positionCS = TransformWorldToHClip(ws);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                return o;
+            }
+
+            FragmentOutput Frag(Varyings i) 
+            {
+                clip(normalize(i.normalWS).y - 0.5);
+                clip(_WC_Amount - 0.15);
+                return Shade(i);
+            }
+            ENDHLSL
+        }
+    }
+}

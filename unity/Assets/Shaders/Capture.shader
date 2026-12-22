@@ -118,5 +118,34 @@ Shader "Hidden/WhiteChristmas/Capture"
             }
             ENDHLSL
         }
+
+        Pass // 4: fills the corner at the foot of low steps, so that a sheet of snow runs over a kerb without a gap
+        {
+            Name "Bank"
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex FullVert
+            #pragma fragment frag
+            #define HIGHEST 0.42
+            float4 frag(FullOut i) : SV_Target
+            {
+                float4 c = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
+                float y = c.x;
+                for (int d = 0; d < 16; d++)
+                {
+                    float a = d * 0.39269908;
+                    float2 dir = float2(cos(a), sin(a));
+                    for (int k = 1; k <= 8; k++)
+                    {
+                        float m = k * 0.055;
+                        float s = tex2Dlod(_MainTex, float4(i.uv + dir * m * _WC_CapRect.w, 0, 0)).x;
+                        if (s - c.x > 0.02 && s - c.x < HIGHEST) y = max(y, s - max(m - 0.05, 0) * 1.1);
+                    }
+                }
+                return float4(y, c.yzw);
+            }
+            ENDHLSL
+        }
     }
 }

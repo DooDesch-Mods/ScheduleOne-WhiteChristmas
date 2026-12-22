@@ -43,6 +43,9 @@ internal static class Snowfall
         _drift += (wind + Vector3.down * Mathf.Lerp(0.9f, 1.7f, Strength)) * Time.deltaTime;
         Shader.SetGlobalVector("_WC_FlakeDrift", _drift);
 
+        var me = Player.Local;
+        Shader.SetGlobalFloat("_WC_FlakeHole", me != null && me.CurrentVehicle != null ? 2.4f : 0f);
+
         // Without the height map the flakes would fall through roofs.
         _shown = Mathf.MoveTowards(_shown, SnowField.Ready ? Strength * Season.Flakes : 0f, Time.deltaTime * 0.25f);
         Shader.SetGlobalFloat("_WC_FlakeAmount", _shown);

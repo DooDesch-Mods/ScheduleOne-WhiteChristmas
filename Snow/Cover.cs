@@ -15,74 +15,103 @@ internal sealed class Cover
 
     internal RenderTexture Low { get; private set; }
     internal RenderTexture Edge { get; }
-    private RenderTexture _back;
+    internal readonly RenderTexture Guess, Peel, Walls;
+    private readonly RenderTexture _half;
+    private RenderTexture _work, _back;
     private readonly Material _under;
 
     internal Cover()
     {
         _under = Bundle.Material("Hidden/WhiteChristmas/Under");
         Low = HeightMap.Make("low", Resolution, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBFloat);
+        _work = HeightMap.Make("low work", Resolution, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBFloat);
         _back = HeightMap.Make("low back", Resolution, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBFloat);
+        _half = HeightMap.Make("guess half", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
+        Guess = HeightMap.Make("guess", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
+        Peel = HeightMap.Make("peel", Resolution, 32, FilterMode.Point, RenderTextureFormat.RGFloat);
+        Walls = HeightMap.Make("walls", Resolution, 0, FilterMode.Point, RenderTextureFormat.RFloat);
         Edge = HeightMap.Make("edge", EdgeResolution, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBHalf);
     }
 
-    internal int Capture(HeightMap near, List<HeightMap.Surface> surfaces, Material capture)
+    /// <summary>Works on a finished near map in small steps. Low and Edge change in the last one.</summary>
+    internal System.Collections.IEnumerator Paint(HeightMap near, Material capture)
     {
         Vector4 rect = near.Rect;
         float texel = rect.z / Resolution;
-        var a = HeightMap.Make("guess a", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
-        var guess = HeightMap.Make("guess", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
-        var peel = HeightMap.Make("peel", Resolution, 32, FilterMode.Point, RenderTextureFormat.RGFloat);
-        var walls = HeightMap.Make("walls", Resolution, 0, FilterMode.Point, RenderTextureFormat.R8);
-        var cmd = new CommandBuffer { name = "WC cover" };
-        int draws = 0;
-        try
+        // The step: size of a texel in the map and in metres, 1 = through walls, distance to write or 0 to add up.
+        void Aim(CommandBuffer cmd, float through = 0, float write = 0)
+        {
+            HeightMap.SetArea(cmd, rect, Resolution);
+            cmd.SetGlobalTexture("_WC_Raw", new RenderTargetIdentifier(near.Texture));
+            cmd.SetGlobalTexture("_WC_Sky", new RenderTargetIdentifier(near.Sky));
+            cmd.SetGlobalTexture("_WC_Guess", new RenderTargetIdentifier(Guess));
+            cmd.SetGlobalTexture("_WC_Peel", new RenderTargetIdentifier(Peel));
+            cmd.SetGlobalTexture("_WC_Walls", new RenderTargetIdentifier(Walls));
+            cmd.SetGlobalVector("_WC_Step", new Vector4(1f / Resolution, texel, through, write));
+        }
+        // A texture that is drawn into must not be bound for reading.
+        void Into(CommandBuffer cmd, RenderTexture target, string slot)
+        {
+            Aim(cmd);
+            cmd.SetGlobalTexture(slot, new RenderTargetIdentifier(BuiltinRenderTextureType.None));
+            cmd.SetRenderTarget(new RenderTargetIdentifier(target));
+        }
+
+        HeightMap.Run("cover ground", cmd =>
         {
             HeightMap.SetArea(cmd, rect, Resolution);
             int r = Mathf.RoundToInt(GuessRadius / texel);
-            HeightMap.Filter(cmd, capture, near.Texture, a, 2, new Vector4(r, 1, 0, 0));
-            HeightMap.Filter(cmd, capture, a, guess, 2, new Vector4(r, 0, 1, 0));
-
-            cmd.SetGlobalTexture("_WC_Raw", new RenderTargetIdentifier(near.Texture));
-            cmd.SetGlobalTexture("_WC_Guess", new RenderTargetIdentifier(guess));
-            cmd.SetGlobalVector("_WC_Step", new Vector4(1f / Resolution, texel, 0, 0));
-
-            cmd.SetRenderTarget(new RenderTargetIdentifier(peel));
+            HeightMap.Filter(cmd, capture, near.Texture, _half, 2, new Vector4(r, 1, 0, 0));
+            HeightMap.Filter(cmd, capture, _half, Guess, 2, new Vector4(r, 0, 1, 0));
+            Into(cmd, Peel, "_WC_Peel");
             cmd.ClearRenderTarget(true, true, new Color(-1000f, 0, 0, 0));
-            draws += HeightMap.DrawTerrain(cmd, _under, 1);
-            draws += HeightMap.DrawSurfaces(cmd, surfaces, rect, _under, 0, s => s.Carries);
+            HeightMap.DrawTerrain(cmd, _under, 1);
+        });
+        yield return null;
+        var pieces = HeightMap.DrawSurfaces(near.Inside, _under, 0, s => s.Ground, cmd => Into(cmd, Peel, "_WC_Peel"));
+        while (pieces.MoveNext()) yield return null;
 
-            cmd.SetRenderTarget(new RenderTargetIdentifier(walls));
-            cmd.ClearRenderTarget(false, true, Color.clear);
-            draws += HeightMap.DrawSurfaces(cmd, surfaces, rect, _under, 2, s => s.Stops);
-
-            cmd.SetGlobalTexture("_WC_Peel", new RenderTargetIdentifier(peel));
-            cmd.SetGlobalTexture("_WC_Walls", new RenderTargetIdentifier(walls));
-            Pass(cmd, null, Low, 3);
-            int steps = Mathf.CeilToInt(Reach / texel);
-            for (int i = 0; i < steps; i++) Swap(cmd);
-            // Into the wall itself, so that the snow touches it, then flat ground behind it without snow.
-            cmd.SetGlobalVector("_WC_Step", new Vector4(1f / Resolution, texel, 1, 0));
-            Swap(cmd);
-            cmd.SetGlobalVector("_WC_Step", new Vector4(1f / Resolution, texel, 1, 10));
-            for (int i = 0; i < 3; i++) Swap(cmd);
-
-            Heat.Publish(cmd, rect);
-            Pass(cmd, null, Edge, 5);
-            Graphics.ExecuteCommandBuffer(cmd);
-        }
-        finally
+        HeightMap.Run("cover walls", cmd =>
         {
-            cmd.Release();
-            HeightMap.Drop(a, guess, peel, walls);
+            Into(cmd, Walls, "_WC_Walls");
+            cmd.ClearRenderTarget(false, true, new Color(1000f, 0, 0, 0));
+        });
+        pieces = HeightMap.DrawSurfaces(near.Inside, _under, 2, s => s.Stops, cmd => Into(cmd, Walls, "_WC_Walls"));
+        while (pieces.MoveNext()) yield return null;
+
+        int steps = Mathf.CeilToInt(Reach / texel);
+        for (int done = 0; done < steps; done += StepsAtOnce)
+        {
+            int from = done;
+            HeightMap.Run("cover spread", cmd =>
+            {
+                Aim(cmd);
+                if (from == 0) Pass(cmd, null, _work, 3);
+                for (int i = from; i < Mathf.Min(steps, from + StepsAtOnce); i++) Swap(cmd);
+            });
+            yield return null;
         }
-        return draws;
+        HeightMap.Run("cover end", cmd =>
+        {
+            // Into the wall itself, so that the snow touches it, then flat ground behind it without snow.
+            Aim(cmd, 1);
+            Swap(cmd);
+            Aim(cmd, 1, 10);
+            for (int i = 0; i < 3; i++) Swap(cmd);
+            Heat.Publish(cmd, rect);
+            Pass(cmd, _work, Edge, 5);
+            Pass(cmd, _work, _back, 6);
+        });
+        (_work, _back) = (_back, _work);
+        (Low, _work) = (_work, Low);
     }
+
+    private const int StepsAtOnce = 8;
 
     private void Swap(CommandBuffer cmd)
     {
-        Pass(cmd, Low, _back, 4);
-        (Low, _back) = (_back, Low);
+        Pass(cmd, _work, _back, 4);
+        (_work, _back) = (_back, _work);
     }
 
     private void Pass(CommandBuffer cmd, RenderTexture? from, RenderTexture to, int pass)
@@ -92,5 +121,5 @@ internal sealed class Cover
         cmd.DrawMesh(Shapes.FullScreen, Matrix4x4.identity, _under, 0, pass);
     }
 
-    internal void Dispose() => HeightMap.Drop(Low, _back, Edge);
+    internal void Dispose() => HeightMap.Drop(Low, _work, _back, _half, Guess, Peel, Walls, Edge);
 }

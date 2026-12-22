@@ -23,6 +23,7 @@ Shader "WhiteChristmas/Flakes"
             CBUFFER_END
             float4 _WC_FlakeBox;    // extent xyz of the box around the camera
             float4 _WC_FlakeDrift;  // how far wind and gravity have carried the flakes
+            float _WC_FlakeHole;    // m around the camera without flakes, the inside of a car
             float _WC_FlakeAmount;  // share of the flakes that fall, 0..1
 
             // position = random 0..1 per flake, uv = corner -1..1
@@ -44,10 +45,10 @@ Shader "WhiteChristmas/Flakes"
 
                 float edge = saturate((0.5 - max(abs(rel.x) / box.x, abs(rel.z) / box.z)) * 6);
                 float dist = length(rel);
-                float a = edge * saturate((dist - 0.35) * 2.5);
+                float a = edge * saturate((dist - max(_WC_FlakeHole, 0.35)) * 2.5);
                 a *= step(frac(v.seed.x * 13.7 + v.seed.z * 7.1), _WC_FlakeAmount);
                 // Nothing falls under a roof or into the ground.
-                a *= step(WC_Ground(ws.xz).x + 0.04, ws.y);
+                a *= step(WC_Sky(ws.xz) + 0.04, ws.y);
 
                 float size = _Size * (0.6 + 0.8 * frac(v.seed.y * 31.7)) * (a > 0 ? 1 : 0);
                 float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;

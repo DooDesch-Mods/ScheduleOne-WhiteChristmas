@@ -16,7 +16,7 @@ internal static class Splats
 
     private static readonly List<Splat> All = new();
 
-    internal static void OnSurface(Transform on, Vector3 at, Vector3 normal, float size)
+    internal static void OnSurface(Transform on, Vector3 at, Vector3 normal, float size, bool yellow = false)
     {
         int bits = Random.Range(3, 6);
         for (int i = 0; i < bits; i++)
@@ -24,11 +24,11 @@ internal static class Splats
             float s = (i == 0 ? 0.085f : Random.Range(0.018f, 0.045f)) * size;
             Vector3 side = Vector3.ProjectOnPlane(Random.onUnitSphere, normal).normalized * (i == 0 ? 0f : Random.Range(0.06f, 0.17f) * size);
             Add(on, at + side, normal, new Vector3(s * Random.Range(0.85f, 1.2f), s * Random.Range(0.85f, 1.2f), s * 0.32f), Random.Range(24f, 45f),
-                Mathf.Abs(normal.y) < 0.5f ? Vector3.down * 0.002f : Vector3.zero);
+                Mathf.Abs(normal.y) < 0.5f ? Vector3.down * 0.002f : Vector3.zero, yellow);
         }
     }
 
-    internal static void OnNpc(NPC npc, Vector3 at, Vector3 dir, bool face, float size)
+    internal static void OnNpc(NPC npc, Vector3 at, Vector3 dir, bool face, float size, bool yellow = false)
     {
         var avatar = npc.Avatar;
         if (avatar == null) return;
@@ -43,7 +43,7 @@ internal static class Splats
             {
                 float s = (i == 0 ? 0.075f : Random.Range(0.02f, 0.042f)) * size;
                 Vector3 side = i == 0 ? Vector3.zero : Vector3.ProjectOnPlane(Random.onUnitSphere, front).normalized * Random.Range(0.04f, 0.1f);
-                Add(bone, centre + front * 0.125f + side, front, new Vector3(s * 1.1f, s, s * 0.45f), Random.Range(9f, 16f), Vector3.down * 0.0025f);
+                Add(bone, centre + front * 0.125f + side, front, new Vector3(s * 1.1f, s, s * 0.45f), Random.Range(9f, 16f), Vector3.down * 0.0025f, yellow);
             }
         }
         else
@@ -51,14 +51,15 @@ internal static class Splats
             {
                 float s = (i == 0 ? 0.075f : Random.Range(0.02f, 0.04f)) * size;
                 Vector3 side = i == 0 ? Vector3.zero : Vector3.ProjectOnPlane(Random.onUnitSphere, dir).normalized * Random.Range(0.05f, 0.12f);
-                Add(bone, at + side, -dir, new Vector3(s, s, s * 0.4f), Random.Range(10f, 18f), Vector3.down * 0.002f);
+                Add(bone, at + side, -dir, new Vector3(s, s, s * 0.4f), Random.Range(10f, 18f), Vector3.down * 0.002f, yellow);
             }
     }
 
-    private static void Add(Transform on, Vector3 at, Vector3 normal, Vector3 scale, float life, Vector3 slide)
+    private static void Add(Transform on, Vector3 at, Vector3 normal, Vector3 scale, float life, Vector3 slide, bool yellow)
     {
         if (All.Count >= Most) { Remove(0); }
         var body = Effects.Lump("snow splat", 0).transform;
+        if (yellow) body.GetComponent<MeshRenderer>().sharedMaterial = YellowSnow.Material;
         body.SetPositionAndRotation(at, Quaternion.LookRotation(normal) * Quaternion.Euler(0, 0, Random.Range(0f, 360f)));
         body.localScale = scale;
         body.SetParent(on, true);

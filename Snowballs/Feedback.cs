@@ -51,6 +51,9 @@ internal static class Feedback
         _call.text = "";
     }
 
+    /// <summary>A ball of the local player hit a person; true for the face.</summary>
+    internal static event Action<bool>? Landed;
+
     /// <summary>The local player hit somebody.</summary>
     internal static void Hit(bool head)
     {
@@ -61,6 +64,7 @@ internal static class Feedback
         Say(text, head ? new Color(1f, 0.82f, 0.35f) : new Color(0.86f, 0.94f, 1f));
         if (head || _streak > 2) Sounds.Play("ding", null, 0.4f, 0.9f + 0.09f * Mathf.Min(_streak, 8));
         PlayerSingleton<PlayerCamera>.Instance.StartCameraShake(head ? 0.22f : 0.12f, 0.12f);
+        Landed?.Invoke(head);
     }
 
     internal static void Say(string text) => Say(text, new Color(0.86f, 0.94f, 1f));

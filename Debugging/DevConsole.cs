@@ -27,6 +27,28 @@ internal static class DevConsole
                 Net.Bus.ToHost("ball.hit", new Snowballs.Balls.NpcHit { Npc = n.ObjectId, Dx = 0, Dz = 1, Size = 1f });
         }));
         Add("grudges", "who is angry about snowballs", _ => Say(Snowballs.Reactions.Describe()));
+        Add("sniff", "[yellow] takes snow up the nose", a => Snowballs.Sniff.Take(Arg(a, 0) == "yellow"));
+        Add("yellow", "the nearest yellow patch", _ => Say(Snowballs.YellowSnow.Describe()));
+        Add("quests", "winter quest progress", _ => Say(Quests.Questline.Describe()));
+        Add("lights", "counts of the fairy lights", _ => Say(Festive.Lights.Describe()));
+        Add("hats", "who wears a santa hat", _ => Say(Festive.Hats.Describe()));
+        Add("bells", "plays jingle, carol and ding", _ => Say(Festive.Bells.PlayAll()));
+        Add("hide", "<name> [show] switches every drawing with that in its name off, to measure its cost", a =>
+        {
+            int n = 0;
+            string name = string.Join(" ", a.Where(x => x != "show"));
+            foreach (var r in Object.FindObjectsOfType<Renderer>(true))
+                if (name.Length > 0 && r.name.Contains(name, StringComparison.OrdinalIgnoreCase)) { r.forceRenderingOff = !a.Contains("show"); n++; }
+            Say($"{n} drawings with '{name}' {(a.Contains("show") ? "shown" : "hidden")}");
+        });
+        Add("item", "<ids> which of these items the game knows", a =>
+        {
+            foreach (string id in a) Say($"{id}: {Gifts.GiftItems.Definition(id)?.Name ?? "unknown"}");
+        });
+        Add("cost", "what each part cost per frame since the last call", _ => Say("\n" + Core.Cost()));
+        Add("probe", "<x> <z> [m] ground, sky, cover on a line of 24 spots towards the east", a => Say("\n" + Snow.SnowField.Probe(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 6))));
+        Add("near", "<x> <y> <z> [m] what is drawn there", a => Say("\n" + Snow.Coats.Around(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 1), Snow.SnowField.Surfaces)));
+        Add("flats", "large flat models around that are not ground", _ => Say("\n" + Snow.Coats.Flats(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("dent", "a round dent at the player", _ => Tracks.Dent(Player.Local.transform.position, 0.6f, 1f, 1f));
     }
 

@@ -31,6 +31,7 @@ internal static class GiftMorning
         var customers = Unlocked();
         HandOut(state, customers);
         DealerGifts(state, day);
+        Friends.Lay(state, day);
         CustomerGifts(state, day, customers);
         Core.Log.Msg($"gifts: morning of day {day} done, {state.Gifts.Count} gift(s) under the tree");
     }

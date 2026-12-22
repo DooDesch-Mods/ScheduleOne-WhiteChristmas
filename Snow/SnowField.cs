@@ -15,11 +15,15 @@ internal static class SnowField
     /// <summary>Tiles up to this size also draw the ground under covers.</summary>
     private const float LowTile = 8f;
 
-    private static HeightMap? _far, _near;
+    /// <summary>Milliseconds per frame for a new map while the camera moves.</summary>
+    private const double Budget = 1.5;
+
+    private static HeightMap? _far, _near, _next;
+    private static System.Collections.IEnumerator? _painting;
     private static Cover? _cover;
-    private static Material? _snow, _snowNear, _snowLow, _capture;
+    private static Material? _snow, _snowNear, _snowLow, _edge, _edgeLow, _capture;
     private static GameObject? _root;
-    private static readonly List<HeightMap.Surface> Surfaces = new();
+    internal static readonly List<HeightMap.Surface> Surfaces = new();
     private static readonly Dictionary<(int, int, int), GameObject> Live = new();
     private static readonly Stack<GameObject> Pool = new();
     private static readonly HashSet<(int, int, int)> Wanted = new();
@@ -29,6 +33,7 @@ internal static class SnowField
     private static Vector3 _tilesAt;
     private static int _nearDraws;
     private static double _nearMs;
+    private static int _nearFrames;
 
     /// <summary>0 right after winter starts, 1 when the snow has reached its depth.</summary>
     internal static float Amount => _ready ? _amount : 0f;
@@ -41,6 +46,10 @@ internal static class SnowField
         _snowNear.SetFloat("_HasLow", 1f);
         _snowLow = Bundle.Material("WhiteChristmas/Snow");
         _snowLow.SetFloat("_Layer", 1f);
+        _edge = Bundle.Material("WhiteChristmas/SnowEdge");
+        _edge.SetFloat("_HasLow", 1f);
+        _edgeLow = Bundle.Material("WhiteChristmas/SnowEdge");
+        _edgeLow.SetFloat("_Layer", 1f);
         _capture = Bundle.Material("Hidden/WhiteChristmas/Capture");
         _root = new GameObject("WhiteChristmas Snow");
         _ready = false;
@@ -56,12 +65,16 @@ internal static class SnowField
         try
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            _far = new HeightMap("far", 3072, MapSize, RenderTextureFormat.RGHalf);
+            _far = new HeightMap("far", 3072, MapSize, RenderTextureFormat.RGHalf, RenderTextureFormat.RHalf);
             int draws = _far.Capture(Vector3.zero, Surfaces, _capture!);
             Shader.SetGlobalTexture("_WC_HeightFar", _far.Texture);
+            Shader.SetGlobalTexture("_WC_SkyFar", _far.Sky);
             Shader.SetGlobalVector("_WC_FarRect", _far.Rect);
-            _near = new HeightMap("near", 2048, NearSize, RenderTextureFormat.RGFloat);
+            _near = new HeightMap("near", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RFloat);
+            _next = new HeightMap("next", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RFloat);
             _cover = new Cover();
+            Plants.Begin();
+            Coats.Begin(Surfaces, _far, _capture!);
             Heat.Collect();
             Core.Log.Msg("snow: " + Heat.Describe());
             _ready = true;
@@ -84,20 +97,37 @@ internal static class SnowField
     {
         if (!_ready) return;
         Vector3 cam = PlayerSingleton<PlayerCamera>.Instance.transform.position;
+#if DEBUG
+        Clock(null);
+#endif
         // The periodic refresh picks up what was built or switched on since.
-        if (_near!.NeedsMove(cam, NearSlack) || Time.unscaledTime > _nextRefresh)
+        if (_painting == null && (_near!.NeedsMove(cam, NearSlack) || Time.unscaledTime > _nextRefresh))
         {
             _nextRefresh = Time.unscaledTime + 60f;
+            _painting = Paint(cam);
+            _nearDraws = HeightMap.Draws;
+            _nearMs = _nearFrames = 0;
+        }
+        if (_painting != null)
+        {
+            // After a jump across the map there is nothing to show meanwhile.
+            bool now = _near!.NeedsMove(cam, NearSize * 0.5f);
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            _nearDraws = _near.Capture(cam, Surfaces, _capture!) + _cover!.Capture(_near, Surfaces, _capture!);
-            _nearMs = watch.Elapsed.TotalMilliseconds;
-            Shader.SetGlobalTexture("_WC_LowNear", _cover.Low);
-            Shader.SetGlobalTexture("_WC_EdgeNear", _cover.Edge);
-            Shader.SetGlobalTexture("_WC_HeightNear", _near.Texture);
-            Shader.SetGlobalVector("_WC_NearRect", _near.Rect);
+            bool more;
+            do more = _painting.MoveNext(); while (more && (now || watch.Elapsed.TotalMilliseconds < Budget));
+            _nearMs += watch.Elapsed.TotalMilliseconds;
+            _nearFrames++;
+            if (!more) { _painting = null; _nearDraws = HeightMap.Draws - _nearDraws; }
         }
         Shader.SetGlobalVector("_WC_Texel", new Vector4(_far!.Texel, _near.Texel, Tracks.Texel, 1f));
 
+#if DEBUG
+        Clock("map");
+#endif
+        Coats.Tick(cam);
+#if DEBUG
+        Clock("coats");
+#endif
         if ((cam - _tilesAt).sqrMagnitude < 2.25f) return;
         _tilesAt = cam;
         Wanted.Clear();
@@ -113,6 +143,44 @@ internal static class SnowField
         }
         foreach (var key in Wanted)
             if (!Live.ContainsKey(key)) Live[key] = Place(key);
+#if DEBUG
+        Clock("tiles");
+#endif
+    }
+
+#if DEBUG
+    private static long _clock;
+    private static readonly Dictionary<string, double> Longest = new();
+
+    // Keeps the longest time of each part of a frame since the last look.
+    internal static void Clock(string? part)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double ms = (now - _clock) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (part != null) Longest[part] = Math.Max(ms, Longest.GetValueOrDefault(part));
+        _clock = now;
+    }
+
+    internal static string Slow()
+    {
+        string text = string.Join(", ", Longest.Select(l => $"{l.Key} {l.Value:0.0} ms"));
+        Longest.Clear();
+        return text;
+    }
+#endif
+
+    private static System.Collections.IEnumerator Paint(Vector3 cam)
+    {
+        var map = _next!.Paint(cam, Surfaces, _capture!);
+        while (map.MoveNext()) yield return null;
+        var cover = _cover!.Paint(_next, _capture!);
+        while (cover.MoveNext()) yield return null;
+        (_near, _next) = (_next, _near!);
+        Shader.SetGlobalTexture("_WC_LowNear", _cover.Low);
+        Shader.SetGlobalTexture("_WC_EdgeNear", _cover.Edge);
+        Shader.SetGlobalTexture("_WC_HeightNear", _near.Texture);
+        Shader.SetGlobalTexture("_WC_SkyNear", _near.Sky);
+        Shader.SetGlobalVector("_WC_NearRect", _near.Rect);
     }
 
     private static void Split(float x, float z, float size, Vector3 cam)
@@ -140,14 +208,64 @@ internal static class SnowField
             r.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
         // An extra material on a mesh with one part draws that part once more.
-        go.GetComponent<MeshRenderer>().sharedMaterials = key.Size <= LowTile ? new[] { _snowNear!, _snowLow! } : new[] { _snow! };
+        go.GetComponent<MeshRenderer>().sharedMaterials = key.Size <= LowTile ? new[] { _snowNear!, _snowLow!, _edge!, _edgeLow! } : new[] { _snow! };
         go.transform.position = new Vector3(key.X, 0, key.Z);
         go.transform.localScale = new Vector3(key.Size, 1, key.Size);
         return go;
     }
 
+    /// <summary>Heights of the drawn ground in a square around a spot, or null before the map is there.</summary>
+    internal static Patch? Heights(Vector3 centre, float size, int resolution)
+    {
+        if (!_ready) return null;
+        var map = new HeightMap("patch", resolution, size, RenderTextureFormat.RFloat, RenderTextureFormat.RFloat);
+        try
+        {
+            map.Capture(centre, Surfaces, _capture!);
+            return new Patch(map.Rect, resolution, HeightMap.Read(map.Texture));
+        }
+        finally { map.Dispose(); }
+    }
+
+    internal sealed record Patch(Vector4 Rect, int Resolution, float[] Heights)
+    {
+        internal float At(Vector3 spot)
+        {
+            int x = Mathf.Clamp((int)((spot.x - Rect.x) * Rect.w * Resolution), 0, Resolution - 1), z = Mathf.Clamp((int)((spot.z - Rect.y) * Rect.w * Resolution), 0, Resolution - 1);
+            return Heights[z * Resolution + x];
+        }
+    }
+
+#if DEBUG
+    internal static string Probe(float x, float z, float length)
+    {
+        if (!_ready || _near == null) return "no map yet";
+        var lines = new List<string> { "x: ground road | sky | under road way deck | edge | guess peel wall" };
+        for (int i = 0; i < 24; i++)
+        {
+            float at = x + length * i / 23f;
+            Vector4 g = One(_near.Texture), s = One(_near.Sky), low = One(_cover!.Low), e = One(_cover.Edge), guess = One(_cover.Guess), peel = One(_cover.Peel), wall = One(_cover.Walls);
+            lines.Add($"{at:0.00}: {g.x:0.00} {g.y:0} | {s.x:0.00} | {low.x:0.00} {low.y:0} {low.z:0.00} {low.w:0} | {e.x:0.00} {e.y:0.00} {e.z:0.00} | {guess.x:0.00} {peel.x:0.00} {wall.x:0.00}");
+
+            Vector4 One(RenderTexture from)
+            {
+                var before = RenderTexture.active;
+                var tex = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
+                RenderTexture.active = from;
+                tex.ReadPixels(new Rect((int)((at - _near.Rect.x) * _near.Rect.w * from.width), (int)((z - _near.Rect.y) * _near.Rect.w * from.height), 1, 1), 0, 0, false);
+                tex.Apply(false, false);
+                RenderTexture.active = before;
+                Color c = tex.GetPixel(0, 0);
+                Object.Destroy(tex);
+                return c;
+            }
+        }
+        return string.Join("\n", lines);
+    }
+#endif
+
     internal static string Describe() =>
-        $"ready {_ready}, amount {_amount:0.00}, {Surfaces.Count} surfaces, {Live.Count} tiles, near map at {(_near != null ? _near.Rect.ToString() : "-")} in {_nearDraws} draws, {_nearMs:0.0} ms | {Heat.Describe()}";
+        $"ready {_ready}, amount {_amount:0.00}, {Surfaces.Count} surfaces, {Live.Count} tiles, near map at {(_near != null ? _near.Rect.ToString() : "-")} in {_nearDraws} draws, {_nearMs:0.0} ms over {_nearFrames} frames | {Coats.Describe()} | {Heat.Describe()}";
 
     internal static void End()
     {
@@ -159,9 +277,12 @@ internal static class SnowField
         Live.Clear();
         Pool.Clear();
         Surfaces.Clear();
-        _far?.Dispose(); _near?.Dispose(); _cover?.Dispose();
-        _far = _near = null;
+        _painting = null;
+        _far?.Dispose(); _near?.Dispose(); _next?.Dispose(); _cover?.Dispose();
+        _far = _near = _next = null;
         _cover = null;
         Heat.Clear();
+        Coats.End();
+        Plants.End();
     }
 }

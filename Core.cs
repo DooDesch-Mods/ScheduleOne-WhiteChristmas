@@ -25,20 +25,45 @@ public sealed class Core : MelonMod
         internal string Name = "";
         internal Action? Begin, Tick, LateTick, End;
         internal bool Broken;
+#if DEBUG
+        internal double Total, Longest;
+#endif
 
         internal void Run(Action? action, string phase)
         {
             if (action == null || (Broken && phase != "end")) return;
+#if DEBUG
+            long from = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             try { action(); }
             catch (Exception e)
             {
                 Broken = true;
                 Log.Error($"{Name} failed in {phase} and is off until the next load: {e}");
             }
+#if DEBUG
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            Total += ms;
+            Longest = Math.Max(Longest, ms);
+#endif
         }
     }
 
     private bool _inMap, _running;
+#if DEBUG
+    private static int _costFrom;
+
+    /// <summary>Time each part took since the last call, per frame and in its longest call.</summary>
+    internal static string Cost()
+    {
+        int frames = Mathf.Max(1, Time.frameCount - _costFrom);
+        _costFrom = Time.frameCount;
+        string text = $"{frames} frames, {Parts.Sum(p => p.Total) / frames:0.000} ms per frame in all\n" + string.Join("\n", Parts.OrderByDescending(p => p.Total)
+            .Select(p => $"{p.Name}: {p.Total / frames:0.000} ms, longest {p.Longest:0.00} ms"));
+        foreach (var p in Parts) p.Total = p.Longest = 0;
+        return text + "\nlongest of snow: " + SnowField.Slow();
+    }
+#endif
 
     public override void OnInitializeMelon()
     {
@@ -51,15 +76,25 @@ public sealed class Core : MelonMod
         Register("net", Net.Bus.Begin, Net.Bus.Tick, null, Net.Bus.End);
         Register("gifts", Gifts.GiftService.Begin, Gifts.GiftService.Tick, null, Gifts.GiftService.End);
         Register("snow", SnowField.Begin, SnowField.Tick, SnowField.LateTick, SnowField.End);
+        Register("days", WinterDays.Begin, null, null, WinterDays.End);
         Register("ice", Ice.Begin, null, null, Ice.End);
         Register("firs", Firs.Begin, Firs.Tick, null, Firs.End);
         Register("tracks", Tracks.Begin, null, Tracks.LateTick, Tracks.End);
+        Register("steps", Festive.Steps.Begin, null, null, Festive.Steps.End);
         Register("effects", null, Effects.Tick, null, () => { Effects.End(); Sounds.End(); });
+        Register("tree", Tree.BigTree.Begin, Tree.BigTree.Tick, null, Tree.BigTree.End);
         Register("snowballs", Balls.Begin, Balls.Tick, null, Balls.End);
         Register("splats", null, Splats.Tick, null, Splats.End);
         Register("reactions", Reactions.Begin, Reactions.Tick, null, Reactions.End);
         Register("feedback", Feedback.Begin, Feedback.Tick, null, Feedback.End);
         Register("hands", Hands.Begin, Hands.Tick, null, Hands.End);
+        Register("yellow snow", YellowSnow.Begin, YellowSnow.Tick, null, YellowSnow.End);
+        Register("sniff", Sniff.Begin, Sniff.Tick, Sniff.LateTick, Sniff.End);
+        Register("lights", Festive.Lights.Begin, Festive.Lights.Tick, null, Festive.Lights.End);
+        Register("hats", Festive.Hats.Begin, Festive.Hats.Tick, null, Festive.Hats.End);
+        Register("breath", Festive.Breath.Begin, Festive.Breath.Tick, null, Festive.Breath.End);
+        Register("bells", Festive.Bells.Begin, Festive.Bells.Tick, null, Festive.Bells.End);
+        Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);
         Log.Msg("White Christmas loaded, " + Season.Describe());
     }

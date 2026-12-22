@@ -11,6 +11,7 @@ internal static class Heat
     private sealed class Source
     {
         internal Component At = null!;
+        internal Vector3 Spot;
         internal float Radius, Below, Above, Strength;
     }
 
@@ -52,7 +53,9 @@ internal static class Heat
 
     private static void Add(Component at, string kind, float radius, float below, float above, float strength)
     {
-        Sources.Add(new Source { At = at, Radius = radius, Below = below, Above = above, Strength = strength });
+        var renderer = at.TryCast<Renderer>();
+        Vector3 spot = renderer != null ? renderer.bounds.center : at.transform.position;
+        Sources.Add(new Source { At = at, Spot = spot, Radius = radius, Below = below, Above = above, Strength = strength });
         Kinds[kind] = Kinds.TryGetValue(kind, out int n) ? n + 1 : 1;
     }
 
@@ -62,11 +65,9 @@ internal static class Heat
         var spots = new List<(Vector4 At, Vector4 Reach)>();
         foreach (var s in Sources)
         {
-            if (s.At == null || !s.At.gameObject.activeInHierarchy) continue;
-            Vector3 p = s.At.transform.position;
-            var renderer = s.At.TryCast<Renderer>();
-            if (renderer != null) p = renderer.bounds.center;
+            Vector3 p = s.Spot;
             if (p.x < rect.x - s.Radius || p.x > rect.x + rect.z + s.Radius || p.z < rect.y - s.Radius || p.z > rect.y + rect.z + s.Radius) continue;
+            if (s.At == null || !s.At.gameObject.activeInHierarchy) continue;
             // Flames are made of several objects in one spot.
             if (spots.Any(o => new Vector2(o.At.x - p.x, o.At.z - p.z).sqrMagnitude < 0.3f && o.At.w >= s.Radius && o.Reach.z >= s.Strength)) continue;
             spots.Add((new Vector4(p.x, p.y, p.z, s.Radius), new Vector4(p.y - s.Below, p.y + s.Above, s.Strength, 0)));

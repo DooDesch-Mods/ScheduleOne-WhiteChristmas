@@ -22,7 +22,7 @@ internal static class Reactions
         public float Dx, Dy, Dz;
         public Mood Mood;
         public int Line;
-        public bool Head, Silent;
+        public bool Head, Silent, Yellow;
     }
 
     private const string StruckNotice = "ball.struck";
@@ -50,6 +50,12 @@ internal static class Reactions
         [Mood.Chasing] = new[] { "Get back here!", "Now you've done it!", "Stop right there, Frosty!" },
     };
 
+    private static readonly string[] YellowLines =
+    {
+        "Is that... yellow?!", "Oh, that's disgusting!", "Please tell me that was lemonade!", "It's in my mouth! It's in my MOUTH!",
+        "You filthy animal!",
+    };
+
     internal static void Begin()
     {
         Grudges.Clear();
@@ -71,10 +77,12 @@ internal static class Reactions
         if (!again) g.Hits += hit.Size > 1.5f ? 2 : 1;
 
         var mood = Decide(npc, g);
-        var lines = Lines.TryGetValue(mood, out var l) ? l.Length : 0;
+        // Nobody finds yellow snow funny.
+        if (hit.Yellow && mood == Mood.Playful) mood = Mood.Grumpy;
+        var lines = hit.Yellow && mood != Mood.Busy ? YellowLines.Length : Lines.TryGetValue(mood, out var l) ? l.Length : 0;
         Bus.ToEveryone(StruckNotice, new Struck
         {
-            Npc = hit.Npc, Dx = hit.Dx, Dy = hit.Dy, Dz = hit.Dz, Mood = mood, Head = hit.Head, Line = lines > 0 ? Random.Range(0, lines) : -1, Silent = again,
+            Npc = hit.Npc, Dx = hit.Dx, Dy = hit.Dy, Dz = hit.Dz, Mood = mood, Head = hit.Head, Line = lines > 0 ? Random.Range(0, lines) : -1, Silent = again, Yellow = hit.Yellow,
         });
         if (by != null && !again) Act(npc, g, by, mood);
     }
@@ -221,7 +229,8 @@ internal static class Reactions
             Mood.Police => EVOLineType.Command,
             _ => s.Head ? EVOLineType.Hurt : EVOLineType.Annoyed,
         });
-        if (s.Line >= 0 && Lines.TryGetValue(s.Mood, out var lines) && s.Line < lines.Length) npc.ShowWorldSpaceDialogue(L10n.T(lines[s.Line]), 3.5f);
+        var lines = s.Yellow ? YellowLines : Lines.TryGetValue(s.Mood, out var known) ? known : null;
+        if (lines != null && s.Line >= 0 && s.Line < lines.Length) npc.ShowWorldSpaceDialogue(L10n.T(lines[s.Line]), 3.5f);
     }
 
     internal static string Describe() => Grudges.Count == 0 ? "no grudges" : string.Join("; ", Grudges.Values.Where(g => g.Npc != null)

@@ -18,10 +18,14 @@ internal sealed class WhiteChristmasGiftSave : Saveable
         public List<Gift> InTransit = new();
         /// <summary>Dealer id to the cut that dealer kept and has not given back as a gift.</summary>
         public Dictionary<string, float> DealerCuts = new();
+        /// <summary>People whose gift with a card was already laid in this save.</summary>
+        public List<string> Friends = new();
     }
 
     private static WhiteChristmasGiftSave? _instance;
     private static readonly State Unbound = new();
+    /// <summary>Rises with every load, so the list is sent out again.</summary>
+    internal static int Loads { get; private set; }
 
     [SaveableField("gifts")] private State _state = new();
 
@@ -41,9 +45,11 @@ internal sealed class WhiteChristmasGiftSave : Saveable
         _state.Gifts ??= new List<Gift>();
         _state.InTransit ??= new List<Gift>();
         _state.DealerCuts ??= new Dictionary<string, float>();
+        _state.Friends ??= new List<string>();
         // Nobody is waiting for a gift that was in transit when the game was saved.
         _state.Gifts.AddRange(_state.InTransit);
         _state.InTransit.Clear();
+        Loads++;
         Core.Log.Msg($"gifts: loaded {_state.Gifts.Count} gift(s), {_state.DealerCuts.Count} dealer sum(s), last morning day {_state.LastMorningDay}");
     }
 }

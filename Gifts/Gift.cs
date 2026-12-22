@@ -1,6 +1,6 @@
 namespace WhiteChristmas.Gifts;
 
-internal enum GiftKind { Customer, Dealer, Player }
+internal enum GiftKind { Customer, Dealer, Player, Friend }
 
 /// <summary>One gift under the tree. Travels as JSON, both over the network and into the save.</summary>
 internal sealed class Gift
@@ -18,6 +18,8 @@ internal sealed class Gift
     public string PackagingId = "";
     public float Cash;
     public bool Junk;
+    /// <summary>Key in <see cref="Friends"/> when a card lies in the gift.</summary>
+    public string Friend = "";
     /// <summary>Market value of the contents in dollars.</summary>
     public float Value;
 }

@@ -6,7 +6,9 @@
 // Globals set by the mod (Snow/SnowField.cs, Snow/Tracks.cs). Rects are (originX, originZ, size, 1/size) in world metres.
 TEXTURE2D(_WC_HeightFar);
 TEXTURE2D(_WC_HeightNear);
-TEXTURE2D(_WC_LowNear);    // the same ground carried on under roofs and bridges: height, road, m from the open sky
+TEXTURE2D(_WC_SkyFar);     // height of whatever is highest, buildings and props included
+TEXTURE2D(_WC_SkyNear);
+TEXTURE2D(_WC_LowNear);    // ground under covers: height, road, m from the open sky, the same or -1 below a bridge deck
 TEXTURE2D(_WC_EdgeNear);   // m to a drop, melted 0..1, m to something higher
 TEXTURE2D(_WC_TrackNear);
 TEXTURE2D(_WC_TrackFar);
@@ -20,6 +22,8 @@ float4 _WC_TrackFarRect;
 float4 _WC_Texel;      // far texel in m, near texel in m, track texel in m, 1 when the near map is valid
 float4 _WC_Depth;      // snow depth on ground, on roads, rim height, unused
 float _WC_Amount;      // 0 no snow .. 1 full depth
+float4 _WC_Yellow[16]; // yellow patches near the camera: x, z, radius, seed
+float _WC_YellowCount;
 
 #define WC_EDGE_RANGE 0.4  // m, the farthest an edge is looked for
 #define WC_LIP 0.17        // m over which snow rounds off towards a drop
@@ -36,14 +40,14 @@ bool WC_Inside(float4 rect, float2 xz, float margin)
 
 bool WC_IsNear(float2 xz) { return _WC_Texel.w > 0.5 && WC_Inside(_WC_NearRect, xz, 1.0); }
 
-// x = height of the open-sky surface, y = 1 on roads
+// x = height of the topmost ground, y = 1 on roads. Buildings and props are not in it.
 float2 WC_Ground(float2 xz)
 {
     if (WC_IsNear(xz)) return WC_SAMPLE(_WC_HeightNear, (xz - _WC_NearRect.xy) * _WC_NearRect.w).xy;
     return WC_SAMPLE(_WC_HeightFar, (xz - _WC_FarRect.xy) * _WC_FarRect.w).xy;
 }
 
-// The surface a layer lies on: 0 = everything seen from the sky, 1 = the lower ground that goes on under edges.
+// The ground a layer lies on: 0 = the topmost one, 1 = the one below bridges.
 float2 WC_Base(float2 xz, float layer)
 {
     if (layer > 0.5 && WC_IsNear(xz)) return WC_SAMPLE(_WC_LowNear, (xz - _WC_NearRect.xy) * _WC_NearRect.w).xy;
@@ -56,7 +60,38 @@ float3 WC_Edge(float2 xz)
     return WC_SAMPLE(_WC_EdgeNear, (xz - _WC_NearRect.xy) * _WC_NearRect.w).xyz;
 }
 
-float WC_Covered(float2 xz) { return WC_IsNear(xz) ? WC_SAMPLE(_WC_LowNear, (xz - _WC_NearRect.xy) * _WC_NearRect.w).z : 0; }
+// Metres to the open sky for ground of a layer, 10 when there is no way out.
+float WC_Covered(float2 xz, float layer)
+{
+    if (WC_IsNear(xz))
+    {
+        float4 s = WC_SAMPLE(_WC_LowNear, (xz - _WC_NearRect.xy) * _WC_NearRect.w);
+        return layer > 0.5 ? s.z : max(s.w, 0);
+    }
+    float2 uv = (xz - _WC_FarRect.xy) * _WC_FarRect.w;
+    return WC_SAMPLE(_WC_SkyFar, uv).x > WC_SAMPLE(_WC_HeightFar, uv).x + 0.6 ? 10 : 0;
+}
+
+// True where nothing is above a point; one texel of tolerance keeps the edges of the object itself open.
+bool WC_Open(float3 ws)
+{
+    bool near_ = WC_IsNear(ws.xz);
+    float4 rect = near_ ? _WC_NearRect : _WC_FarRect;
+    float t = (near_ ? _WC_Texel.y : _WC_Texel.x) * 0.8, sky = 1e6;
+    [unroll] for (int k = 0; k < 4; k++)
+    {
+        float2 uv = (ws.xz + float2((k & 1) ? t : -t, (k & 2) ? t : -t) - rect.xy) * rect.w;
+        sky = min(sky, near_ ? SAMPLE_TEXTURE2D_LOD(_WC_SkyNear, sampler_point_clamp_wc, uv, 0).x : SAMPLE_TEXTURE2D_LOD(_WC_SkyFar, sampler_point_clamp_wc, uv, 0).x);
+    }
+    return sky < ws.y + (near_ ? 0.22 : 0.6);
+}
+
+// Height of whatever is highest at a spot.
+float WC_Sky(float2 xz)
+{
+    if (WC_IsNear(xz)) return SAMPLE_TEXTURE2D_LOD(_WC_SkyNear, sampler_point_clamp_wc, (xz - _WC_NearRect.xy) * _WC_NearRect.w, 0).x;
+    return SAMPLE_TEXTURE2D_LOD(_WC_SkyFar, sampler_point_clamp_wc, (xz - _WC_FarRect.xy) * _WC_FarRect.w, 0).x;
+}
 
 float WC_GroundTexel(float2 xz) { return WC_IsNear(xz) ? _WC_Texel.y : _WC_Texel.x; }
 
@@ -90,12 +125,46 @@ float WC_Drift(float2 xz)
 
 float WC_Round(float x) { x = 1 - saturate(x); return sqrt(saturate(1 - x * x)); }
 
+// How yellow the snow is, 0..1: a puddle with frayed borders and a trail of drops that leads away from it.
+float WC_Yellow(float2 xz)
+{
+    float most = 0;
+    int count = (int)_WC_YellowCount;
+    [loop] for (int k = 0; k < count; k++)
+    {
+        float4 y = _WC_Yellow[k];
+        float2 d = xz - y.xy;
+        float far_ = length(d) / y.z;
+        if (far_ > 3.4) continue;
+        float2 way = float2(cos(y.w), sin(y.w));
+        float fray = WC_Noise(xz * 7.0) * 0.45 + WC_Noise(xz * 23.0) * 0.22;
+        float along = dot(d, way) / y.z, across = dot(d, float2(-way.y, way.x)) / y.z;
+        float pool = 1 - smoothstep(0.35, 1.0, length(float2(along * 0.8, across * 1.15)) + fray);
+        float drops = (1 - smoothstep(0.1, 0.3, abs(across + 0.35 * sin(along * 3.1 + y.w * 5)) + fray * 0.4))
+            * smoothstep(0.12, 0.3, WC_Noise(xz * 15.0 + y.w)) * step(0, along) * saturate(3.0 - along);
+        most = max(most, max(pool, drops * 0.75));
+    }
+    return most;
+}
+
 // Snow thickness above a layer's surface. It runs out to nothing at every edge, so the sheet is closed there.
 float WC_Thickness(float2 xz, float road, float3 pressed, float layer)
 {
     float3 e = WC_Edge(xz);
     float depth = lerp(_WC_Depth.x, _WC_Depth.y, saturate(road)) * (0.6 + 0.8 * WC_Drift(xz));
-    float carried = 0, covered = layer > 0.5 ? WC_Covered(xz) : 0;
+    float carried = 0, covered = WC_Covered(xz, layer);
+    if (layer < 0.5)
+    {
+        depth *= WC_Round(e.x / WC_LIP);
+        // Wind heaps snow up against whatever stands in it, and right at its foot there is a small hollow.
+        // Warm when it landed: it sank in and left holes.
+        if (_WC_YellowCount > 0)
+        {
+            float sunk = WC_Yellow(xz);
+            depth *= 1 - sunk * (0.4 + 0.45 * smoothstep(0.05, 0.35, WC_Noise(xz * 31.0)));
+        }
+        depth *= 1 + smoothstep(WC_EDGE_RANGE, 0.12, e.z) * (0.45 + 0.5 * WC_Noise(xz * 1.7)) - smoothstep(0.07, 0.0, e.z) * 0.5;
+    }
     if (covered > 0)
     {
         // The wind carries less and less snow in, in uneven tongues; wheels and boots bring in lumps of it.
@@ -103,9 +172,8 @@ float WC_Thickness(float2 xz, float road, float3 pressed, float layer)
         float in_ = saturate(covered / WC_UNDER + tongues * saturate(covered * 1.6));
         depth *= (1 - in_) * (1 - in_);
         float lumps = WC_Noise(xz * 9.0) * 0.9 + WC_Noise(xz * 27.0) * 0.6;
-        carried = saturate(pressed.z * 1.5 - 0.45 + lumps) * pressed.z * 0.035 * step(covered, WC_COVERED_MAX);
+        carried = saturate(pressed.z * 1.9 - 0.3 + lumps) * (0.35 + 0.65 * pressed.z) * 0.05 * step(covered, WC_COVERED_MAX);
     }
-    else depth *= WC_Round(e.x / WC_LIP);
     float t = depth * (1 - pressed.x) + _WC_Depth.z * pressed.y * (1 - pressed.x) * saturate(depth / 0.03) + carried;
     float melted = saturate(e.y * 1.25 + WC_Noise(xz * 2.7) * 0.35 * e.y);
     return t * WC_Round(1 - melted) * _WC_Amount;

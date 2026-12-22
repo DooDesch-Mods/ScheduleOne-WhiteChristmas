@@ -1,5 +1,6 @@
-// Works out where snow blows in under roofs and bridges. State texture: R = height, G = road, B = metres under cover.
-// Open texels start at 0 and pass their snow on to covered neighbours of the same level; walls stop it.
+// Works out where snow blows in under roofs and bridges. State texture: R = height, G = road, B = metres to the open sky,
+// A = 1 for ground below a bridge deck. Open texels start at 0 and pass their snow on to covered neighbours of the same
+// level; walls stop it. What is never reached keeps 10: the inside of buildings.
 Shader "Hidden/WhiteChristmas/Under"
 {
     HLSLINCLUDE
@@ -9,7 +10,8 @@ Shader "Hidden/WhiteChristmas/Under"
     float4 _WC_CapRect;   // originX, originZ, size, 1/size
     float4 _WC_CapY;
     float _WC_CapRoad;
-    sampler2D _WC_Raw;    // height seen from the sky, road
+    sampler2D _WC_Raw;    // topmost ground, road
+    sampler2D _WC_Sky;    // height of whatever is highest
     sampler2D _WC_Guess;  // lowest open height nearby: about where the ground under a cover is
     sampler2D _WC_Peel;   // the ground under covers
     sampler2D _WC_Walls;
@@ -27,13 +29,17 @@ Shader "Hidden/WhiteChristmas/Under"
     float DepthOf(float y) { return saturate((y - _WC_CapY.x) / (_WC_CapY.y - _WC_CapY.x)); }
     float2 At(sampler2D t, float2 uv) { return tex2Dlod(t, float4(uv, 0, 0)).xy; }
 
+    // The maps are twice as fine as the state. Between two of their texels they would mix a bridge deck with the ground
+    // below into a height that belongs to neither and dams the snow.
+    float2 Fine(sampler2D t, float2 uv) { return At(t, uv - 0.25 * _WC_Step.x); }
+
     struct FullIn { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
     struct FullOut { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
     FullOut FullVert(FullIn v) { FullOut o; o.pos = ClipFromUv(v.uv, 0.5); o.uv = v.uv; return o; }
 
     void KeepOnlyCoveredGround(float2 uv, float y)
     {
-        if (y > At(_WC_Raw, uv).x - 0.2 || y > At(_WC_Guess, uv).x + 1.0) discard;
+        if (y > Fine(_WC_Raw, uv).x - 0.2 || y > At(_WC_Guess, uv).x + 1.0) discard;
     }
     ENDHLSL
 
@@ -96,13 +102,15 @@ Shader "Hidden/WhiteChristmas/Under"
         {
             ZWrite Off
             ZTest Always
+            BlendOp Min
+            Blend One One
             HLSLPROGRAM
             #pragma require geometry
             #pragma vertex vert
             #pragma geometry geom
             #pragma fragment frag
             struct v2g { float3 w : TEXCOORD0; };
-            struct g2f { float4 pos : SV_POSITION; };
+            struct g2f { float4 pos : SV_POSITION; float cut : TEXCOORD0; };
             v2g vert(float4 vertex : POSITION)
             {
                 v2g o;
@@ -136,10 +144,11 @@ Shader "Hidden/WhiteChristmas/Under"
                     if (!draw) break;
                     g2f o = (g2f)0;
                     o.pos = ClipFromUv((c[j] - _WC_CapRect.xy) * _WC_CapRect.w, 0.5);
+                    o.cut = cut;
                     stream.Append(o);
                 }
             }
-            float4 frag(g2f i) : SV_Target { return 1; }
+            float4 frag(g2f i) : SV_Target { return i.cut; }
             ENDHLSL
         }
 
@@ -150,7 +159,11 @@ Shader "Hidden/WhiteChristmas/Under"
             HLSLPROGRAM
             #pragma vertex FullVert
             #pragma fragment frag
-            float4 frag(FullOut i) : SV_Target { return float4(At(_WC_Raw, i.uv), 0, 1); }
+            float4 frag(FullOut i) : SV_Target
+            {
+                float2 g = Fine(_WC_Raw, i.uv);
+                return float4(g, Fine(_WC_Sky, i.uv).x > g.x + 0.35 ? 10 : 0, 0);
+            }
             ENDHLSL
         }
 
@@ -164,7 +177,7 @@ Shader "Hidden/WhiteChristmas/Under"
             float4 frag(FullOut i) : SV_Target
             {
                 float4 me = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
-                float2 raw = At(_WC_Raw, i.uv), under = At(_WC_Peel, i.uv);
+                float2 raw = Fine(_WC_Raw, i.uv), under = At(_WC_Peel, i.uv);
                 bool through = _WC_Step.z > 0.5;
                 for (int k = 0; k < 9; k++)
                 {
@@ -172,16 +185,18 @@ Shader "Hidden/WhiteChristmas/Under"
                     float2 o = float2(k % 3 - 1, k / 3 - 1);
                     float2 uv = i.uv + o * _WC_Step.x;
                     if (any(uv < 0) || any(uv > 1)) continue;
-                    if (!through && At(_WC_Walls, uv).x > 0.5) continue;
+                    float level = me.z <= 0 ? under.x : me.x;
+                    if (!through && abs(At(_WC_Walls, uv).x - 0.6 - level) < 1.5) continue;
                     float4 s = tex2Dlod(_MainTex, float4(uv, 0, 0));
                     float way = _WC_Step.w > 0 ? _WC_Step.w : s.z + length(o) * _WC_Step.y;
+                    if (s.z >= 10 && _WC_Step.w <= 0) continue;
                     if (me.z <= 0)
                     {
                         if (raw.x - s.x < 0.22) continue; // open ground, it has its own snow
                         if (through) me = float4(s.xy, way, 1);
                         else if (abs(under.x - s.x) < 0.3) me = float4(under, way, 1);
                     }
-                    else if (!through && abs(me.x - s.x) < 0.3) me.z = min(me.z, way);
+                    else if (_WC_Step.w <= 0 && abs(me.x - s.x) < 0.3) me.z = min(me.z, way);
                 }
                 return me;
             }
@@ -208,7 +223,12 @@ Shader "Hidden/WhiteChristmas/Under"
                         float m = k * RANGE / 7.0;
                         float s = At(_WC_Raw, i.uv + dir * m * _WC_CapRect.w).x;
                         if (h - s > 0.2 + 1.2 * m) low = min(low, m - RANGE / 7.0);
-                        if (s - h > 0.2 + 1.2 * m) high = min(high, m - RANGE / 7.0);
+                        float2 there = i.uv + dir * m * _WC_CapRect.w;
+                        float sky = At(_WC_Sky, there).x;
+                        if (sky <= h + 0.12 + m * 0.6) continue;
+                        // A roof or a bridge high above, with ground below it that snow can reach, is nothing to lean on.
+                        bool roof = sky > h + 2.5 && tex2Dlod(_MainTex, float4(there, 0, 0)).z < 10 && At(_WC_Sky, there + dir * 0.35 * _WC_CapRect.w).x > h + 2.5;
+                        if (!roof) high = min(high, m - RANGE / 7.0);
                     }
                 }
                 float2 xz = _WC_CapRect.xy + i.uv * _WC_CapRect.z;
@@ -222,6 +242,23 @@ Shader "Hidden/WhiteChristmas/Under"
                     melted = max(melted, reach.z * saturate(1.4 - r * 1.4));
                 }
                 return float4(low, melted, high, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass // 6: ready for blending: A = -1 below a deck, elsewhere the same distance as B. The sheet on the deck is open
+             // there, and a blend of both sides must not read as covered, or a gap opens along every deck.
+        {
+            Name "Pack"
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex FullVert
+            #pragma fragment frag
+            float4 frag(FullOut i) : SV_Target
+            {
+                float4 s = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
+                return float4(s.xyz, s.w > 0.5 ? -1 : s.z);
             }
             ENDHLSL
         }

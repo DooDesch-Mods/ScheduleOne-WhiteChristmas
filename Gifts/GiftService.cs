@@ -2,6 +2,7 @@ using DooDesch.Localization;
 using Il2CppInterop.Runtime;
 using Il2CppScheduleOne.GameTime;
 using Il2CppScheduleOne.ItemFramework;
+using Il2CppScheduleOne.Persistence;
 using Il2CppScheduleOne.Product;
 using WhiteChristmas.Net;
 
@@ -16,6 +17,9 @@ internal static class GiftService
 {
     private const string List = "gifts.list", OpenRequest = "gifts.open", Give = "gifts.give", Received = "gifts.received",
         Return = "gifts.return", OpenedNotice = "gifts.opened", PutRequest = "gifts.put", PutReply = "gifts.putreply", AddedNotice = "gifts.added";
+#if DEBUG
+    private const string TestRequest = "gifts.test";
+#endif
     private const float AnswerSeconds = 20f;
 
     private sealed class Notice { public Gift Gift = new(); public int Peer; }
@@ -23,6 +27,7 @@ internal static class GiftService
 
     private static List<Gift> _view = new();
     private static bool _synced, _published;
+    private static int _publishedLoad;
     // Client side: the gift taken out of the inventory that the host has not answered for.
     private static Gift? _putting;
     private static float _putDeadline;
@@ -86,7 +91,10 @@ internal static class GiftService
                 Core.Log.Warning($"gifts: player {wait.Peer} did not confirm gift {id}");
                 HostReturn(wait.Peer, id);
             }
-        if (!_published) Publish();
+        // Before the game is loaded the save is not in yet, and an empty list would stay until the next change.
+        var load = LoadManager.Instance;
+        if (load == null || !load.IsGameLoaded || load.IsLoading) return;
+        if (!_published || _publishedLoad != WhiteChristmasGiftSave.Loads) Publish();
     }
 
     internal static void End()
@@ -123,7 +131,10 @@ internal static class GiftService
 
     private static void Publish()
     {
+        // The first visit to the tree is no walk for nothing.
+        if (!_published && State.Friends.Count == 0) Friends.Lay(State, GiftMorning.Today);
         _published = true;
+        _publishedLoad = WhiteChristmasGiftSave.Loads;
         Bus.ToEveryone(List, State.Gifts);
     }
 
@@ -310,6 +321,10 @@ internal static class GiftService
             Open(_view[i].Id);
         });
         Debugging.DevConsole.Add("giftput", "[one] puts the held product under the tree", a => PutHeld(Debugging.DevConsole.Arg(a, 0) != "one"));
+        Bus.HandleOnHost<int>(TestRequest, (peer, n) => TestGifts(n));
+        Debugging.DevConsole.Add("gifttest", "<n> asks the host for n random gifts", a =>
+            Bus.ToHost(TestRequest, Mathf.Clamp((int)Debugging.DevConsole.Number(a, 0, 6f), 1, GiftMorning.Cap)));
+        Debugging.DevConsole.Add("giftcard", "<name> reads the card of a person's gift", a => Tree.Note.Show(string.Join(" ", a), 0f));
         Debugging.DevConsole.Add("giftclear", "removes all gifts (host)", _ =>
         {
             if (!Bus.IsHost) { Debugging.DevConsole.Say("only the host can clear the tree"); return; }
@@ -317,6 +332,33 @@ internal static class GiftService
             State.Gifts.Clear();
             Publish();
         });
+    }
+
+    // Gifts of every kind and size with no night in between; the cash ones are real money when opened.
+    private static void TestGifts(int count)
+    {
+        string[] names = { "Test Kyle", "Test Austin", "Test Beth", "Test Mrs. Ming" };
+        string[] items = { "cuke", "donut", "banana", "energydrink" };
+        int made = 0;
+        for (; made < count && State.Gifts.Count < GiftMorning.Cap; made++)
+        {
+            int kind = Random.Range(0, 4);
+            float cash = kind == 1 ? Random.Range(20, 400) : 0f;
+            State.Gifts.Add(new Gift
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Kind = kind == 1 ? GiftKind.Dealer : kind == 2 ? GiftKind.Player : GiftKind.Customer,
+                From = kind == 2 ? Player.Local.PlayerName : names[Random.Range(0, names.Length)],
+                Day = GiftMorning.Today,
+                ItemId = cash > 0f ? "" : items[Random.Range(0, items.Length)],
+                Quantity = cash > 0f ? 0 : 1,
+                Cash = cash,
+                Junk = kind == 3,
+                Value = cash > 0f ? cash : kind == 3 ? 5f : Mathf.Pow(10f, Random.Range(1f, 3.5f)),
+            });
+        }
+        Publish();
+        Debugging.DevConsole.Say($"made {made} test gift(s), {State.Gifts.Count} under the tree");
     }
 #endif
 }
