@@ -324,6 +324,13 @@ internal static class GiftService
         Bus.HandleOnHost<int>(TestRequest, (peer, n) => TestGifts(n));
         Debugging.DevConsole.Add("gifttest", "<n> asks the host for n random gifts", a =>
             Bus.ToHost(TestRequest, Mathf.Clamp((int)Debugging.DevConsole.Number(a, 0, 6f), 1, GiftMorning.Cap)));
+        Debugging.DevConsole.Add("hold", "<item id> takes that item from the bar into the hand", a =>
+        {
+            var bag = PlayerSingleton<PlayerInventory>.Instance;
+            foreach (var slot in bag.hotbarSlots)
+                if (slot.ItemInstance?.ID == Debugging.DevConsole.Arg(a, 0)) { bag.Equip(slot); Debugging.DevConsole.Say("holding " + slot.ItemInstance.Name); return; }
+            Debugging.DevConsole.Say("there is no such item in the bar");
+        });
         Debugging.DevConsole.Add("giftcard", "<name> reads the card of a person's gift", a => Tree.Note.Show(string.Join(" ", a), 0f));
         Debugging.DevConsole.Add("giftclear", "removes all gifts (host)", _ =>
         {
