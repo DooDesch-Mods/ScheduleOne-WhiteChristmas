@@ -54,11 +54,16 @@ internal static class Tracks
         internal bool Left;
         internal bool Seen;
         internal float Snow;
+        internal Il2CppScheduleOne.Skating.Skateboard? Board;
+        internal readonly List<Tyre> Wheels = new();
     }
 
     private sealed class Tyre
     {
         internal Transform At = null!;
+        /// <summary>Half of the width of its track, and how far it runs beside its axle's middle.</summary>
+        internal float Half = 0.2f, Beside;
+
         internal Vector3 Last;
         internal bool HasLast;
         internal float Along;
@@ -230,6 +235,7 @@ internal static class Tracks
         if (flat > 3f) return; // teleported
         if (w.Npc != null && (w.Npc.IsInVehicle || w.Npc.isInBuilding)) return;
         if (w.Player != null && w.Player.CurrentVehicle != null) return;
+        if (w.Player != null && w.Player.ActiveSkateboard is { } board && board != null) { Ride(w, board); return; }
 
         if (w.Npc != null && w.Npc.Avatar != null && w.Npc.Avatar.Ragdolled)
         {
@@ -270,30 +276,54 @@ internal static class Tracks
     private static void Drive(Car car)
     {
         if (car.Vehicle == null) return;
-        foreach (var t in car.Tyres)
+        foreach (var t in car.Tyres) if (t.At != null) Roll(t, t.At.position, 0.12f);
+    }
+
+    // The wheels of a skateboard run side by side, those of a scooter behind each other. The rider's feet touch nothing.
+    private static void Ride(Walker w, Il2CppScheduleOne.Skating.Skateboard board)
+    {
+        if (w.Board != board)
+        {
+            w.Board = board;
+            w.Wheels.Clear();
+            bool scooter = board.gameObject.name.Contains("scooter", StringComparison.OrdinalIgnoreCase);
+            foreach (var axle in new[] { board.FrontAxlePosition, board.RearAxlePosition })
+            {
+                if (axle == null) { Core.Log.Warning($"tracks: {board.gameObject.name} has an axle without a position, it leaves no track"); continue; }
+                foreach (float beside in scooter ? new[] { 0f } : new[] { -0.09f, 0.09f })
+                    w.Wheels.Add(new Tyre { At = axle, Half = scooter ? 0.075f : 0.06f, Beside = beside });
+            }
+        }
+        foreach (var t in w.Wheels)
         {
             if (t.At == null) continue;
-            Vector3 at = t.At.position;
-            if (!t.HasLast) { t.Last = at; t.HasLast = true; continue; }
-            Vector3 d = at - t.Last;
-            d.y = 0;
-            float len = d.magnitude;
-            if (len > 6f) { t.Last = at; continue; }
-            if (len < 0.12f) continue;
-            Vector3 dir = d / len, mid = (at + t.Last) * 0.5f;
-            Quad(mid, dir, 0.2f, len * 0.5f + 0.01f, Kind.Tyre, 1f, 0.75f, t.Along, t.Along + len);
-            t.Along = (t.Along + len) % 32f;
-            if (Time.time >= t.NextLook) { t.NextLook = Time.time + 0.15f; t.Open = UnderOpenSky(at); }
-            if (t.Open) t.Snow = 1f;
-            else if (t.Snow > 0.02f)
-            {
-                Vector3 jitter = new Vector3(dir.z, 0, -dir.x) * Random.Range(-0.08f, 0.08f);
-                Quad(mid + jitter, dir, 0.24f, len * 0.5f + 0.12f, Kind.Carried, t.Snow, 0, 0, 0);
-                t.Snow = Mathf.Max(0, t.Snow - len / CarryMetres);
-            }
-            Rolled?.Invoke(at, dir, len / Mathf.Max(Time.deltaTime, 0.001f));
-            t.Last = at;
+            Vector3 at = t.At.position + board.transform.right * t.Beside;
+            if (!Physics.Raycast(at + Vector3.up * 0.15f, Vector3.down, 0.45f, SkyMask, QueryTriggerInteraction.Ignore)) { t.HasLast = false; continue; }
+            Roll(t, at, 0.06f);
         }
+    }
+
+    private static void Roll(Tyre t, Vector3 at, float every)
+    {
+        if (!t.HasLast) { t.Last = at; t.HasLast = true; return; }
+        Vector3 d = at - t.Last;
+        d.y = 0;
+        float len = d.magnitude;
+        if (len > 6f) { t.Last = at; return; }
+        if (len < every) return;
+        Vector3 dir = d / len, mid = (at + t.Last) * 0.5f;
+        Quad(mid, dir, t.Half, len * 0.5f + 0.01f, Kind.Tyre, 1f, 0.75f, t.Along, t.Along + len);
+        t.Along = (t.Along + len) % 32f;
+        if (Time.time >= t.NextLook) { t.NextLook = Time.time + 0.15f; t.Open = UnderOpenSky(at); }
+        if (t.Open) t.Snow = 1f;
+        else if (t.Snow > 0.02f)
+        {
+            Vector3 jitter = new Vector3(dir.z, 0, -dir.x) * Random.Range(-0.4f, 0.4f) * t.Half;
+            Quad(mid + jitter, dir, t.Half * 1.2f, len * 0.5f + 0.12f, Kind.Carried, t.Snow, 0, 0, 0);
+            t.Snow = Mathf.Max(0, t.Snow - len / CarryMetres);
+        }
+        Rolled?.Invoke(at, dir, len / Mathf.Max(Time.deltaTime, 0.001f));
+        t.Last = at;
     }
 
     /// <summary>A boot print with the trough the foot drags; <paramref name="run"/> is 0 walking to 1 sprinting.</summary>

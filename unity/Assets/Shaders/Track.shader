@@ -1,4 +1,4 @@
-// The track maps: R = pressed down, G = pushed-up rim, B = snow carried along by wheels and boots. Pass 0 scrolls and refills one, pass 1 stamps into it.
+// The track maps: R = pressed down, G = pushed-up rim, B = snow carried along by wheels and boots, A = height of the track + 100, 0 without one. Pass 0 scrolls and refills one, pass 1 stamps into it.
 Shader "Hidden/WhiteChristmas/Track"
 {
     HLSLINCLUDE
@@ -41,10 +41,11 @@ Shader "Hidden/WhiteChristmas/Track"
                     // Tracks left behind come back from the wider, coarser map.
                     if (_WC_Scroll.w < 0.5) return 0;
                     float2 w = (_WC_NewRect.xy + i.uv * _WC_NewRect.z - _WC_WiderRect.xy) * _WC_WiderRect.w;
-                    return any(w < 0) || any(w > 1) ? 0 : float4(tex2Dlod(_WC_Wider, float4(w, 0, 0)).xyz, 1);
+                    return any(w < 0) || any(w > 1) ? 0 : tex2Dlod(_WC_Wider, float4(w, 0, 0));
                 }
-                float3 v = tex2Dlod(_MainTex, float4(uv, 0, 0)).xyz;
-                return float4(max(v - _WC_Scroll.z, 0), 1);
+                float4 v = tex2Dlod(_MainTex, float4(uv, 0, 0));
+                v.xyz = max(v.xyz - _WC_Scroll.z, 0);
+                return float4(v.xyz, any(v.xyz > 0) ? v.w : 0);
             }
             ENDHLSL
         }
@@ -58,7 +59,7 @@ Shader "Hidden/WhiteChristmas/Track"
             #pragma vertex vert
             #pragma fragment frag
             float4 _WC_StampRect; // originX, originZ, size, 1/size
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 data : TEXCOORD1; float2 xz : TEXCOORD2; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 data : TEXCOORD1; float3 ws : TEXCOORD2; };
             // vertex = world position, uv = metres from the stamp's centre (shoe) or -1..1 across it,
             // colour: r = kind, g = depth, b = rim, a = metres along a tyre / 64, or how fast a foot moved
             v2f vert(float4 vertex : POSITION, float2 uv : TEXCOORD0, float4 colour : COLOR)
@@ -67,7 +68,7 @@ Shader "Hidden/WhiteChristmas/Track"
                 o.pos = ClipFromUv((vertex.xz - _WC_StampRect.xy) * _WC_StampRect.w);
                 o.uv = uv;
                 o.data = colour;
-                o.xz = vertex.xz;
+                o.ws = vertex.xyz;
                 return o;
             }
 
@@ -82,7 +83,7 @@ Shader "Hidden/WhiteChristmas/Track"
             {
                 int kind = (int)(i.data.r * 8 + 0.5);
                 float2 p = kind == 0 ? i.uv / 1.22 : i.uv;
-                float clumps = WC_Noise(i.xz * 17) + 0.5 * WC_Noise(i.xz * 41 + 7);
+                float clumps = WC_Noise(i.ws.xz * 17) + 0.5 * WC_Noise(i.ws.xz * 41 + 7);
                 float press = 0, rim = 0;
                 if (kind == 0)
                 {
@@ -119,7 +120,7 @@ Shader "Hidden/WhiteChristmas/Track"
                 else if (kind == 3) // snow falling off a wheel or a boot
                 {
                     float fall = 1 - smoothstep(0.2, 1.0, length(p) + clumps * 0.3);
-                    return float4(0, 0, fall * i.data.g, 1);
+                    return float4(0, 0, fall * i.data.g, fall > 0.01 ? i.ws.y + 100 : 0);
                 }
                 else // round dent
                 {
@@ -127,7 +128,7 @@ Shader "Hidden/WhiteChristmas/Track"
                     press = 1 - smoothstep(0.35, 0.72, d);
                     rim = smoothstep(0.55, 0.76, d) * (1 - smoothstep(0.76, 1.0, d)) * saturate(0.8 + clumps);
                 }
-                return float4(press * i.data.g, rim * i.data.b, 0, 1);
+                return float4(press * i.data.g, rim * i.data.b, 0, max(press, rim) > 0.01 ? i.ws.y + 100 : 0);
             }
             ENDHLSL
         }

@@ -5,6 +5,7 @@ Shader "WhiteChristmas/Coat"
     Properties
     {
         _Fresh ("Fresh snow", Color) = (0.86, 0.90, 0.97, 1)
+        _Packed ("Packed snow", Color) = (0.66, 0.73, 0.84, 1)
         _Depth ("Thickness in m", Float) = 0.07
         _Flat ("Least height of a normal that carries snow", Float) = 0.58
         _Shed ("Share the wind has blown off", Range(0, 1)) = 0
@@ -18,6 +19,7 @@ Shader "WhiteChristmas/Coat"
 
     CBUFFER_START(UnityPerMaterial)
     half4 _Fresh;
+    half4 _Packed;
     float _Depth;
     float _Flat;
     float _Shed;
@@ -42,6 +44,13 @@ Shader "WhiteChristmas/Coat"
         return WC_Noise(q * 2.1 + 5.0) * 0.72 + WC_Noise(q * 11.0) * 0.28 + 0.02 - _Shed * 1.04;
     }
 
+    // Height of the trodden snow in m: the print goes down, its rim stands up.
+    float Trodden(float3 ws)
+    {
+        float3 p = WC_PressedAt(ws);
+        return 0.045 * p.y - 0.075 * p.x;
+    }
+
     FragmentOutput Shade(Varyings i)
     {
         float3 ws = i.positionWS;
@@ -53,10 +62,20 @@ Shader "WhiteChristmas/Coat"
         float2 dune = float2(WC_Noise(q * 1.3), WC_Noise(q * 1.3 + 31.7)) * 0.14;
         float2 grain = float2(WC_Noise(q * 23.0), WC_Noise(q * 23.0 + 91.7)) * 0.10 * saturate(1 - dist / 18.0);
         n.xz += dune + grain;
+        float press = 0;
+        // Cars drive away from under their prints, and only a top is stepped on.
+        if (_Shed <= 0.001 && i.base.y > 0.5 && dist < 45)
+        {
+            float3 at = float3(ws.x, i.base.x, ws.z);
+            press = saturate(WC_PressedAt(at).x);
+            float s = lerp(max(_WC_Texel.z, 0.015), 0.09, saturate(dist / 25.0));
+            n.x += clamp((Trodden(at - float3(s, 0, 0)) - Trodden(at + float3(s, 0, 0))) / (2 * s), -2, 2);
+            n.z += clamp((Trodden(at - float3(0, 0, s)) - Trodden(at + float3(0, 0, s))) / (2 * s), -2, 2);
+        }
         n = normalize(n);
-        half3 albedo = WC_Tone(_Fresh.rgb) * (0.95 + 0.06 * WC_Noise(q * 0.9));
+        half3 albedo = WC_Tone(lerp(_Fresh.rgb, _Packed.rgb, smoothstep(0.1, 0.8, press))) * (0.95 + 0.06 * WC_Noise(q * 0.9));
         half smoothness = 0.2;
-        float sparkle = step(0.988, WC_Hash(floor(q * 90.0))) * saturate(1 - dist / 14.0);
+        float sparkle = step(0.988, WC_Hash(floor(q * 90.0))) * saturate(1 - dist / 14.0) * (1 - press);
         float2 tilt = WC_Hash2(floor(q * 90.0) + 3) - 0.5;
         n = normalize(n + float3(tilt.x, 0, tilt.y) * 1.3 * sparkle);
         smoothness = lerp(smoothness, 0.93, sparkle);
@@ -71,7 +90,7 @@ Shader "WhiteChristmas/Coat"
         BRDFData brdf;
         half alpha = 1;
         InitializeBRDFData(albedo, 0, half3(0, 0, 0), smoothness, alpha, brdf);
-        half occlusion = lerp(0.75, 1, i.base.y);
+        half occlusion = lerp(0.75, 1, i.base.y) * (1 - 0.5 * press);
         half3 gi = GlobalIllumination(brdf, inputData.bakedGI, occlusion, ws, n, inputData.viewDirectionWS);
         return BRDFDataToGbuffer(brdf, inputData, smoothness, gi, occlusion);
     }
