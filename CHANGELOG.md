@@ -2,6 +2,28 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.0.1] - 2026-12-22
+
+### Added
+
+- Settings to switch off the Christmas tree, gifts, fairy lights, quests, ice, short days and yellow snow, each on
+  its own. Add `Winter = On` for snow all year without Christmas.
+- Gifts from people of the Discord carry a small Discord sticker.
+- Skateboards and scooters leave grooves in the snow instead of footprints. Thanks to cptfruehkoelsch for the report!
+
+### Changed
+
+- Steps in the snow sound soft and crunchy.
+- Snow flies off a driving car bit by bit. Half of it used to vanish at once.
+
+### Fixed
+
+- The police step of "Snowball Fight" works: hit an officer three times, then get 25 m away. The quest shows both.
+- Serena Flats had no snow. The town, the ranch and the hills are covered now.
+- Footprints stay visible on clear days, and they also show on stairs. The snow used to turn plain white in full sun.
+- The snow on cars and their windows no longer slides around while you drive.
+- The overpass ramp, the burnt-out RV and some flat roofs were bare, and a dark line ran along the overpass.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added
