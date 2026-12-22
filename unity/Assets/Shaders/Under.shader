@@ -227,7 +227,9 @@ Shader "Hidden/WhiteChristmas/Under"
                         float sky = At(_WC_Sky, there).x;
                         if (sky <= h + 0.12 + m * 0.6) continue;
                         // A roof or a bridge high above, with ground below it that snow can reach, is nothing to lean on.
-                        bool roof = sky > h + 2.5 && tex2Dlod(_MainTex, float4(there, 0, 0)).z < 10 && At(_WC_Sky, there + dir * 0.35 * _WC_CapRect.w).x > h + 2.5;
+                        // Right at its edge the map mixes roof and ground, so a spot further in decides.
+                        float2 inside = there + dir * 0.35 * _WC_CapRect.w;
+                        bool roof = At(_WC_Sky, inside).x > h + 2.5 && tex2Dlod(_MainTex, float4(there, 0, 0)).z < 10 && tex2Dlod(_MainTex, float4(inside, 0, 0)).z < 10;
                         if (!roof) high = min(high, m - RANGE / 7.0);
                     }
                 }

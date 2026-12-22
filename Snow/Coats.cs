@@ -348,7 +348,7 @@ internal static class Coats
         var known = new Dictionary<int, string>();
         foreach (var s in surfaces) if (s.Renderer != null) known[s.Renderer.GetInstanceID()] = (s.Ground ? "ground " : "") + (s.Coat ? "coat " : "") + (s.Stops ? "stops" : "");
         return string.Join("\n", Object.FindObjectsOfType<MeshRenderer>().Where(r => r.enabled && r.bounds.SqrDistance(spot) < range * range && r.bounds.size.magnitude < 60f)
-            .Select(r => $"{r.name} < {r.transform.parent?.name} | {r.sharedMaterial?.name} | {r.bounds.center} {r.bounds.size} | {(known.TryGetValue(r.GetInstanceID(), out var k) ? k : "-")}"));
+            .Select(r => $"{r.name} < {r.transform.parent?.name} | {r.sharedMaterial?.name}, {r.sharedMaterial?.shader.name} | {r.bounds.center} {r.bounds.size} | {(known.TryGetValue(r.GetInstanceID(), out var k) ? k : "-")}"));
     }
 
     internal static void End()

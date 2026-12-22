@@ -258,6 +258,15 @@ internal sealed class HeightMap
         private readonly Dictionary<int, (bool Road, bool Airy, bool Ground)> _kinds = new();
         private readonly Terrain? _terrain = Terrain.activeTerrain;
 
+        private (bool Road, bool Airy, bool Ground) Kind(Material mat)
+        {
+            int id = mat.GetInstanceID();
+            if (_kinds.TryGetValue(id, out var kind)) return kind;
+            string n = mat.name.ToLowerInvariant(), s = mat.shader.name.ToLowerInvariant();
+            bool road = (n.Contains("road") || n.Contains("intersection") || n.Contains("asphalt") || n.Contains("parking")) && !n.Contains("sidewalk");
+            return _kinds[id] = (road, Airy.Any(w => n.Contains(w) || s.Contains(w)), GroundWords.Any(n.Contains));
+        }
+
         /// <summary>Null when the mesh neither carries snow nor stops it.</summary>
         internal Surface? Look(MeshRenderer r)
         {
@@ -271,13 +280,10 @@ internal sealed class HeightMap
             if (max.y < LowestY || min.y > HighestY || x > 1500f || Mathf.Max(x, z) < 0.18f) return null;
             var mat = r.sharedMaterial;
             if (mat == null) return null;
-            int id = mat.GetInstanceID();
-            if (!_kinds.TryGetValue(id, out var kind))
-            {
-                string n = mat.name.ToLowerInvariant(), s = mat.shader.name.ToLowerInvariant();
-                bool road = (n.Contains("road") || n.Contains("intersection") || n.Contains("asphalt") || n.Contains("parking")) && !n.Contains("sidewalk");
-                _kinds[id] = kind = (road, Airy.Any(w => n.Contains(w) || s.Contains(w)), GroundWords.Any(n.Contains));
-            }
+            var kind = Kind(mat);
+            // A concrete deck can carry its road as a second material; the road is what the snow lies on.
+            var all = r.sharedMaterials;
+            if (!kind.Road && all.Length == 2 && all[1] != null && Kind(all[1]).Road) kind.Road = true;
             bool see = mat.renderQueue > 2600, isDoor = go.layer == _door;
             // Doors and glass carry no snow of their own but keep it out.
             bool stops = y >= 1f && Mathf.Max(x, z) >= 0.6f && !(kind.Airy && !see);
@@ -286,7 +292,7 @@ internal sealed class HeightMap
             bool ground = solid && !isDoor && Mathf.Min(x, z) >= 1.2f && IsGround(go.name, kind.Ground, kind.Road, min, max, _terrain);
             return new Surface
             {
-                Renderer = r, Min = min, Max = max, SubMeshes = Mathf.Max(1, r.sharedMaterials.Length), Road = kind.Road && ground,
+                Renderer = r, Min = min, Max = max, SubMeshes = Mathf.Max(1, all.Length), Road = kind.Road && ground,
                 Ground = ground, Stops = stops, Coat = solid && !ground && !isDoor,
             };
         }

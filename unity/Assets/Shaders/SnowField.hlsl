@@ -96,21 +96,33 @@ float WC_Sky(float2 xz)
 
 float WC_GroundTexel(float2 xz) { return WC_IsNear(xz) ? _WC_Texel.y : _WC_Texel.x; }
 
-// x = pressed down 0..1, y = pushed-up rim 0..1, z = snow carried here by wheels and boots 0..1
-float3 WC_Pressed(float2 xz)
+// Track maps at a spot: pressed down, pushed-up rim, carried snow (each 0..1), height of the track + 100.
+float4 WC_Track(float2 xz)
 {
-    float3 v = 0;
+    float4 v = 0;
     if (WC_Inside(_WC_TrackFarRect, xz, 0.5))
     {
         float2 p = (xz - _WC_TrackFarRect.xy) * _WC_TrackFarRect.w, e = min(p, 1 - p);
-        v = WC_SAMPLE(_WC_TrackFar, p).xyz * saturate(min(e.x, e.y) * 12.0);
+        v = WC_SAMPLE(_WC_TrackFar, p);
+        v.xyz *= saturate(min(e.x, e.y) * 12.0);
     }
     if (WC_Inside(_WC_TrackNearRect, xz, 0.1))
     {
         float2 p = (xz - _WC_TrackNearRect.xy) * _WC_TrackNearRect.w, e = min(p, 1 - p);
-        v = lerp(v, WC_SAMPLE(_WC_TrackNear, p).xyz, saturate(min(e.x, e.y) * 12.0));
+        float4 fine = WC_SAMPLE(_WC_TrackNear, p);
+        v = float4(lerp(v.xyz, fine.xyz, saturate(min(e.x, e.y) * 12.0)), max(v.w, fine.w));
     }
     return v;
+}
+
+// x = pressed down 0..1, y = pushed-up rim 0..1, z = snow carried here by wheels and boots 0..1
+float3 WC_Pressed(float2 xz) { return WC_Track(xz).xyz; }
+
+// The same for snow on things: tracks on another floor do not count.
+float3 WC_PressedAt(float3 ws)
+{
+    float4 v = WC_Track(ws.xz);
+    return abs(v.w - 100 - ws.y) < 0.6 ? v.xyz : 0;
 }
 
 // Wind-blown shape of the untouched snow, about 0..1.

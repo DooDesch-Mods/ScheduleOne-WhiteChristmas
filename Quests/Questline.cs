@@ -1,5 +1,7 @@
 using DooDesch.Localization;
+using Il2CppScheduleOne.Map;
 using Il2CppScheduleOne.Persistence;
+using Il2CppScheduleOne.Police;
 using Il2CppScheduleOne.UI.Phone;
 using Il2CppScheduleOne.UI.Phone.ContactsApp;
 using S1API.Leveling;
@@ -84,7 +86,8 @@ internal static class Questline
         WatchPlayer();
         if (_view == null) return;
         Sync(TreeTitle, typeof(TannenbaumQuest), TreeSteps(_view), TreeDone(_view), _ => Square);
-        Sync(FightTitle, typeof(SnowballFightQuest), FightSteps(_view), FightDone(_view), _ => Square);
+        Vector3 officer = Officer(Player.Local.PlayerBasePosition);
+        Sync(FightTitle, typeof(SnowballFightQuest), FightSteps(_view), FightDone(_view), i => i == 2 ? officer : Square);
         Vector3 patch = YellowSnow.Nearest(Player.Local.PlayerBasePosition, out var at) ? at : Square;
         Sync(YellowTitle, typeof(YellowSnowQuest), YellowSteps(_view), YellowDone(_view), _ => patch);
     }
@@ -125,6 +128,38 @@ internal static class Questline
         _chased = false;
         if (_caught) Core.Log.Msg("quests: the chase ended with the player caught");
         else Report("escaped");
+    }
+
+    /// <summary>Host: an officer who ran after a player because of snowballs has lost them.</summary>
+    internal static void ShookOff(int peer) => Count(peer, "escaped");
+
+    // The officer to throw at, or the one to run from; the station when nobody is on the street.
+    private static Vector3 Officer(Vector3 near)
+    {
+        if (Reactions.Police().Chaser is { } chaser) return chaser.transform.position;
+        Vector3 best = Square;
+        float least = float.MaxValue;
+        var all = PoliceOfficer.Officers;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var o = all[i];
+            if (o == null || !o.gameObject.activeInHierarchy || !o.IsConscious || o.isInBuilding || o.IsInVehicle) continue;
+            float d = (o.transform.position - near).sqrMagnitude;
+            if (d < least) { least = d; best = o.transform.position; }
+        }
+        if (least < float.MaxValue) return best;
+        var station = PoliceStation.GetClosestPoliceStation(near);
+        return station != null ? station.transform.position : Square;
+    }
+
+    // What there is to do about the police right now.
+    private static string PoliceStep(Progress p)
+    {
+        if (p.Escaped || _chased) return L10n.T("Get away from the police");
+        var (hits, chaser) = Reactions.Police();
+        if (chaser == null) return L10n.T("Hit an officer until you are chased ({0}/{1})", hits, Reactions.HitsForAChase);
+        int lead = (int)(chaser.transform.position - Player.Local.PlayerBasePosition).magnitude;
+        return L10n.T("Run from the officer ({0}/{1} m)", Mathf.Min(lead, Reactions.EscapeMetres), Reactions.EscapeMetres);
     }
 
     private static void Report(string what) => Bus.ToHost(Event, what);
@@ -197,7 +232,7 @@ internal static class Questline
     {
         L10n.T("Hit people with snowballs ({0}/{1})", p.Hits, HitsNeeded),
         L10n.T("Hit them in the face ({0}/{1})", p.Faces, FacesNeeded),
-        L10n.T("Get away from the police"),
+        PoliceStep(p),
     };
 
     internal static string[] YellowSteps(Progress p) => new[]
