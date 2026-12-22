@@ -25,6 +25,7 @@ internal static class Coats
         internal float Reach;
         internal int Kind, Parts = 1;
         internal Look Now;
+        internal CarSnow? Car;
     }
 
     private static readonly List<Coat> All = new();
@@ -62,6 +63,7 @@ internal static class Coats
         }
         _coarse = coarse;
         Cars.Clear();
+        Moving.Clear();
         _nextCars = 0;
     }
 
@@ -82,6 +84,7 @@ internal static class Coats
             foreach (var group in car.GetComponentsInChildren<LODGroup>(true)) SplitLevels(group, new HashSet<int>(), _coarse);
             foreach (var wheel in car.GetComponentsInChildren<Wheel>(true))
                 foreach (var part in wheel.GetComponentsInChildren<MeshRenderer>(true)) _coarse.Add(part.GetInstanceID());
+            var snow = new CarSnow { Body = car.transform, Was = car.transform.position };
             foreach (var r in car.GetComponentsInChildren<MeshRenderer>())
             {
                 string n = r.gameObject.name.ToLowerInvariant();
@@ -89,9 +92,101 @@ internal static class Coats
                 if (mat == null || !r.enabled || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || mat.renderQueue > 2600 || _coarse.Contains(r.GetInstanceID())
                     || n.Contains("wheel") || n.Contains("tire") || n.Contains("tyre") || n.Contains("light") || n.Contains("coat")) continue;
                 Add(r, r.bounds.center, 3f, 3, r.transform);
+                All[^1].Car = snow;
+                snow.Parts.Add(All[^1]);
             }
+            if (snow.Parts.Count > 0) Moving.Add(snow);
         }
     }
+
+    /// <summary>The snow on one car: the wind of a drive takes it off, a parked car snows in again.</summary>
+    private sealed class CarSnow
+    {
+        internal Transform Body = null!;
+        internal Vector3 Was;
+        internal float Shed, Drawn, Speed, NextPuff;
+        internal readonly List<Coat> Parts = new();
+    }
+
+    // km/h at which snow starts to fly, the share it loses per second and km/h above that, seconds until it is snowed in again.
+    private const float WindSpeed = 8f, WindForce = 0.007f, SnowedIn = 240f;
+    private static readonly List<CarSnow> Moving = new();
+    private static MaterialPropertyBlock? _block;
+    private static GameObject? _powder;
+    private static ParticleSystem[] _powders = Array.Empty<ParticleSystem>();
+
+#if DEBUG
+    private static Rigidbody? _pushed;
+    private static float _push, _pushUntil;
+
+    /// <summary>Drives the closest car straight ahead, or back with a negative speed.</summary>
+    internal static string Push(Vector3 near, float kmh, float seconds)
+    {
+        var c = Moving.Where(c => c.Body != null).OrderBy(c => (c.Body.position - near).sqrMagnitude).FirstOrDefault();
+        _pushed = c?.Body.GetComponent<Rigidbody>();
+        if (_pushed == null) return "there is no car with a rigidbody";
+        (_push, _pushUntil) = (kmh / 3.6f, Time.time + seconds);
+        return $"{c!.Body.name} drives {kmh} km/h for {seconds} s";
+    }
+#endif
+
+    private static void Blow(Vector3 cam)
+    {
+#if DEBUG
+        if (_pushed != null && Time.time < _pushUntil) _pushed.velocity = _pushed.transform.forward * _push + Vector3.up * _pushed.velocity.y;
+#endif
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+        for (int i = Moving.Count - 1; i >= 0; i--)
+        {
+            var c = Moving[i];
+            if (c.Body == null) { Moving.RemoveAt(i); continue; }
+            Vector3 at = c.Body.position, way = at - c.Was;
+            c.Was = at;
+            float speed = way.magnitude / dt * 3.6f;
+            if (speed > 400f) continue; // the game put the car somewhere else
+            c.Speed = Mathf.Lerp(c.Speed, speed, Mathf.Clamp01(dt * 6f));
+            if (c.Speed > WindSpeed && c.Shed < 1f)
+            {
+                c.Shed = Mathf.Min(1f, c.Shed + (c.Speed - WindSpeed) * WindForce * dt);
+                Powder(c, way.normalized, cam);
+            }
+            else if (c.Speed < 2f && c.Shed > 0f) c.Shed = Mathf.Max(0f, c.Shed - dt / SnowedIn);
+            if (Mathf.Abs(c.Shed - c.Drawn) < 0.004f && (c.Shed is > 0f and < 1f || c.Shed == c.Drawn)) continue;
+            c.Drawn = c.Shed;
+            foreach (var part in c.Parts) ShowShed(part);
+        }
+    }
+
+    private static void ShowShed(Coat part)
+    {
+        if (part.Snow == null || part.Car == null) return;
+        _block ??= new MaterialPropertyBlock();
+        _block.SetFloat("_Shed", part.Car.Shed);
+        part.Snow.SetPropertyBlock(_block);
+    }
+
+    // The snow that comes off: a cloud and crumbs behind the edge of a random part.
+    private static void Powder(CarSnow c, Vector3 way, Vector3 cam)
+    {
+        if (Time.time < c.NextPuff || (c.Body.position - cam).sqrMagnitude > 50f * 50f) return;
+        c.NextPuff = Time.time + 0.05f;
+        var part = c.Parts[Random.Range(0, c.Parts.Count)].Renderer;
+        if (part == null) return;
+        var box = part.bounds;
+        if (_powder == null)
+        {
+            _powder = Object.Instantiate(Bundle.Prefab("WheelSpray"));
+            _powders = _powder.GetComponentsInChildren<ParticleSystem>();
+        }
+        var from = new Vector3(box.center.x + box.extents.x * Random.Range(-0.6f, 0.6f), box.max.y, box.center.z + box.extents.z * Random.Range(-0.6f, 0.6f));
+        _powder.transform.SetPositionAndRotation(from, Quaternion.LookRotation(Vector3.up * 0.5f - way));
+        foreach (var system in _powders) if (system != null) system.Emit(c.Speed > 30f ? 4 : 2);
+    }
+
+    /// <summary>How much every car has lost, the closest first.</summary>
+    internal static string DescribeCars(Vector3 near) => string.Join("\n", Moving.Where(c => c.Body != null).OrderBy(c => (c.Body.position - near).sqrMagnitude).Take(12)
+        .Select(c => $"{c.Body.name} at {c.Body.position}: {c.Speed:0} km/h, {c.Shed * 100:0} % blown off, {c.Parts.Count} parts"));
 
     private static void Add(MeshRenderer r, Vector3 at, float reach, int kind, Transform? moves) =>
         All.Add(new Coat { Renderer = r, At = at, Reach = reach, Kind = kind, Moves = moves });
@@ -152,6 +247,7 @@ internal static class Coats
     internal static void Tick(Vector3 cam)
     {
         FindCars();
+        Blow(cam);
         if (All.Count == 0) return;
         int dressed = 0;
         for (int i = 0; i < PerFrame && i < All.Count; i++)
@@ -186,6 +282,7 @@ internal static class Coats
         var all = new Material[c.Parts];
         for (int i = 0; i < all.Length; i++) all[i] = material;
         c.Snow.sharedMaterials = all;
+        ShowShed(c);
     }
 
     // A renderer below the model, so that it disappears and moves with it.
@@ -235,6 +332,10 @@ internal static class Coats
     {
         foreach (var c in All) if (c.Snow != null) Object.Destroy(c.Snow.gameObject);
         All.Clear();
+        Moving.Clear();
+        if (_powder != null) Object.Destroy(_powder);
+        _powder = null;
+        _powders = Array.Empty<ParticleSystem>();
         if (_world != null) Object.Destroy(_world.gameObject);
         _world = null;
     }

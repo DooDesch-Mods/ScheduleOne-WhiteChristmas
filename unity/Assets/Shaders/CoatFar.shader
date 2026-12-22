@@ -5,6 +5,7 @@ Shader "WhiteChristmas/CoatFar"
     {
         _Fresh ("Fresh snow", Color) = (0.86, 0.90, 0.97, 1)
         _Depth ("Thickness in m", Float) = 0.07
+        _Shed ("Share the wind has blown off", Range(0, 1)) = 0
     }
     HLSLINCLUDE
     #pragma target 4.5
@@ -16,6 +17,7 @@ Shader "WhiteChristmas/CoatFar"
     CBUFFER_START(UnityPerMaterial)
     half4 _Fresh;
     float _Depth;
+    float _Shed;
     CBUFFER_END
 
     struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; };
@@ -28,9 +30,19 @@ Shader "WhiteChristmas/CoatFar"
         float2 base : TEXCOORD2; // height of the model below, 0 at the foot of a side .. 1 on top
     };
 
+    // What the wind has left on a car, in patches that stay with the car while it moves.
+    float Left(float3 ws)
+    {
+        float3 scale = float3(length(unity_ObjectToWorld._m00_m10_m20), length(unity_ObjectToWorld._m01_m11_m21), length(unity_ObjectToWorld._m02_m12_m22));
+        float3 os = TransformWorldToObject(ws) * scale;
+        float2 q = float2(os.x + 0.37 * os.y, os.z + 0.73 * os.y);
+        return WC_Noise(q * 2.1 + 5.0) * 0.72 + WC_Noise(q * 11.0) * 0.28 + 0.02 - _Shed * 1.04;
+    }
+
     FragmentOutput Shade(Varyings i)
     {
         float3 ws = i.positionWS;
+        if (_Shed > 0.001) clip(Left(ws));
         clip(WC_Open(float3(ws.x, i.base.x, ws.z)) ? 1 : -1);
         float dist = distance(_WorldSpaceCameraPos, ws);
         float2 q = WC_Turn(ws.xz);
