@@ -144,8 +144,9 @@ internal static class Lighting
         body.transform.SetPositionAndRotation(at, turn);
         Tracks.Dent(at, ware.Hole, 0.6f, 0.6f);
         float fuse = ware.Fuse;
-        Vector3 tip = at + Vector3.up * ware.Height;
-        if (p.Id != Wares.Orb) Sparks.Fuse(tip, fuse);
+        // The fuse burns beside the mouth on some models; the effect starts at the mouth.
+        Vector3 tip = at + turn * Casts.Point(p.Id, "muzzle", Vector3.up * ware.Height);
+        if (p.Id != Wares.Orb) Sparks.Fuse(at + turn * Casts.Point(p.Id, "fuse", Vector3.up * ware.Height), fuse);
         float seconds = p.Id switch
         {
             Wares.Rocket => Rocket(body, tip, fuse, r),
@@ -179,7 +180,7 @@ internal static class Lighting
             // Only the bottle stays.
             if (body != null)
                 foreach (var part in body.GetComponentsInChildren<MeshRenderer>())
-                    if (part.name is not ("bottle" or "neck")) part.enabled = false;
+                    if (part.name is not ("bottle" or "neck" or Wares.Rocket + "-ground")) part.enabled = false;
             Effects.Burst("BallBurst", from, Vector3.up, 1.1f);
             Sparks.Climb(from, to, climb, new Color(1f, 0.72f, 0.3f), true, 0.26f);
         });

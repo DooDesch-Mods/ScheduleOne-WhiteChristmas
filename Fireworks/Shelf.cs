@@ -33,6 +33,7 @@ internal static class Shelf
             var shop = ShopManager.GetShopByName(store);
             if (shop == null) continue;
             Filled.Add(store);
+            Casts.Load();
             int added = 0;
             foreach (string id in Wares.All)
             {

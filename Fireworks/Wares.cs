@@ -97,6 +97,15 @@ internal static class Wares
             r.shadowCastingMode = standing ? ShadowCastingMode.On : ShadowCastingMode.Off;
             return go;
         }
+        if (Casts.Has(id))
+        {
+            // The part that stays on the ground when the rest flies off, such as the bottle or the barrel.
+            string ground = id + "-ground";
+            var shadow = standing ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            Casts.Show(id, root.transform, layer).shadowCastingMode = shadow;
+            if (Casts.Has(ground) && (standing || id != Rocket)) Casts.Show(ground, root.transform, layer).shadowCastingMode = shadow;
+            return root;
+        }
         var wide = new Vector3(1.6f, 1.6f, 1.6f);
         switch (id)
         {

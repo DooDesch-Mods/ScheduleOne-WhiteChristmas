@@ -428,7 +428,7 @@ internal static class Stunts
         Vector3 mouth = at + Vector3.up * 0.95f, high = at + new Vector3(Next(r, -12f, 12f), 135f, Next(r, -12f, 12f));
         Sparks.Later(fuse, () =>
         {
-            Hide(body, "box", "barrel", "hoop", "sash");
+            Hide(body, "box", "barrel", "hoop", "sash", Wares.Komodo + "-ground");
             Sounds.Play("kaboom", mouth, 0.8f, 1.5f, 500f);
             Effects.Burst("BallBurst", mouth, Vector3.up, 3.5f);
             Effects.Burst("ShellSmoke", mouth + Vector3.up, Vector3.up, 0.5f, 7f);
