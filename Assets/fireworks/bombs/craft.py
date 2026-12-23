@@ -14,6 +14,11 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 FONTS = pathlib.Path('C:/Windows/Fonts')
+# The stickers of the house brand; before they are in the repo they lie in the drafts of the workspace.
+_HERE = pathlib.Path(__file__).resolve()
+BRAND = next((p for p in (_HERE.parents[1] / 'brand', *(q / '_drafts/firework-models/brand' for q in _HERE.parents)) if (p / 'seal.png').exists()), None)
+if BRAND is None:
+    raise FileNotFoundError('the stickers of the house brand are missing: Assets/fireworks/brand/seal.png')
 SIZE = 2048
 
 
@@ -235,10 +240,34 @@ class Sheet:
         out.paste(im, (int(x), int(y)))
         return np.asarray(out) / 255.0
 
+    def stick(self, name, at, wide, angle=0.0, dz=0.10):
+        """Glues a sticker of the house brand on, its middle at the given place."""
+        im = Image.open(BRAND / f'{name}.png').convert('RGBA')
+        im = im.resize((int(wide), int(wide * im.height / im.width)), Image.LANCZOS)
+        im = im.rotate(angle, expand=True, resample=Image.BICUBIC)
+        whole = Image.new('RGBA', (self.w, self.h), (0, 0, 0, 0))
+        whole.paste(im, (int(at[0] - im.width / 2), int(at[1] - im.height / 2)))
+        a = np.asarray(whole) / 255.0
+        mask = a[..., 3]
+        self.shade(1 - 0.5 * np.clip(gaussian_filter(mask, 7) - mask, 0, 1))
+        self.ink(mask, a[..., :3], 0.5, 0.0, dz=dz)
+
     def warp(self, mask, amount, rng, size=3):
         """Ragged edges, as ink on paper has them."""
         dx, dy = ((noise(self.h, self.w, size, rng) - 0.5) * 2 * amount for _ in range(2))
         return map_coordinates(mask, [self.y + dy, self.x + dx], order=1, mode='nearest')
+
+
+def outline(name):
+    """The rim of a round sticker with teeth: angles (counter-clockwise from the right) and radii, 1 is half its width."""
+    a = np.asarray(Image.open(BRAND / f'{name}.png').convert('RGBA'))[..., 3] > 127
+    middle = (a.shape[0] - 1) / 2
+    turn = np.linspace(0, 2 * math.pi, 1440, endpoint=False)
+    far = np.linspace(0.5, 1.0, 400)
+    hit = a[np.round(middle - np.outer(np.sin(turn), far) * middle).astype(int), np.round(middle + np.outer(np.cos(turn), far) * middle).astype(int)]
+    reach = gaussian_filter(np.array([far[row.nonzero()[0].max()] for row in hit]), 3, mode='wrap')
+    peak = (reach > np.roll(reach, 1)) & (reach >= np.roll(reach, -1)) | (reach < np.roll(reach, 1)) & (reach <= np.roll(reach, -1))
+    return turn[peak], reach[peak]
 
 
 def seen(*a):

@@ -6,7 +6,7 @@ import sys
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from craft import Atlas, Mesh, Sheet, clouds, noise, save, seen, spline, step
+from craft import Atlas, Mesh, Sheet, clouds, noise, outline, save, seen, spline, step
 from m320 import star
 
 R, MID, BELT, NECK, FOOT = 0.058, 0.064, 0.0085, 0.0175, 0.026
@@ -14,6 +14,7 @@ UPPER, LOWER, BELT_A, BELT_B = (0, 0, 2048, 520), (0, 520, 2048, 520), (0, 1040,
 CROSS, TAG, SEAL, GEM, UNDER = (0, 1440, 440, 600), (440, 1440, 500, 300), (940, 1440, 300, 300), (1240, 1440, 160, 160), (1400, 1440, 300, 300)
 STRAP, STAND, CORD, COLLAR, EDGE, STRING = (1704, 1440, 160, 300), (440, 1900, 900, 70), (440, 1970, 900, 70), (1340, 1740, 708, 200), (1340, 1940, 708, 60), (1340, 2000, 708, 40)
 GOLD, PALE, OLD, RED, KRAFT, INK, PAPER = seen(226, 164, 58), seen(250, 208, 112), seen(116, 72, 26), seen(150, 14, 24), seen(150, 108, 70), seen(38, 24, 20), seen(226, 204, 156)
+CHECKED, BRAND = (440, 1740, 266, 160), (720, 1740, 160, 160)
 METAL, SHINE = 0.72, 0.66
 
 
@@ -148,10 +149,49 @@ def build():
     m.tube(spline([hole - out * 0.0005, hole + out * 0.0016, lifted(math.radians(-40), math.radians(56), 0.0016), (-0.0165, y0 + 0.0045, 0.0085), neck], 11), 0.00065, 4, STRING)
     turned(m, [(0.0082, y0 + 0.0084), (0.0094, y0 + 0.0092), (0.0082, y0 + 0.0100)], 12, STRING)
 
+    m.look = 'paper'
+    stickers(m)
+
     m.look = 'gloss'
     # A wax seal holds the ribbon together.
     seal(m, math.radians(90), 0.0125)
     return m
+
+
+def stickers(m):
+    """Two stickers of the house brand: the round one at the front, the quality check at the back."""
+    a0, lat0, r, tilt = math.radians(14), math.radians(30), 0.0105, math.radians(12)
+    turn, reach = outline('seal')
+    k = len(turn)
+    x, y, w, h = BRAND
+    pts, nor, uv = [], [], []
+    for f, off in ((1.0, 0.0004), (0.62, 0.0007), (0.3, 0.0007)):
+        for a, q in zip(turn, reach):
+            u, v = math.cos(a) * q * f, math.sin(a) * q * f
+            q = lat0 + (u * math.sin(tilt) + v * math.cos(tilt)) * r / R
+            p = lifted(a0 + (u * math.cos(tilt) - v * math.sin(tilt)) * r / (R * math.cos(q)), q, off)
+            pts.append(p), nor.append(p - (0, MID, 0)), uv.append(((x + w * (0.5 + u * 0.49)) / 2048, 1 - (y + h * (0.5 - v * 0.49)) / 2048))
+    p = lifted(a0, lat0, 0.0007)
+    pts.append(p), nor.append(p - (0, MID, 0)), uv.append(((x + w / 2) / 2048, 1 - (y + h / 2) / 2048))
+    t = []
+    for i in range(k):
+        j = (i + 1) % k
+        for ring in (0, k):
+            t += [(ring + i, ring + j, ring + k + j), (ring + i, ring + k + j, ring + k + i)]
+        t.append((2 * k + i, 2 * k + j, 3 * k))
+    m.add(pts, np.array(nor) / R, uv, t)
+
+    a0, lat0, tilt = math.radians(183), math.radians(29), math.radians(7)
+    rows = []
+    for v in np.linspace(-0.5, 0.5, 5):
+        row = []
+        for u in np.linspace(-0.5, 0.5, 8):
+            x, y = u * 0.0290 * math.cos(tilt) - v * 0.0174 * math.sin(tilt), u * 0.0290 * math.sin(tilt) + v * 0.0174 * math.cos(tilt)
+            q = lat0 + y / R
+            loose = 0.0005 + 0.0026 * max(0.0, u + v - 0.55) / 0.45
+            row.append(lifted(a0 + x / (R * math.cos(q)), q, loose))
+        rows.append(row)
+    m.grid(rows, CHECKED)
 
 
 def onto(a, lat):
@@ -464,4 +504,8 @@ if __name__ == '__main__':
     a.put(cord(CORD, rng, seen(206, 190, 158), RED, 16, 0.16), CORD)
     a.put(cord(STRING, rng, seen(188, 160, 112), seen(150, 120, 76), 22), STRING)
     a.put(under(rng), UNDER)
+    for name, rect, back in (('checked', CHECKED, seen(240, 236, 224)), ('seal', BRAND, seen(18, 14, 18))):
+        paper = Sheet(rect[2], rect[3], 9.0, back, 0.5)
+        paper.stick(name, (rect[2] / 2, rect[3] / 2), rect[2], dz=0.0)
+        a.put(paper, rect)
     save(sys.argv[1], 'orb', build(), a, fuse=(0.0485, MID + R * math.sin(math.acos(NECK / R)) + 0.011, 0.014), muzzle=(0, 0.06, 0))

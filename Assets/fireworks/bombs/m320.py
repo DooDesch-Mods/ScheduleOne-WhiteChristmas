@@ -112,9 +112,10 @@ def side(rng):
     strip = s.draw(lambda d: d.polygon([(left + 25, 628), (right - 25, 604), (right - 25, 706), (left + 25, 730)], fill=255))
     s.ink(s.warp(strip, 1.2, rng), INK)
     s.ink(s.warp(s.write('MUCH TOO LOUD', 'ariblk.ttf', 58, (cx, 667), angle=2.2, squeeze=0.98), 1.0, rng), YELLOW)
-    s.ink(s.warp(s.write('LIGHT FUSE. RUN.', 'LiberationSansNarrow-Bold.ttf', 66, (cx, 790)), 1.0, rng), INK)
-    s.ink(s.warp(s.write('KEEP RUNNING.', 'LiberationSansNarrow-Bold.ttf', 66, (cx, 860)), 1.0, rng), RED)
-    s.ink(s.warp(s.write('1 PIECE. ONE IS PLENTY.', 'LiberationSansNarrow-Bold.ttf', 36, (cx, 916)), 0.8, rng), INK)
+    s.ink(s.warp(s.write('LIGHT FUSE. RUN.', 'LiberationSansNarrow-Bold.ttf', 58, (cx, 766)), 1.0, rng), INK)
+    s.ink(s.warp(s.write('KEEP RUNNING.', 'LiberationSansNarrow-Bold.ttf', 58, (cx, 822)), 1.0, rng), RED)
+    s.stick('logo', (cx - 6, 950), 410, 5)
+    s.stick('seal', (1566, 360), 262, -14)
 
     # ---- the warning at the back; the seam of the sheet is there, so everything is drawn twice ----
     def behind(make):
