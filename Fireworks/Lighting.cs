@@ -136,13 +136,18 @@ internal static class Lighting
         if (ware == null) { Core.Log.Warning("fireworks: this machine does not know " + p.Id); return; }
         var by = Balls.PlayerOf(p.Peer);
         bool mine = p.Peer == Bus.LocalPeer;
-        var at = new Vector3(p.X, p.Y + 0.03f, p.Z);
+        var at = new Vector3(p.X, p.Y, p.Z);
         var r = new System.Random(p.Seed);
         if (p.Id == Wares.Sparkler) { Stunts.Sparkler(mine, by, SparklerSeconds, HandTip); return; }
+        // It stands on the snow, a little pressed in, and not on the ground below.
+        float deep = Bed.Now(at, out bool road);
+        const float press = 0.25f;
+        at.y += Mathf.Max(0.005f, deep * (1f - press) - 0.005f);
+        Core.Log.Msg($"fireworks: {p.Id} stands on {deep:0.00} m of snow{(road ? " on a road" : "")}");
         var body = Wares.Model(p.Id, true, LayerMask.NameToLayer("Default"));
         var turn = Quaternion.Euler(0f, p.Yaw, 0f);
         body.transform.SetPositionAndRotation(at, turn);
-        Tracks.Dent(at, ware.Hole, 0.6f, 0.6f);
+        Tracks.Dent(at, ware.Hole, press, 0.4f);
         float fuse = ware.Fuse;
         // The fuse burns beside the mouth on some models; the effect starts at the mouth.
         Vector3 tip = at + turn * Casts.Point(p.Id, "muzzle", Vector3.up * ware.Height);
@@ -152,8 +157,8 @@ internal static class Lighting
             Wares.Rocket => Rocket(body, tip, fuse, r),
             Wares.Fountain => Fountain(tip, fuse, r),
             Wares.Battery => Battery(tip, fuse, r),
-            Wares.Cracker => Stunts.Cracker(body, at, fuse, r),
-            Wares.Spinner => Stunts.Spinner(body, at, fuse, r),
+            Wares.Cracker => Stunts.Cracker(body, at, road, fuse, r),
+            Wares.Spinner => Stunts.Spinner(body, at, road, fuse, r),
             Wares.Candle => Stunts.Candle(tip, fuse, r),
             Wares.Crate => Stunts.Crate(tip, turn, fuse, r),
             Wares.Desert => Stunts.Desert(body, at, fuse, by, mine, r),

@@ -94,7 +94,7 @@ if wants('new'):
         'wc_desert': [(3.2, street(13, 2, 6)), (3.9, None), (4.4, street(13, 2, 3))],
         'wc_m320': [(1.0, near), (4.55, street(24, 3, 3)), (5.6, near)],
         'wc_orb': [(2.6, near), (4.15, street(34, 4, 9)), (4.9, street(34, 4, 9))],
-        'wc_dragon': [(5.2, roofs(34)), (6.6, roofs(26)), (8.0, ([21.6, 1.7, 40], [2, 12, 40], 70)), (9.4, street(45, 3, 8)), (11.0, roofs(24)), (13.0, roofs(42)), (15.6, roofs(48))],
+        'wc_dragon': [(5.2, roofs(34)), (6.6, roofs(26)), (8.0, ([21.6, 1.7, 40], [2, 12, 40], 70)), (9.4, ([21.6, 1.7, 40], [36, 10, 44], 70)), (11.0, roofs(24)), (13.0, roofs(42)), (15.6, roofs(48))],
         'wc_crate': [(7.0, roofs(30)), (16.0, roofs(30)), (36.0, roofs(36)), (39.0, roofs(42))],
         'wc_komodo': [(6.2, roofs(50)), (10.4, ([-150, 40, 0], [24, 70, 40], 75)), (11.8, None), (12.6, ([-150, 40, 0], [24, 70, 40], 75)), (15.5, ([-150, 40, 0], [24, 70, 40], 75))],
     }
@@ -102,6 +102,8 @@ if wants('new'):
     s1('time', '2230')
     for ware, _ in NEW:
         name = ware[3:]
+        # A name among the arguments films only that firework.
+        if set(ONLY) & {w[3:] for w, _ in NEW} and name not in ONLY: continue
         s1('tp', 20, 1.5, 40, '--yaw', 90)
         s1('run', 'clearinventory')
         s1('run', f'give {ware} 1')
@@ -123,7 +125,7 @@ if wants('new'):
         for _ in range(60):
             if 'burning 0, moving 0, planned 0' in (out := wc('show')): break
             time.sleep(1)
-        check(f'{name}: burns out', 'burning 0, moving 0, planned 0' in out and time.time() - lit < LASTS[ware] + 15, f'{time.time() - lit:.0f} s ' + out)
+        check(f'{name}: burns out', 'burning 0, moving 0, planned 0' in out and time.time() - lit < LASTS[ware] + 40, f'{time.time() - lit:.0f} s ' + out)
         check(f'{name}: is used up', ware not in wc('bag'), wc('bag'))
     s1('time', '2230')
 

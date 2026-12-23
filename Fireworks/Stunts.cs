@@ -80,7 +80,7 @@ internal static class Stunts
         if (by != null) for (float t = 3f; t < seconds; t += 8f) Sparks.Later(t, () => { if (by != null) Onlookers.Awe(by.PlayerBasePosition, 1, 12f); });
     }
 
-    internal static float Cracker(GameObject body, Vector3 at, float fuse, System.Random r)
+    internal static float Cracker(GameObject body, Vector3 at, bool road, float fuse, System.Random r)
     {
         const int bangs = 16;
         float t = fuse;
@@ -88,7 +88,7 @@ internal static class Stunts
         for (int i = 0; i < bangs; i++)
         {
             float rest = Next(r, 0.16f, 0.42f), a = Next(r, 0f, Mathf.PI * 2f), far = Next(r, 0.5f, 1.5f), high = Next(r, 0.35f, 0.9f);
-            Vector3 start = from, to = Ground(from + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * far, from);
+            Vector3 start = from, to = OnSnow(road, from + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * far, from);
             var (one, two) = i % 4 == 0 ? (Palette.Red, Palette.Gold) : (Palette.Silver, Palette.Gold);
             bool last = i == bangs - 1;
             Sparks.Later(t, () =>
@@ -111,7 +111,7 @@ internal static class Stunts
         return t + 0.5f;
     }
 
-    internal static float Spinner(GameObject body, Vector3 at, float fuse, System.Random r)
+    internal static float Spinner(GameObject body, Vector3 at, bool road, float fuse, System.Random r)
     {
         const float seconds = 7f;
         float wide = Next(r, 0.7f, 1.2f), way = r.Next(2) == 0 ? 1f : -1f, turn = Next(r, 0f, 6f);
@@ -127,7 +127,7 @@ internal static class Stunts
             {
                 // A spiral that grows and shrinks again.
                 float q = t / seconds, far = wide * Mathf.Sin(q * Mathf.PI), angle = turn + way * t * 3.2f;
-                now = Ground(at + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * far, now) + Vector3.up * (0.04f + 0.02f * Mathf.Abs(Mathf.Sin(t * 13f)));
+                now = OnSnow(road, at + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * far, now) + Vector3.up * (0.04f + 0.02f * Mathf.Abs(Mathf.Sin(t * 13f)));
                 var spin = Quaternion.Euler(0f, way * t * 900f * Mathf.Min(1f, t + 0.3f), 0f);
                 if (t > seconds * 0.5f) second ??= Sparks.Burning(Figure.Wheel, now, seconds * 0.5f, Color.Lerp(c, Color.white, 0.2f), d);
                 (second ?? first).Move(now, spin);
@@ -524,6 +524,13 @@ internal static class Stunts
     }
 
     /// <summary>The ground below a point, or the same height as before where there is none close by.</summary>
+    // The top of the untouched snow, for things that move over it.
+    private static Vector3 OnSnow(bool road, Vector3 at, Vector3 before)
+    {
+        var floor = Ground(at, before);
+        return floor + Vector3.up * (Bed.Untouched(floor, road) * 0.9f);
+    }
+
     private static Vector3 Ground(Vector3 at, Vector3 before) =>
         Physics.Raycast(new Vector3(at.x, Mathf.Max(at.y, before.y) + 0.6f, at.z), Vector3.down, out var hit, 40f, LayerMask.GetMask("Default", "Terrain"), QueryTriggerInteraction.Ignore)
             ? hit.point : new Vector3(at.x, before.y, at.z);

@@ -43,14 +43,14 @@ internal static partial class Sparks
             Figure.Sparkler => new(7f, 2.5f, 0.3f, 0.5f, 0.05f, 0.0032f, Pop: 0.5f, Intensity: 6f),
             Figure.Wheel => new(3f, 1.5f, 0.42f, 0.4f, 0.09f, 0.022f, Intensity: 5f),
             // Every star glows in its place on the figure and drifts off a little.
-            _ => new(1f, 1.2f, 1.1f, 0.5f, 0.1f, 0.075f, Mix: 1f, Twinkle: 0.7f, Intensity: 2.6f),
+            _ => new(1f, 1.2f, 1.1f, 0.5f, 0.1f, 0.105f, Mix: 1f, Twinkle: 0.6f, Intensity: 3f),
         };
         Mesh mesh = what switch
         {
             Figure.Sparkler => Loop("sparkler", 130, 3, _ => Random.onUnitSphere * Random.Range(0.35f, 1f)),
             Figure.Wheel => Loop("wheel", 150, 4, r => Quaternion.Euler(0f, Random.Range(0, 3) * 120f + r.x * 9f, 0f) * new Vector3(0.35f, 0.05f + 0.1f * r.y, 1f) * Random.Range(0.6f, 1f)),
-            Figure.DragonBody => Loop("dragon body", 900, 2, _ => BodyPoint()),
-            _ => Loop("dragon wing", 620, 2, _ => WingPoint()),
+            Figure.DragonBody => Loop("dragon body", 1300, 2, _ => BodyPoint()),
+            _ => Loop("dragon wing", 1100, 2, _ => WingPoint()),
         };
         var e = Add(mesh, seconds, at, a, b, s);
         e.Paint.SetFloat("_Speed", what switch { Figure.Sparkler => 2.6f, Figure.Wheel => 4.6f, _ => 0.5f });
