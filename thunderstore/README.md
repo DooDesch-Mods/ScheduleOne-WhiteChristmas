@@ -119,7 +119,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 ## Requirements
 
 - [MelonLoader](https://melonwiki.xyz/) 0.7.3 or newer
-- [S1API](https://www.nexusmods.com/schedule1/mods/1634) 3.2.5 or newer
+- [S1API](https://www.nexusmods.com/schedule1/mods/1194) 3.2.5 or newer
 
 ## Installation
 
