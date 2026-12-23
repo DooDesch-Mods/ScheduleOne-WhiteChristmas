@@ -103,7 +103,7 @@ internal static class Shades
         if (b.Worn == null || !Frames.TryGetValue(b.Kind, out var colour)) return;
         // The glasses paint themselves with it on their first frame.
         var paint = b.Worn.PropertyCollection.GetFirstColorProperty();
-        if (paint != null) paint.Value = colour;
+        if (paint != null) paint.SetValue(colour);
         else Core.Log.Warning($"fireworks: {b.Kind} have no colour to change");
     }
 
