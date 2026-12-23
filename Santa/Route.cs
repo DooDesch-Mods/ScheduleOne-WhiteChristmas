@@ -76,7 +76,7 @@ internal sealed class Route
     internal Quaternion Facing(float t)
     {
         Vector3 ahead = Velocity(t);
-        if (ahead.sqrMagnitude < 0.01f) return Quaternion.identity;
+        if (ahead.sqrMagnitude < 0.00001f) return Quaternion.identity;
         Vector3 pull = (At(t + 0.4f) - 2f * At(t) + At(t - 0.4f)) / 0.16f;
         var flat = Quaternion.LookRotation(ahead);
         float roll = Mathf.Clamp(-Vector3.Dot(pull, flat * Vector3.right) * 2.6f, -42f, 42f);

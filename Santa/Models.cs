@@ -11,7 +11,6 @@ internal static class Models
 {
     private static readonly Dictionary<string, (Mesh Mesh, Vector3 Pivot)> Parts = new();
     private static Material? _paint;
-    private static Mesh? _bar;
 
     /// <summary>Adds a part to a parent whose origin is <paramref name="from"/> in the model.</summary>
     internal static Transform Add(string part, Transform parent, Vector3 from = default, bool shadow = true)
@@ -25,13 +24,6 @@ internal static class Models
     {
         Load();
         return Parts[part].Pivot;
-    }
-
-    /// <summary>A leather strap, one metre long along z; the caller stretches it between two points.</summary>
-    internal static Transform Strap(Transform parent)
-    {
-        Load();
-        return Tree.Make.Show("WhiteChristmas strap", parent, Vector3.zero, _bar!, _paint!, false).transform;
     }
 
     private static void Load()
@@ -53,7 +45,6 @@ internal static class Models
 
         int parts = BitConverter.ToUInt16(data, at);
         at += 2;
-        int leather = 0;
         for (int n = 0; n < parts; n++)
         {
             string name = Encoding.ASCII.GetString(data, at + 1, data[at]);
@@ -82,28 +73,10 @@ internal static class Models
             mesh.triangles = triangles;
             mesh.RecalculateBounds();
             Parts[name] = (mesh, pivot);
-            if (name == "deer-nose") leather = Mathf.FloorToInt(uv[0].x * colours);
         }
-        _bar = Bar((leather + 0.5f) / colours);
         _paint = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "WhiteChristmas santa", hideFlags = HideFlags.HideAndDontSave };
         _paint.SetColor("_BaseColor", Color.white);
         _paint.SetTexture("_BaseMap", texture);
         _paint.SetFloat("_Smoothness", 0.35f);
-    }
-
-    private static Mesh Bar(float u)
-    {
-        const float half = 0.014f;
-        var v = new List<Vector3>();
-        var t = new List<int>();
-        Vector3 a = new(-half, -half, 0f), b = new(half, -half, 0f), c = new(half, half, 0f), d = new(-half, half, 0f), z = Vector3.forward;
-        Tree.Make.Quad(v, t, d, d + z, c + z, c);
-        Tree.Make.Quad(v, t, a + z, a, b, b + z);
-        Tree.Make.Quad(v, t, a, a + z, d + z, d);
-        Tree.Make.Quad(v, t, b + z, b, c, c + z);
-        var mesh = new Mesh { name = "WhiteChristmas strap", hideFlags = HideFlags.HideAndDontSave, vertices = v.ToArray(), triangles = t.ToArray(), uv = v.Select(_ => new Vector2(u, 0.5f)).ToArray() };
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-        return mesh;
     }
 }

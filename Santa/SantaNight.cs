@@ -84,6 +84,8 @@ internal static class SantaNight
     {
         Reset();
         _nextLook = 0f;
+        // Unpacked here, the first flight does not stutter.
+        if (Options.Santa) { Reindeer.Load(); Sled.Load(); Suit.Load(); }
         Drops.Pressed = id => Bus.ToHost(OpenRequest, id);
         Bus.PeerJoined += Greet;
         Bus.HandleOnHost<HitRequestBody>(HitRequest, HostHit);
@@ -541,7 +543,7 @@ internal static class SantaNight
 #if DEBUG
     private static Route? _parked;
 
-    private static void Commands() => Debugging.DevConsole.Add("santa", "[now | anyday | hit n | throw | coal | drop | open | goto | freeze | park [m] | unpark | time | off] his flight; no word tells the state", a =>
+    private static void Commands() => Debugging.DevConsole.Add("santa", "[now | anyday | hit n | throw | coal | drop | open | goto | freeze | park [m] [up] | unpark | wear id [rrggbb] | dump file | lamps x | fat x | list | time | off] his flight; no word tells the state", a =>
     {
         int n = (int)Debugging.DevConsole.Number(a, 1, 1f);
         switch (Debugging.DevConsole.Arg(a, 0))
@@ -561,23 +563,28 @@ internal static class SantaNight
                 PlayerSingleton<PlayerMovement>.Instance.Teleport(d.To + new Vector3(1.6f, 1f, 0f));
                 break;
             }
-            case "park": Park(Debugging.DevConsole.Number(a, 1, 9f)); break;
-            case "freeze": if (_frozen is float held) { _zero = Time.time - held; _frozen = null; } else _frozen = Clock; break;
+            case "park": Park(Debugging.DevConsole.Number(a, 1, 9f), Debugging.DevConsole.Number(a, 2, 0f)); break;
+            case "freeze": if (_frozen is float held) { _zero = Time.time - held; _frozen = null; } else _frozen = Clock; Sleigh.Hold(_frozen != null); break;
             case "unpark": _parked = null; break;
+            case "wear": Figure.Try(Debugging.DevConsole.Arg(a, 1) is var id && id == "leatherjacket" ? "leatherJacket" : id, Debugging.DevConsole.Arg(a, 2)); break;
+            case "lamps": Sleigh.Dim(Debugging.DevConsole.Number(a, 1, 1f)); break;
+            case "fat": Figure.Fat(Debugging.DevConsole.Number(a, 1, 1f)); break;
+            case "list": Debugging.DevConsole.Say(Figure.List()); break;
+            case "dump": Debugging.DevConsole.Say(Figure.Dump(string.Join(" ", a.Skip(1)))); break;
             case "off": HostEnd("switched off by the console"); break;
         }
         Debugging.DevConsole.Say(FormattableString.Invariant($"santa: his days now: {HisDays(DateTime.Now)}, wanted: {Options.Santa}, live: {_live}, second {Clock:0.0} of {Path.End:0.0}, {Path.Stops.Count} points, hits {_hits}, leaving {_leaving}, dropped {_dropped}, cash {_cash:0}, last night {WhiteChristmasGiftSave.Data.SantaDay}\n{Sleigh.Describe()}\n{Drops.Describe()}"));
     });
 
     // Stands in the air in front of the eyes, seen from the side, to look at the models.
-    private static void Park(float metres)
+    private static void Park(float metres, float up)
     {
         if (!Sleigh.Flying) { Forced = true; Start(); }
         var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
-        Vector3 ahead = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized, right = Vector3.Cross(Vector3.up, ahead), at = cam.position + ahead * metres;
+        Vector3 ahead = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized, right = Vector3.Cross(Vector3.up, ahead), at = cam.position + ahead * metres + Vector3.up * up;
         _parked = new Route();
         // So slow that it does not leave the picture.
-        _parked.Lay(0, new[] { Stop(Clock - 1000f, at - right * 505f), Stop(Clock, at - right * 5f), Stop(Clock + 1000f, at + right * 495f) });
+        _parked.Lay(0, new[] { Stop(Clock - 1000f, at - right * 25f), Stop(Clock, at - right * 5f), Stop(Clock + 1000f, at + right * 15f) });
     }
 
     private static void ThrowAtHim()
