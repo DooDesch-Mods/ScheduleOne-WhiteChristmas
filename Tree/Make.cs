@@ -53,6 +53,8 @@ internal static class Make
         box.isTrigger = true;
         box.size = size;
         var io = go.AddComponent<InteractableObject>();
+        // On game 0.4.8 the component's Awake throws for one added at runtime, and Unity leaves it disabled: no prompt.
+        if (!io.enabled) io.enabled = true;
         io.Priority = 1;
         io.displayLocationPoint = Node("label", go.transform, label).transform;
         io.onHovered.AddListener(new Action(() => Guard(hovered)));
