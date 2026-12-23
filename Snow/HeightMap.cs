@@ -247,14 +247,16 @@ internal sealed class HeightMap
         foreach (var car in Object.FindObjectsOfType<Il2CppScheduleOne.Vehicles.LandVehicle>(true))
             foreach (var part in car.GetComponentsInChildren<MeshRenderer>(true)) cars.Add(part.GetInstanceID());
         var all = Object.FindObjectsOfType<MeshRenderer>();
-        int total = all.Length, seen = 0;
+        int total = all.Length, seen = 0, copies = 0;
         for (int i = 0; i < total; i++)
         {
             if (++seen % perFrame == 0) yield return null;
             var r = all[i];
             if (r == null || cars.Contains(r.GetInstanceID())) continue;
+            if (Coats.IsCopy(r)) { r.gameObject.SetActive(false); copies++; continue; }
             if (judge.Look(r) is { } surface) into.Add(surface);
         }
+        if (copies > 0) Core.Log.Msg($"snow: {copies} copies of snow on copied buildings are hidden");
         done($"{into.Count(s => s.Ground)} of {total} meshes are ground, {into.Count(s => s.Road)} of them road, {into.Count(s => s.Coat)} can carry snow, {into.Count(s => s.Stops)} stop it");
     }
 

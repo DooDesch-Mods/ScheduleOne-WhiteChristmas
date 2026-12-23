@@ -1,6 +1,10 @@
 using MelonLoader;
 using UnityEngine.Rendering;
 
+#if SNITCH
+using Snitch.Api;
+#endif
+
 namespace WhiteChristmas.Snow;
 
 /// <summary>The snow surface: grid tiles around the camera, small ones near and large ones far, all in one material.</summary>
@@ -146,6 +150,9 @@ internal static class SnowField
 #if DEBUG
         Clock("map");
 #endif
+#if SNITCH
+        using (Profiler.Sample("wc-coats.tick"))
+#endif
         Coats.Tick(cam);
 #if DEBUG
         Clock("coats");
@@ -289,8 +296,15 @@ internal static class SnowField
     /// <summary>The map is being looked through again, or will be shortly.</summary>
     internal static bool Looking => _changed != null || _collecting != null;
     private static string? _changed;
-    private static float _changedAt;
+    private static float _changedAt, _rebuiltAt = -1e6f;
     private static bool _stale;
+    // Seconds between two looks through the map, so that a mod that keeps building cannot keep it busy.
+    private const float RebuildGap = 10f;
+#if DEBUG
+    /// <summary>On runs the costly paths as version 1.1.0 did, to measure both in one run.</summary>
+    internal static bool Unthrottled;
+    private static int _changes, _rebuilds;
+#endif
 
     /// <summary>A building was changed: once it is quiet for two seconds the map is looked through again.</summary>
     internal static void Changed(string what)
@@ -299,7 +313,10 @@ internal static class SnowField
 #if DEBUG
         if (!Follows) return;
 #endif
-        Coats.DropCopies();
+#if DEBUG
+        _changes++;
+        if (Unthrottled) Coats.DropCopies();
+#endif
         _changed ??= what;
         _changedAt = Time.unscaledTime + 2f;
     }
@@ -308,18 +325,38 @@ internal static class SnowField
     private static void WatchBuilders()
     {
         if (_changed == null || Time.unscaledTime < _changedAt || _collecting != null || _drafting != null) return;
+        float gap = RebuildGap;
+#if DEBUG
+        if (Unthrottled) gap = 0f;
+#endif
+        if (Time.unscaledTime < _rebuiltAt + gap) return;
+        _rebuiltAt = Time.unscaledTime;
         string why = _changed;
         _changed = null;
         var now = new List<HeightMap.Surface>();
-        _collecting = MelonCoroutines.Start(HeightMap.Collect(now, _ => OnRebuilt(now, why), 400));
+        _collecting = MelonCoroutines.Start(HeightMap.Collect(now, _ => _collecting = MelonCoroutines.Start(OnRebuilt(now, why)), 400));
     }
 
-    private static void OnRebuilt(List<HeightMap.Surface> now, string why)
+    private static System.Collections.IEnumerator OnRebuilt(List<HeightMap.Surface> now, string why)
     {
+        var coarse = new HashSet<int>();
+        var slowly = Coats.CoarseSlowly(coarse);
+        while (slowly.MoveNext()) yield return null;
+        yield return null;
         _collecting = null;
+        Swap(now, coarse, why);
+    }
+
+    private static void Swap(List<HeightMap.Surface> now, HashSet<int> coarse, string why)
+    {
+#if SNITCH
+        using var section = Profiler.Sample("wc-rebuild.swap");
+#endif
+#if DEBUG
+        _rebuilds++;
+#endif
         try
         {
-            var coarse = Coats.Coarse();
             now.RemoveAll(s => s.Renderer == null || !s.Ground && coarse.Contains(s.Renderer.GetInstanceID()));
             var before = new HashSet<int>(Surfaces.Where(s => s.Renderer != null).Select(s => s.Renderer.GetInstanceID()));
             int gone = Surfaces.Count, came = now.Count(s => !before.Contains(s.Renderer.GetInstanceID()));
@@ -327,7 +364,6 @@ internal static class SnowField
             Surfaces.Clear();
             Surfaces.AddRange(now);
             Coats.Renew(Surfaces);
-            Coats.DropCopies();
             foreach (var place in Maps.Keys.Where(p => p != _place).ToList())
             {
                 Maps[place].Dispose();
@@ -488,6 +524,9 @@ internal static class SnowField
 #endif
 
     internal static string Describe() =>
+#if DEBUG
+        $"changes {_changes}, rebuilds {_rebuilds}, unthrottled {Unthrottled}, " +
+#endif
         $"ready {_ready}, amount {_amount:0.00}, {Surfaces.Count} surfaces, {Live.Count} tiles, near map at {(_near != null ? _near.Rect.ToString() : "-")} in {_nearDraws} draws, {_nearMs:0.0} ms over {_nearFrames} frames | {Coats.Describe()} | {Heat.Describe()}";
 
     internal static void End()
