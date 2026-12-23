@@ -60,6 +60,8 @@ def film(name, eye, target, fov=50):
 
 (ROOT / 'shots').mkdir(exist_ok=True)
 start = time.time()
+# Nobody arrests the player for being out at night.
+s1('run', 'setpoliceignoreplayers true')
 s1('tp', 38, 1.5, 22)
 santa('anyday')
 s1('time', '2154')

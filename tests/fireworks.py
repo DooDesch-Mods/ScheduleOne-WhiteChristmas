@@ -53,6 +53,8 @@ def wants(part): return not ONLY or part in ONLY
 
 (ROOT / 'shots').mkdir(exist_ok=True)
 start = time.time()
+# Nobody arrests the player for being out at night.
+s1('run', 'setpoliceignoreplayers true')
 s1('time', '2230')
 s1('tp', 20, 1.5, 40, '--yaw', 90)
 time.sleep(2)

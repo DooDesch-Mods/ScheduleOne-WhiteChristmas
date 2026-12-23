@@ -78,8 +78,7 @@ internal static class Sparks
             inner.Paint.SetFloat("_Size", StarSize * s.Size * 0.8f);
             inner.Paint.SetVector("_Turn", Any());
         }
-        // The nights are dark: little light is enough to colour the snow without washing out the picture.
-        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * (radius * 0.1f + 2.5f), look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
+        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * 1.6f, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
         Smoke(at, radius);
         Bang(at, radius, look);
     }
@@ -131,7 +130,7 @@ internal static class Sparks
         e.Paint.SetFloat("_Stop", seconds);
         e.Paint.SetFloat("_Loop", 1f);
         Hiss("fuse", at, seconds, 0.7f, 26f);
-        Glimmer(at + Vector3.up * 0.15f, gold, 0.25f, seconds);
+        Glimmer(at + Vector3.up * 0.15f, gold, 0.5f, seconds);
     }
 
     /// <summary>A sound that goes on for a while at one place.</summary>
@@ -421,7 +420,8 @@ internal static class Sparks
             float now = l.Strength * Mathf.Exp(-(Time.time - l.Born) / l.Fade);
             bool on = now > l.Strength * 0.02f && now > 0.01f;
             if (l.Light.enabled != on) l.Light.enabled = on;
-            if (on) l.Light.intensity = now;
+            // Strength counts linearly here, but the game reads the intensity of a light as a gamma value.
+            if (on) l.Light.intensity = Mathf.Pow(now, 1f / 2.2f);
         }
     }
 
