@@ -225,7 +225,7 @@ def shaded(parts, size):
         # Set in any case: Blender reads the file only when the pixels are asked for, and the path changes below.
         img.pixels.foreach_set(data.reshape(-1))
         img.filepath_raw, img.file_format = str(PAINTED / (name + ".jpg")), "JPEG"
-        img.save(quality=88)
+        img.save(quality=86)
         img.name = "baked " + name
         made.append(img)
     # The icon shows some of the raw objects as well.
@@ -344,6 +344,9 @@ def crate():
     for turn, corner in ((SIDES[0], (1, 1)), (SIDES[2], (0, 0))):
         place = turn @ Matrix.Translation((0.0, -H - 0.0015, z * 0.5)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Rotation(math.radians(-1.2), 4, "Z")
         m.sheet(place, 0.545, 0.307, "poster", 8, 5, 0.035, corner)
+        # The slogan of the maker, stuck across the corner that still holds.
+        side = 1 - 2 * corner[0]
+        m.sheet(place @ Matrix.Translation((side * 0.170, 0.128, 0.0016)) @ Matrix.Rotation(math.radians(5 * -side), 4, "Z"), 0.196, 0.032, "slogan", 3, 1)
     for turn in (SIDES[1], SIDES[3]):
         ends = [turn @ Vector((x, -H - 0.004, 0.318)) for x in (-0.115, 0.115)]
         line = smooth([turn @ Vector(p) for p in ((-0.115, -H + 0.01, 0.318), (-0.115, -H - 0.012, 0.316), (-0.095, -H - 0.024, 0.272), (-0.040, -H - 0.028, 0.243), (0.040, -H - 0.028, 0.243), (0.095, -H - 0.024, 0.272), (0.115, -H - 0.012, 0.316), (0.115, -H + 0.01, 0.318))], 3)
