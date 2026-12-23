@@ -1,5 +1,5 @@
 """The small fireworks: rocket and its bottle, fountain, roman candle, ground spinner, jumping cracker, sparkler.
-small_labels.py draws the paper that goes around them.
+small_labels.py draws the paper that goes around them; brand/ holds the stickers of the maker.
 usage: blender --background --factory-startup --python-exit-code 1 --python Assets/fireworks/small.py [-- draft] [<picture folder>]"""
 import math
 import pathlib
@@ -7,6 +7,7 @@ import random
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -21,8 +22,68 @@ FRONT = -math.pi / 2  # the middle of a label looks at whoever holds it
 
 # ---- paint ----
 
-def surface(name, colour=(0.8, 0.8, 0.8), look="paper", image=None, rough=0.0, cells=400.0, spots=None):
-    """image: a sheet from small/. rough: how deep the grain is, in metres. spots: a second colour in the grain."""
+def sticker(name, wide):
+    """A picture from brand/, averaged down to about twice the sharpness of the atlas: the bake takes too few samples to
+    shrink it cleanly."""
+    full = bpy.data.images.load(str(HERE / "brand" / (name + ".png")), check_existing=True)
+    w, h = full.size
+    a = np.empty(w * h * 4, "float32")
+    full.pixels.foreach_get(a)
+    k = max(1, int(w / (wide * 2400 * 2)))
+    w, h, a = w // k, h // k, a.reshape(h, w, 4)
+    a = a[:h * k, :w * k].copy()
+    a[..., :3] *= a[..., 3:]
+    a = a.reshape(h, k, w, k, 4).mean((1, 3))
+    a[..., :3] /= np.maximum(a[..., 3:], 1e-4)
+    small = bpy.data.images.new(f"{name} {wide}", w, h, alpha=True)
+    small.alpha_mode = "CHANNEL_PACKED"
+    small.pixels.foreach_set(a.ravel())
+    small.update()
+    small.pack()
+    return small
+
+
+def stick(tree, under, sheet, name, u, v, wide, turn):
+    """Puts a sticker over the colour that comes out of under. sheet: metres that one u and one v are long there."""
+    img = sticker(name, wide)
+
+    def calc(kind, a, b):
+        n = tree.nodes.new("ShaderNodeMath")
+        n.operation = kind
+        for socket, value in zip(n.inputs, (a, b)):
+            if isinstance(value, (int, float)):
+                socket.default_value = value
+            else:
+                tree.links.new(value, socket)
+        return n.outputs[0]
+
+    at, split, join = (tree.nodes.new(k) for k in ("ShaderNodeUVMap", "ShaderNodeSeparateXYZ", "ShaderNodeCombineXYZ"))
+    at.uv_map = "UVMap"
+    tree.links.new(at.outputs[0], split.inputs[0])
+    # The sheet meets itself at the back, so the way around is taken the short way.
+    x = calc("MULTIPLY", calc("SUBTRACT", calc("FLOORED_MODULO", calc("SUBTRACT", split.outputs[0], u - 0.5), 1.0), 0.5), sheet[0])
+    y = calc("MULTIPLY", calc("SUBTRACT", split.outputs[1], v), sheet[1])
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    high = wide * img.size[1] / img.size[0]
+    tree.links.new(calc("ADD", calc("DIVIDE", calc("ADD", calc("MULTIPLY", x, c), calc("MULTIPLY", y, s)), wide), 0.5), join.inputs[0])
+    tree.links.new(calc("ADD", calc("DIVIDE", calc("SUBTRACT", calc("MULTIPLY", y, c), calc("MULTIPLY", x, s)), high), 0.5), join.inputs[1])
+    t = tree.nodes.new("ShaderNodeTexImage")
+    t.image, t.extension = img, "CLIP"
+    tree.links.new(join.outputs[0], t.inputs[0])
+    mix = tree.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    tree.links.new(t.outputs["Alpha"], mix.inputs[0])
+    if isinstance(under, tuple):
+        mix.inputs[6].default_value = under
+    else:
+        tree.links.new(under, mix.inputs[6])
+    tree.links.new(t.outputs["Color"], mix.inputs[7])
+    return mix.outputs[2]
+
+
+def surface(name, colour=(0.8, 0.8, 0.8), look="paper", image=None, rough=0.0, cells=400.0, spots=None, sheet=None, stickers=()):
+    """image: a sheet from small/. rough: how deep the grain is, in metres. spots: a second colour in the grain.
+    stickers: (picture from brand/, u, v, width in metres, turn to the left in degrees), on a sheet of that many metres."""
     m = kit.paint(name, colour, look)
     tree = m.node_tree
     b = tree.nodes["Principled BSDF"]
@@ -49,6 +110,10 @@ def surface(name, colour=(0.8, 0.8, 0.8), look="paper", image=None, rough=0.0, c
             bump.inputs["Distance"].default_value = rough
             tree.links.new(noise.outputs[0], bump.inputs["Height"])
             tree.links.new(bump.outputs[0], b.inputs["Normal"])
+    for one in stickers:
+        base = b.inputs["Base Color"]
+        under = base.links[0].from_socket if base.links else (*colour, 1)
+        tree.links.new(stick(tree, under, sheet, *one), base)
     return m
 
 
@@ -102,9 +167,9 @@ def lathe(name, mat, profile, n=16, at=(0, 0, 0), turns=1.0, spike=None, twist=0
 
 
 def disc(name, mat, r, z, n=16, at=(0, 0, 0), down=False, dome=0.0):
-    """A round plate that looks up; its picture stands upright for whoever is in front of it."""
+    """A round plate that looks up, or down; its picture is never mirrored."""
     rim = [(at[0] + math.cos(a) * r, at[1] + math.sin(a) * r, at[2] + z) for a in (FRONT - math.pi + i * TAU / n for i in range(n))]
-    flat = lambda p: (0.5 + (p[0] - at[0]) / (2 * r), 0.5 + (p[1] - at[1]) / (2 * r))
+    flat = lambda p: (0.5 + (p[0] - at[0]) / (2 * r) * (-1 if down else 1), 0.5 + (p[1] - at[1]) / (2 * r))
     if not dome:
         order = list(range(n))[::-1] if down else list(range(n))
         return mesh(name, rim, [order], [[flat(rim[i]) for i in order]], mat, False)
@@ -202,7 +267,8 @@ def ribbon(name, mat, points, half, n=8, thick=0.0004):
 
 def rocket():
     x = 0.037
-    label = surface("rocket label", image="rocket")
+    label = surface("rocket label", image="rocket", sheet=(0.201, 0.170), stickers=[
+        ("slogan", 612 / 1200, 1 - 868 / 1020, 0.080, 5), ("seal", 965 / 1200, 1 - 186 / 1020, 0.044, -14)])
     at = (x, 0, 0)
     parts = [
         box("stick", WOOD, (-0.0035, -0.0035, 0.002), (0.0035, 0.0035, 0.475), scale=1.5),
@@ -227,7 +293,7 @@ def rocket():
 
 def bottle():
     glass = surface("glass", (0.016, 0.075, 0.022), "gloss", spots=(0.022, 0.10, 0.03), cells=18)
-    paper = surface("bottle label", look="gloss", image="bottle")
+    paper = surface("bottle label", look="gloss", image="bottle", sheet=(0.281, 0.082), stickers=[("seal", 846 / 1100, 0.49, 0.076, 13)])
     return [
         lathe("glass", glass, [(0.0385, 0.0), (0.043, 0.004), (0.044, 0.012), (0.044, 0.108), (0.041, 0.125), (0.030, 0.143), (0.0195, 0.158), (0.0165, 0.175), (0.0150, 0.222)], 18),
         lathe("lip", glass, [(0.0150, 0.222), (0.0182, 0.2235), (0.0186, 0.232), (0.0165, 0.236), (0.0120, 0.236), (0.0112, 0.226)], 14),
@@ -240,7 +306,9 @@ def bottle():
 # ---- the fountain ----
 
 def fountain():
-    slope = surface("mountain", image="fountain")
+    # The slope gets narrow towards the top: 0.30 m around at the height of the stickers.
+    slope = surface("mountain", image="fountain", sheet=(0.300, 0.2155), stickers=[
+        ("seal", 694 / 1800, 1 - 335 / 830, 0.060, 12), ("slogan", 0.0, 1 - 395 / 830, 0.092, -6)])
     grass = surface("grass", (0.03, 0.20, 0.06), rough=0.0002, spots=(0.05, 0.27, 0.08))
     lava = surface("lava", (0.95, 0.16, 0.01), spots=(1.0, 0.55, 0.06), cells=110)
     points = 14
@@ -263,7 +331,10 @@ def fountain():
 # ---- the roman candle ----
 
 def candle():
-    paper = surface("candle label", image="candle")
+    # The free ends of the column that holds the name.
+    paper = surface("candle label", image="candle", sheet=(0.1445, 0.332), stickers=[
+        ("seal", 218 / 620, 1 - 205 / 1420, 0.040, 14), ("slogan", 236 / 620, 1 - 1256 / 1420, 0.066, 87),
+        ("seal", 528 / 620, 1 - 215 / 1420, 0.040, -12)])
     grip = surface("candle grip", image="candle-grip", rough=0.0002, cells=700)
     tissue = surface("tissue", (0.36, 0.05, 0.50), rough=0.0012, cells=260, spots=(0.55, 0.12, 0.66))
     ragged = lambda i, k: ((0.0022, 0.004) if i % 2 else (-0.0012, -0.002)) if k == 4 else ((0.0011, 0) if i % 2 and k in (1, 2) else (0, 0))
@@ -296,12 +367,13 @@ def foot():
 # ---- the ground spinner ----
 
 def spinner():
-    top = surface("spinner top", image="spinner")
+    top = surface("spinner top", image="spinner", sheet=(0.091, 0.091), stickers=[("seal", 612 / 900, 1 - 632 / 900, 0.0215, -16)])
+    under = surface("spinner under", (0.43, 0.27, 0.13), rough=0.0003, cells=700, spots=(0.52, 0.35, 0.18), sheet=(0.091, 0.091), stickers=[("logo", 0.5, 0.5, 0.078, 11)])
     parts = [
         lathe("rim", STRIPES, [(0.0455, 0.0), (0.0495, 0.0035), (0.0495, 0.0165), (0.0470, 0.0195)], 24, turns=4.0),
         lathe("hoop", GOLD, [(0.0470, 0.0180), (0.0490, 0.0195), (0.0480, 0.0218), (0.0448, 0.0205)], 24),
         disc("top", top, 0.0455, 0.0200, 24, dome=0.0016),
-        disc("under", KRAFT, 0.0455, 0.0, 24, down=True),
+        disc("under", under, 0.0455, 0.0, 24, down=True),
     ]
     for k in range(3):
         # Three jets that all push the same way round.
@@ -322,7 +394,10 @@ def spinner():
 
 def cracker():
     paper = surface("cracker paper", image="cracker-paper", rough=0.0006, cells=420)
-    slip = surface("cracker slip", image="cracker")
+    size, yellow = (0.043, 0.0728), (0.90, 0.63, 0.05)
+    slip = surface("cracker slip", image="cracker", sheet=size, stickers=[("seal", 455 / 560, 1 - 684 / 900, 0.0150, 12)])
+    behind = surface("cracker slip behind", image="cracker", sheet=size, stickers=[("seal", 0.5, 1 - 575 / 900, 0.0385, -11)])
+    lid = surface("cracker lid", yellow, spots=(0.95, 0.70, 0.08), sheet=(0.043, 0.0272), stickers=[("logo", 0.5, 0.5, 0.0405, 4)])
     legs, pitch, middle, half, reach = 7, 0.0098, 0.0415, 0.0052, 0.036
     path = []
     for i in range(legs):
@@ -340,9 +415,9 @@ def cracker():
     wide, deep, low, high = 0.0215, 0.0136, middle - 3 * pitch - 0.0070, middle + 3 * pitch + 0.0070
     for sign in (-1, 1):
         x0, x1 = (-wide, wide) if sign < 0 else (wide, -wide)
-        parts.append(mesh("slip", [(x0, sign * deep, low), (x1, sign * deep, low), (x1, sign * deep, high), (x0, sign * deep, high)], [(0, 1, 2, 3)], [[(0, 0), (1, 0), (1, 1), (0, 1)]], slip, False))
+        parts.append(mesh("slip", [(x0, sign * deep, low), (x1, sign * deep, low), (x1, sign * deep, high), (x0, sign * deep, high)], [(0, 1, 2, 3)], [[(0, 0), (1, 0), (1, 1), (0, 1)]], slip if sign < 0 else behind, False))
     for z, f in ((high, (0, 1, 2, 3)), (low, (3, 2, 1, 0))):
-        parts.append(mesh("slip edge", [(-wide, -deep, z), (wide, -deep, z), (wide, deep, z), (-wide, deep, z)], [f], [[(0.02, 0.985), (0.10, 0.985), (0.10, 0.995), (0.02, 0.995)]], slip, False))
+        parts.append(mesh("slip edge", [(-wide, -deep, z), (wide, -deep, z), (wide, deep, z), (-wide, deep, z)], [f], [[((0, 0), (1, 0), (1, 1), (0, 1))[i] for i in f] if z == high else [(0.02, 0.985), (0.10, 0.985), (0.10, 0.995), (0.02, 0.995)]], lid if z == high else slip, False))
     for x in (-0.0255, 0.0255):
         y, z0, z1 = 0.0137, low - 0.0002, high + 0.0002
         loop = [(x, -y, z0 + 0.004), (x, -y, z1 - 0.004), (x, -y + 0.005, z1), (x, y - 0.005, z1), (x, y, z1 - 0.004), (x, y, z0 + 0.004), (x, y - 0.005, z0), (x, -y + 0.005, z0)]
@@ -383,6 +458,16 @@ def sparkler():
                 faces.append(f)
                 uvs.append([(((verts[v][0] / long) if sign < 0 else 1 - verts[v][0] / long), (verts[v][2] - low) / (high - low)) for v in f])
         parts.append(mesh("flag", verts, faces, uvs, cloth))
+    # The seal of the maker, stuck around the wire from both sides.
+    r, half, middle, sides = 0.0166, 0.0019, 0.0384, 16
+    seal = surface("seal", (0.012, 0.009, 0.013), sheet=(2 * r, 2 * r), stickers=[("seal", 0.5, 0.5, 2 * r * 1.03, 9)])
+    ring = [(math.cos(i * TAU / sides), math.sin(i * TAU / sides)) for i in range(sides)]
+    for sign in (-1, 1):
+        order = list(range(sides))[::-sign]
+        parts.append(mesh("seal", [(x * r, sign * half, middle + z * r) for x, z in ring], [order], [[(0.5 - sign * ring[i][0] / 2, 0.5 + ring[i][1] / 2) for i in order]], seal, False))
+    rim = [(x * r, y, middle + z * r) for y in (-half, half) for x, z in ring]
+    faces = [(i, sides + i, sides + (i + 1) % sides, (i + 1) % sides) for i in range(sides)]
+    parts.append(mesh("seal edge", rim, faces, [[(0, 0)] * 4] * sides, SOOT))
     parts.append(sweep("fold", surface("fold", (0.009, 0.012, 0.10)), [(-0.0002, 0, low), (-0.0002, 0, high)], 0.0021, 6))
     return parts
 
