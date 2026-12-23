@@ -4,12 +4,12 @@
 
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
-![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.1-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
 
-[![MLVScan WhiteChristmas.dll](https://mlvscan.com/attestations/att_mvAWAwybL7iyMkwLCVnw2nGS/badge.svg)](https://mlvscan.com/attestations/att_mvAWAwybL7iyMkwLCVnw2nGS)
+[![MLVScan WhiteChristmas.dll](https://mlvscan.com/attestations/att_VfMNYbXdpV1BmJZE7IxtRBLq/badge.svg)](https://mlvscan.com/attestations/att_VfMNYbXdpV1BmJZE7IxtRBLq)
 
 ![White Christmas](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/header.jpg)
 

@@ -2,6 +2,13 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.1.1] - 2026-12-23
+
+### Fixed
+
+- Less stutter in winter: the snow on cars, trees and props costs less, above all while you stand still.
+- Mods that keep building no longer cause a stutter on every change. The snow catches up every 10 seconds at most.
+
 ## [1.1.0] - 2026-12-23
 
 ### Added
