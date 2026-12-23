@@ -16,23 +16,24 @@ namespace WhiteChristmas.Santa;
 internal static class Figure
 {
     private const string Person = "SpecialCustomerNPC", Bone = "mixamorig:";
-    private const float MostTwist = 62f, MostNeck = 68f;
+    private const float MostTwist = 62f, MostNeck = 68f, Grip = 62f;
 
     private static readonly Color Red = new(0.62f, 0.03f, 0.035f), White = new(0.93f, 0.93f, 0.95f), Black = new(0.05f, 0.045f, 0.045f), Gold = new(0.95f, 0.72f, 0.28f);
 
     // Ids of the game's avatar objects: body and face, then clothes.
     private static readonly List<(string Id, Color Colour)> Body = new()
     {
-        ("smile", Color.white), ("oldpersonwrinkles", Color.white), ("beardbushymoustache", White), ("longwaveyhair", White),
+        ("smile", Color.white), ("oldpersonwrinkles", Color.white), ("longwaveyhair", White),
     };
     private static readonly List<(string Id, Color Colour)> Clothes = new()
     {
-        ("collarjacket", Red), ("cargopants", Red), ("belt", Black), ("combatboots", Black), ("gloves", White), ("santahat", Red), ("smallroundglasses", Gold),
+        ("buttonupshirt", Red), ("collarjacket", Red), ("cargopants", Red), ("combatboots", Black), ("gloves", White), ("santahat", Red), ("smallroundglasses", Gold),
     };
 
     private sealed class Arm { internal Transform Upper = null!, Fore = null!, Hand = null!; }
 
-    private static float _weight = 1f;
+    // Beyond 1 the bodies of the game go on growing; the trimmings are made for this belly.
+    private static float _weight = 2.2f;
     private static GameAvatar? _avatar;
     private static Transform _seat = null!, _root = null!, _head = null!, _neck = null!;
     private static Transform[] _back = null!;
@@ -74,9 +75,9 @@ internal static class Figure
         _avatar = avatar;
         // The game hides people beyond 50 metres and behind the camera; he has to be seen from far away.
         avatar.CancelInvoke();
-        foreach (var lods in avatar.GetComponentsInChildren<LODGroup>(true)) lods.ForceLOD(0);
         Dress();
         Sit(avatar);
+        Suit.Add(_root, Pose.Select(p => p.Bone));
     }
 
     private static GameAvatar Source()
@@ -143,6 +144,8 @@ internal static class Figure
         look.RemoveOutfit();
         foreach (var piece in Pieces(Clothes)) look.ApplyWornObject(piece, false);
         look.RepaintLayers();
+        // The clothes bring their own levels of detail.
+        foreach (var lods in _avatar.GetComponentsInChildren<LODGroup>(true)) lods.ForceLOD(0);
         foreach (var r in _avatar.GetComponentsInChildren<Renderer>(true)) 
         {
             // Some clothes bring a second mesh that is only there for the shadow.
@@ -180,6 +183,8 @@ internal static class Figure
         {
             if (!t.name.StartsWith(Bone, StringComparison.Ordinal)) continue;
             bones[t.name[Bone.Length..]] = t;
+            // The fingers lie around the reins.
+            if (t.name.Contains("HandIndex")) t.localRotation *= Quaternion.Euler(Grip, 0f, 0f);
             Pose.Add((t, t.localRotation));
         }
         _back = new[] { bones["Spine"], bones["Spine1"], bones["Spine2"] };
@@ -276,6 +281,8 @@ internal static class Figure
         var number = System.Globalization.CultureInfo.InvariantCulture;
         int first = 1, meshes = 0;
         var seat = _root.parent;
+        // Straight ahead with the hands at the reins, the trimmings are made for this pose.
+        Move(0f, 0f, 0f, 0f, seat.TransformPoint(-0.17f, 0.42f, 0.52f), seat.TransformPoint(0.17f, 0.42f, 0.52f));
         foreach (var (bone, _) in Pose)
         {
             text.Append("#bone ").Append(bone.name);

@@ -894,8 +894,8 @@ def pack(image, meshes):
             m = np.clip(np.round(n * 127), -127, 127).astype(int)
             s = np.clip(np.round(t * 65535), 0, 65535).astype(int)
             out += struct.pack("<3h3b2H4B4B", *game(q.tolist()), *game(m.tolist()), *s.tolist(), *order[v].tolist(), *whole[v].tolist())
-        # Swapping two axes turns the winding, and the front faces of the game are clockwise: both cancel out.
-        out += struct.pack(f"<{len(subs[0]) + len(subs[1])}H", *subs[0], *subs[1])
+        # Swapping two axes mirrors the model, so the corners go round the other way.
+        out += struct.pack(f"<{len(subs[0]) + len(subs[1])}H", *subs[0][::-1], *subs[1][::-1])
         print(f"MESH {name}: {len(rows)} vertices, {len(corners)} triangles, {len(subs[1]) // 3} of them shiny")
     FILE.write_bytes(out)
     print(f"PACKED {FILE} {len(out) // 1024} KB, picture {len(image) // 1024} KB")
@@ -989,7 +989,7 @@ def pictures(folder):
         p, n, uv, index, dull = deer.posed(title, phase)
         p, n = p[:, [0, 2, 1]], n[:, [0, 2, 1]]
         mesh = bpy.data.meshes.new("deer")
-        mesh.from_pydata(p.tolist(), [], index.tolist())
+        mesh.from_pydata(p.tolist(), [], index[:, ::-1].tolist())
         layer = mesh.uv_layers.new()
         layer.data.foreach_set("uv", uv[index].astype(np.float32).ravel())
         mesh.materials.append(coat)

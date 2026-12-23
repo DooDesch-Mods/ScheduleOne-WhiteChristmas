@@ -222,9 +222,9 @@ def pack(path):
                     known[key] = len(verts)
                     verts.append(((p.x, p.z, p.y), (n.x, n.z, n.y), look))
                 corner.append(known[key])
-            # Swapping two axes turns the winding, and the front faces of the game are clockwise: both cancel out.
+            # Swapping two axes mirrors the model, so the corners go round the other way.
             if len(set(corner)) == 3:
-                index += corner
+                index += corner[::-1]
         assert len(verts) < 65536, name
         low = [min(v[0][i] for v in verts) for i in range(3)]
         high = [max(v[0][i] for v in verts) for i in range(3)]

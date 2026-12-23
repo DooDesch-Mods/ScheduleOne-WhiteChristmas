@@ -1115,9 +1115,9 @@ def pack(path, parts, atlas, relief):
                     known[key] = len(verts)
                     verts.append(((p.x, p.z, p.y), (n.x, n.z, n.y), (u.x, u.y)))
                 corner.append(known[key])
-            # Swapping two axes turns the winding, and the front faces of the game are clockwise: both cancel out.
+            # Swapping two axes mirrors the model, so the corners go round the other way.
             if len(set(corner)) == 3:
-                index[look_of(m.materials[t.material_index].name)] += corner
+                index[look_of(m.materials[t.material_index].name)] += corner[::-1]
         assert len(verts) < 65536, name
         low, high = np.min([v[0] for v in verts], 0), np.max([v[0] for v in verts], 0)
         middle, step = (low + high) / 2, float((high - low).max()) / 2 / 32000
