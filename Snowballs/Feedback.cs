@@ -21,6 +21,8 @@ internal static class Feedback
 
     private static GameObject? _root;
     private static TextMeshProUGUI? _call, _big;
+    private static Image? _white;
+    private static float _whiteBorn = -100f, _whiteSeconds = 1f, _whiteMost;
     private static float _callBorn = -10f, _bigBorn = -10f, _bigSeconds = 1f, _lastHit = -100f;
     private static int _streak;
     private static readonly List<Flake> Lens = new();
@@ -36,6 +38,14 @@ internal static class Feedback
         rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         rect.SetAsFirstSibling();
+
+        var white = new GameObject("white").AddComponent<RectTransform>();
+        white.SetParent(rect, false);
+        white.anchorMin = Vector2.zero; white.anchorMax = Vector2.one;
+        white.offsetMin = white.offsetMax = Vector2.zero;
+        _white = white.gameObject.AddComponent<Image>();
+        _white.raycastTarget = false;
+        _white.enabled = false;
 
         _call = Label("call", rect, new Vector2(0, 92), 34);
         _big = Label("big", rect, new Vector2(0, 230), 110);
@@ -65,6 +75,22 @@ internal static class Feedback
         _big.color = colour;
         _bigBorn = Time.time;
         _bigSeconds = seconds;
+    }
+
+    /// <summary>A flash in the eyes: the view turns white at once and comes back within that many seconds.</summary>
+    internal static void Flash(float most, float seconds)
+    {
+        _whiteBorn = Time.time;
+        _whiteMost = Mathf.Clamp01(most);
+        _whiteSeconds = seconds;
+    }
+
+    private static void Fade()
+    {
+        if (_white == null) return;
+        float left = 1f - (Time.time - _whiteBorn) / _whiteSeconds, a = left <= 0f ? 0f : _whiteMost * Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, left * 1.5f));
+        if (_white.enabled != a > 0f) _white.enabled = a > 0f;
+        if (a > 0f) _white.color = new Color(1f, 0.99f, 0.95f, a);
     }
 
     /// <summary>A ball of the local player hit a person; true for the face.</summary>
@@ -157,6 +183,7 @@ internal static class Feedback
 
     internal static void Tick()
     {
+        Fade();
         Pop(_call, _callBorn, 0.9f);
         Pop(_big, _bigBorn, _bigSeconds);
         for (int i = Lens.Count - 1; i >= 0; i--)
@@ -190,5 +217,7 @@ internal static class Feedback
         if (_root != null) Object.Destroy(_root);
         _root = null;
         _call = _big = null;
+        _white = null;
+        _whiteBorn = -100f;
     }
 }

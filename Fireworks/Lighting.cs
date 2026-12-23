@@ -13,14 +13,14 @@ namespace WhiteChristmas.Fireworks;
 internal static class Lighting
 {
     private const string LightRequest = "fire.light", Lit = "fire.lit";
-    private const float Reach = 3.2f, RocketFuse = 2.2f, OtherFuse = 2.6f, FountainSeconds = 20f;
+    private const float Reach = 3.2f, FountainSeconds = 20f, SparklerSeconds = 25f;
 
-    private sealed class Place { public string Id = ""; public float X, Y, Z, Yaw; public int Seed; }
+    private sealed class Place { public string Id = ""; public float X, Y, Z, Yaw; public int Seed, Peer; }
 
     private static readonly List<(GameObject Go, float Until)> Standing = new();
     private static GameObject? _held;
     private static string _heldId = "";
-    private static float _since;
+    private static float _since, _sparklerUntil;
 
     /// <summary>The firework or the bell in the hand, null for anything else.</summary>
     internal static string? Held { get; private set; }
@@ -30,6 +30,7 @@ internal static class Lighting
         Bus.HandleOnHost<Place>(LightRequest, (peer, p) =>
         {
             if (Array.IndexOf(Wares.All, p.Id) < 0) { Core.Log.Warning($"fireworks: player {peer} lights something unknown, {p.Id}"); return; }
+            p.Peer = peer;
             p.Seed = Random.Range(1, int.MaxValue);
             Core.Log.Msg(FormattableString.Invariant($"fireworks: player {peer} lights {p.Id} at {p.X:0.0} {p.Y:0.0} {p.Z:0.0}"));
             Bus.ToEveryone(Lit, p);
@@ -45,8 +46,12 @@ internal static class Lighting
             var bag = PlayerSingleton<PlayerInventory>.Instance;
             string? id = bag.EquippingEnabled && bag.EquippedSlotIndex != -1 ? bag.equippedSlot?.ItemInstance?.ID : null;
             if (id == Wares.Bell ? Options.Santa : id != null && Options.Fireworks && Array.IndexOf(Wares.All, id) >= 0) Held = id;
+            // A burning sparkler stays in the hand after the last one has left the bag.
+            if (id == null && Time.time < _sparklerUntil) Held = Wares.Sparkler;
+            if (id != null && id != Wares.Sparkler) _sparklerUntil = 0f;
         }
         ShowHeld();
+        Stunts.Tick();
         if (Held != null && _since > 0.25f && GameInput.GetButtonDown(GameInput.ButtonCode.PrimaryClick)) Use();
         for (int i = Standing.Count - 1; i >= 0; i--)
         {
@@ -74,10 +79,12 @@ internal static class Lighting
         }
         // Comes up from below and sways with the steps.
         float up = 1f - Mathf.Pow(1f - Mathf.Clamp01(_since / 0.22f), 3f), walk = Mathf.Clamp01(Player.Local.VelocityCalculator.Velocity.magnitude / 5f);
-        Vector3 at = _heldId switch { Wares.Rocket => new Vector3(0.2f, -0.42f, 0.55f), Wares.Fountain => new Vector3(0.21f, -0.27f, 0.5f), Wares.Bell => new Vector3(0.17f, -0.2f, 0.42f), _ => new Vector3(0.24f, -0.34f, 0.62f) };
+        var ware = Wares.Find(_heldId);
+        Vector3 at = ware?.Hand ?? new Vector3(0.17f, -0.2f, 0.42f);
         at += new Vector3(Mathf.Sin(Time.time * 6f) * 0.006f, Mathf.Abs(Mathf.Cos(Time.time * 6f)) * 0.01f, 0f) * walk;
         _held.transform.localPosition = at + Vector3.down * (0.35f * (1f - up));
-        _held.transform.localRotation = _heldId == Wares.Bell ? Quaternion.Euler(-10f, 0f, -8f + Santa.HandBell.Swing) : _heldId == Wares.Battery ? Quaternion.Euler(-14f, 24f, 0f) : Quaternion.Euler(-8f, 0f, -12f);
+        _held.transform.localRotation = ware != null ? Quaternion.Euler(ware.Turn) : Quaternion.Euler(-10f, 0f, -8f + Santa.HandBell.Swing);
+        _held.transform.localScale = Vector3.one * (ware?.Scale ?? 1f);
     }
 
     private static void PutAway()
@@ -93,6 +100,15 @@ internal static class Lighting
         if (Held == null) { Core.Log.Msg("fireworks: nothing to light in the hand"); return; }
         if (Held == Wares.Bell) { Santa.HandBell.Use(); return; }
         var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
+        if (Held == Wares.Sparkler)
+        {
+            if (Time.time < _sparklerUntil) { Core.Log.Msg("fireworks: the sparkler in the hand still burns"); return; }
+            var me = Player.Local.PlayerBasePosition;
+            if (!Bus.ToHost(LightRequest, new Place { Id = Held, X = me.x, Y = me.y, Z = me.z })) return;
+            PlayerSingleton<PlayerInventory>.Instance.equippedSlot.ChangeQuantity(-1, false);
+            _sparklerUntil = Time.time + SparklerSeconds + 1f;
+            return;
+        }
         Vector3 ahead = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
         if (ahead.sqrMagnitude < 0.5f) ahead = Player.Local.transform.forward;
         int mask = LayerMask.GetMask("Default", "Terrain");
@@ -116,23 +132,41 @@ internal static class Lighting
 
     private static void Burn(Place p)
     {
+        var ware = Wares.Find(p.Id);
+        if (ware == null) { Core.Log.Warning("fireworks: this machine does not know " + p.Id); return; }
+        var by = Balls.PlayerOf(p.Peer);
+        bool mine = p.Peer == Bus.LocalPeer;
         var at = new Vector3(p.X, p.Y + 0.03f, p.Z);
         var r = new System.Random(p.Seed);
+        if (p.Id == Wares.Sparkler) { Stunts.Sparkler(mine, by, SparklerSeconds, HandTip); return; }
         var body = Wares.Model(p.Id, true, LayerMask.NameToLayer("Default"));
-        body.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, p.Yaw, 0f));
-        Tracks.Dent(at, p.Id == Wares.Battery ? 0.3f : 0.14f, 0.6f, 0.6f);
-        float fuse = p.Id == Wares.Rocket ? RocketFuse : OtherFuse;
-        Vector3 tip = at + Vector3.up * Wares.FuseHeight(p.Id);
-        Sparks.Fuse(tip, fuse);
-        float seconds;
-        switch (p.Id)
+        var turn = Quaternion.Euler(0f, p.Yaw, 0f);
+        body.transform.SetPositionAndRotation(at, turn);
+        Tracks.Dent(at, ware.Hole, 0.6f, 0.6f);
+        float fuse = ware.Fuse;
+        Vector3 tip = at + Vector3.up * ware.Height;
+        if (p.Id != Wares.Orb) Sparks.Fuse(tip, fuse);
+        float seconds = p.Id switch
         {
-            case Wares.Rocket: seconds = Rocket(body, tip, fuse, r); break;
-            case Wares.Fountain: seconds = Fountain(tip, fuse, r); break;
-            default: seconds = Battery(tip, fuse, r); break;
-        }
+            Wares.Rocket => Rocket(body, tip, fuse, r),
+            Wares.Fountain => Fountain(tip, fuse, r),
+            Wares.Battery => Battery(tip, fuse, r),
+            Wares.Cracker => Stunts.Cracker(body, at, fuse, r),
+            Wares.Spinner => Stunts.Spinner(body, at, fuse, r),
+            Wares.Candle => Stunts.Candle(tip, fuse, r),
+            Wares.Crate => Stunts.Crate(tip, turn, fuse, r),
+            Wares.Desert => Stunts.Desert(body, at, fuse, by, mine, r),
+            Wares.Thud => Stunts.Thud(body, at, fuse),
+            Wares.Orb => Stunts.Orb(body, at, fuse),
+            Wares.Dragon => Stunts.Dragon(body, at, turn, fuse, r),
+            _ => Stunts.Komodo(body, at, fuse, r),
+        };
         Standing.Add((body, Time.time + seconds));
     }
+
+    // Where the sparkler burns, seen through the eyes of the local player; the glow eats its way down the wire.
+    private static Vector3? HandTip(float done) =>
+        _held == null || _heldId != Wares.Sparkler ? null : _held.transform.TransformPoint(new Vector3(0f, Mathf.Lerp(0.29f, 0.13f, done), 0f));
 
     private static float Rocket(GameObject body, Vector3 from, float fuse, System.Random r)
     {
@@ -149,7 +183,7 @@ internal static class Lighting
             Effects.Burst("BallBurst", from, Vector3.up, 1.1f);
             Sparks.Climb(from, to, climb, new Color(1f, 0.72f, 0.3f), true, 0.26f);
         });
-        Sparks.Later(fuse + climb, () => Sparks.Shell(look, to, size, a, b));
+        Sparks.Later(fuse + climb, () => { Sparks.Shell(look, to, size, a, b); Onlookers.Awe(from, 1); });
         return fuse + 7f;
     }
 
@@ -168,6 +202,7 @@ internal static class Lighting
                 if (last) Sparks.Hiss("crackle", from, each, 0.5f, 70f);
             });
         }
+        Sparks.Later(fuse + 5f, () => Onlookers.Awe(from, 1));
         Sparks.Later(fuse, () => Sparks.Hiss("fountain", from, FountainSeconds, 0.8f, 60f));
         return fuse + FountainSeconds + 4f;
     }
@@ -190,6 +225,7 @@ internal static class Lighting
             var mine = finale ? Look.Crackle : look;
             Sparks.Later(t, () => { Sparks.Climb(mouth, to, climb, b, false, 0.16f); Effects.Burst("StepPuff", mouth, Vector3.up, 1.5f); });
             Sparks.Later(t + climb, () => Sparks.Shell(mine, to, size, a, b));
+            if (i % 6 == 3) Sparks.Later(t + climb, () => Onlookers.Awe(from, 1));
             t += finale ? 0.22f : Next(r, 0.75f, 1.05f);
         }
         return t + 6f;
@@ -201,6 +237,9 @@ internal static class Lighting
         Held = null;
         foreach (var (go, _) in Standing) if (go != null) Object.Destroy(go);
         Standing.Clear();
+        _sparklerUntil = 0f;
+        Stunts.End();
+        Onlookers.End();
     }
 }
 

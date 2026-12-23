@@ -45,7 +45,26 @@
 
 ## Fireworks
 
-- Some of the presents from Santa hold rockets, fountains and batteries. Take one in your hand, click, and stand back.
+Both hardware stores sell them all winter. Take one in your hand, click, and stand back.
+
+| Firework | Price | What it does |
+|---|---|---|
+| Sparkler | $10 | Burns in your hand |
+| Jumping Cracker | $10 | Hops around and bangs |
+| Ground Spinner | $15 | Spins over the ground |
+| Firework Rocket | $30 | One shell over the roofs |
+| Roman Candle | $40 | Ten coloured balls |
+| Firework Fountain | $50 | Sparks for 20 seconds |
+| Desert Rocket | $60 | Always finds its target |
+| M-320 | $80 | Small, red, loud |
+| Firework Battery | $250 | 25 shots |
+| Hallowed Orb | $300 | Count to three |
+| Wizard's Dragon | $800 | Keep your head down |
+| Block Party | $1,200 | 100 shots |
+| Komodo 3000 | $3,000 | One shot. It gets very bright |
+
+- They hurt nobody. People on the street cheer, or run if one goes off next to them.
+- Some of the presents from Santa hold rockets, fountains and batteries.
 - When the year ends on your PC clock, the town counts down and a big show starts over the roofs.
 - On December 31 and January 1 the show also runs every in-game midnight.
 - There is a button behind the town hall. Do not press it.
@@ -78,7 +97,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | `ShortDays` | `true` | Late sunrise and early sunset |
 | `YellowSnow` | `true` | You know what it is |
 | `Santa` | `true` | Santa's flights and the bell that calls him. In co-op the host decides |
-| `Fireworks` | `true` | Rockets and the New Year show. In co-op the host decides when the show starts |
+| `Fireworks` | `true` | The fireworks in the stores and the New Year show. In co-op the host decides when the show starts |
 | `SantaHats` | `true` | Hats on townspeople and players |
 | `Music` | `true` | Sleigh bells, the carol and the hour chime |
 

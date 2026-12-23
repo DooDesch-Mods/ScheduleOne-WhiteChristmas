@@ -137,7 +137,7 @@ internal static class Reactions
         return (h >> 8 & 0xffff) / 65535f;
     }
 
-    private static bool HasBetterThingsToDo(NPC npc)
+    internal static bool HasBetterThingsToDo(NPC npc)
     {
         var active = npc.Behaviour?.activeBehaviour;
         if (active == null) return false;

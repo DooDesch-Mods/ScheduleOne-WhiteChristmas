@@ -187,6 +187,190 @@ def bell():
     finish(p, 'bell')
 
 
+def shape(size, colour, draw):
+    """One shaded part: draw paints its outline in white on black."""
+    mask = Image.new('L', size, 0)
+    draw(ImageDraw.Draw(mask))
+    face = colour if isinstance(colour, Image.Image) else Image.new('RGBA', size, colour + (255,))
+    face.putalpha(mask)
+    return rounded(face)
+
+
+def tube(p, x, y, w, h, colour, round_=0):
+    p.alpha_composite(shape((w, h), colour, lambda d: d.rounded_rectangle((0, 0, w - 1, h - 1), round_, fill=255)), (x, y))
+
+
+def turned(p, angle):
+    return p.rotate(angle, resample=Image.BICUBIC, center=(FINE // 2, FINE // 2))
+
+
+def blank():
+    return Image.new('RGBA', (FINE, FINE), (0, 0, 0, 0))
+
+
+def patterned(w, h, back, front, kind):
+    face = Image.new('RGBA', (w, h), back + (255,))
+    d = ImageDraw.Draw(face)
+    if kind == 'stars':
+        for i, y in enumerate(range(20, h + 40, 62)):
+            for x in range(-10 + (i % 2) * 38, w + 40, 76):
+                d.polygon([(x + np.sin(k * np.pi / 5) * (22 if k % 2 == 0 else 9), y - np.cos(k * np.pi / 5) * (22 if k % 2 == 0 else 9)) for k in range(10)], fill=front + (255,))
+    elif kind == 'scales':
+        for i, y in enumerate(range(h, -60, -34)):
+            for x in range(-40 + (i % 2) * 28, w + 40, 56):
+                d.ellipse((x, y, x + 54, y + 62), fill=front + (255,), outline=back + (255,), width=6)
+    else:
+        for k in range(-h, w + h, 90):
+            d.polygon([(k, 0), (k + 45, 0), (k + 45 - h, h), (k - h, h)], fill=front + (255,))
+    return face
+
+
+GREEN, BLUE, SAND, WOOD = (24, 110, 52), (22, 40, 128), (214, 148, 62), (140, 96, 56)
+
+
+def sparkler():
+    p = blank()
+    tube(p, 376, 300, 16, 430, (110, 110, 116))
+    tube(p, 368, 300, 32, 230, (150, 148, 152), 14)
+    spray(p, (384, 270), [(a, 245 if k % 2 else 185) for k, a in enumerate(range(0, 360, 20))], 12)
+    finish(turned(p, -24), 'sparkler')
+
+
+def cracker():
+    p = blank()
+    for i, x in enumerate((190, 290, 390, 490)):
+        tube(p, x, 250 + (i % 2) * 14, 92, 400, RED if i % 2 == 0 else GREEN, 12)
+    tube(p, 172, 430, 428, 54, GOLD, 8)
+    d = ImageDraw.Draw(p)
+    d.line([(384, 250), (400, 180), (360, 130), (410, 84)], fill=(196, 170, 120, 255), width=16, joint='curve')
+    spray(p, (410, 84), [(a, 90) for a in range(0, 360, 45)], 3)
+    finish(turned(p, -14), 'cracker')
+
+
+def spinner():
+    p = blank()
+    for k in range(3):
+        spray(p, (384 + np.sin(k * 2.094) * 215, 384 - np.cos(k * 2.094) * 215), [(k * 120 + 62 + a, 135) for a in (-16, 0, 16)], 5 + k)
+    face = striped(460, 460)
+    mask = Image.new('L', face.size, 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 459, 459), fill=255)
+    face.putalpha(mask)
+    p.alpha_composite(rounded(face), (154, 154))
+    d = ImageDraw.Draw(p)
+    d.ellipse((154, 154, 613, 613), outline=GOLD + (255,), width=22)
+    d.ellipse((310, 310, 458, 458), fill=(170, 118, 34, 255))
+    d.ellipse((318, 312, 446, 440), fill=GOLD + (255,))
+    finish(p, 'spinner')
+
+
+def candle():
+    p = blank()
+    tube(p, 314, 250, 140, 480, patterned(140, 480, BLUE, (250, 214, 92), 'stars'), 6)
+    for y in (246, 470, 694):
+        tube(p, 306, y, 156, 38, GOLD, 6)
+    d = ImageDraw.Draw(p)
+    for (x, y, r, c) in ((384, 170, 46, (255, 70, 60)), (330, 74, 34, (90, 230, 120)), (452, 60, 28, (120, 170, 255))):
+        glow = blank()
+        ImageDraw.Draw(glow).ellipse((x - r * 1.7, y - r * 1.7, x + r * 1.7, y + r * 1.7), fill=c + (170,))
+        p.alpha_composite(glow.filter(ImageFilter.GaussianBlur(18)))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=c + (255,))
+        d.ellipse((x - r * 0.5, y - r * 0.6, x + r * 0.2, y + r * 0.1), fill=(255, 250, 235, 255))
+    finish(turned(p, -16), 'candle')
+
+
+def desert():
+    p = blank()
+    d = ImageDraw.Draw(p)
+    for s in (-1, 1):
+        d.polygon([(384 + s * 80, 470), (384 + s * 210, 640), (384 + s * 210, 730), (384 + s * 80, 600)], fill=SAND + (255,))
+    p.alpha_composite(shape((150, 90), DARK, lambda q: q.polygon([(35, 0), (115, 0), (150, 90), (0, 90)], fill=255)), (309, 610))
+    tube(p, 289, 230, 190, 390, RED, 8)
+    for y in (230, 580):
+        tube(p, 281, y, 206, 40, GOLD, 6)
+    p.alpha_composite(shape((190, 200), GOLD, lambda q: q.pieslice((0, 0, 189, 420), 180, 360, fill=255)), (289, 36))
+    d.polygon([(384 - 14, 470), (384 + 14, 470), (384 + 8, 690), (384 - 8, 690)], fill=(178, 110, 40, 255))
+    finish(turned(p, -34), 'desert')
+
+
+def m320():
+    p = blank()
+    tube(p, 244, 330, 280, 380, RED, 26)
+    d = ImageDraw.Draw(p)
+    d.ellipse((244, 292, 523, 372), fill=(120, 14, 18, 255))
+    d.ellipse((262, 302, 505, 362), fill=(168, 22, 26, 255))
+    d.line([(384, 330), (392, 230), (450, 170), (430, 100)], fill=(36, 130, 60, 255), width=24, joint='curve')
+    spray(p, (430, 100), [(a, 100) for a in range(0, 360, 40)], 6)
+    finish(turned(p, -8), 'm320')
+
+
+def orb():
+    p = blank()
+    glow = blank()
+    ImageDraw.Draw(glow).ellipse((90, 160, 678, 748), fill=(255, 214, 110, 120))
+    p.alpha_composite(glow.filter(ImageFilter.GaussianBlur(40)))
+    tube(p, 362, 40, 44, 190, GOLD, 8)
+    tube(p, 304, 88, 160, 44, GOLD, 8)
+    y, x = np.mgrid[0:480, 0:480].astype('float32') / 240 - 1
+    r = np.sqrt(x * x + y * y)
+    light = np.clip(1.12 - np.sqrt((x + 0.35) ** 2 + (y + 0.4) ** 2) * 0.72, 0.22, 1.1)[..., None]
+    rgb = np.array(GOLD, dtype='float32') * light
+    belt = (np.abs(y - 0.06 * (1 - x * x) * 2) < 0.12)[..., None]
+    rgb = np.where(belt, np.array(RED, dtype='float32') * light, rgb)
+    rgb += 190 * np.clip(1 - np.sqrt((x + 0.42) ** 2 + (y + 0.48) ** 2) * 4.5, 0, 1)[..., None]
+    layer = np.dstack([np.clip(rgb, 0, 255), np.clip((1 - r) * 120, 0, 1) * 255]).astype('uint8')
+    p.alpha_composite(Image.fromarray(layer, 'RGBA'), (144, 226))
+    tube(p, 314, 204, 140, 44, GOLD, 12)
+    finish(p, 'orb')
+
+
+def dragon():
+    p = blank()
+    d = ImageDraw.Draw(p)
+    d.rectangle((374, 470, 394, 760), fill=WOOD + (255,))
+    for s in (-1, 1):
+        d.polygon([(384 + s * 70, 330), (384 + s * 230, 190), (384 + s * 330, 270), (384 + s * 262, 330), (384 + s * 236, 420), (384 + s * 170, 400), (384 + s * 130, 470), (384 + s * 70, 440)], fill=(178, 24, 28, 255), outline=(110, 10, 16, 255), width=6)
+        d.line([(384 + s * 70, 335), (384 + s * 236, 420)], fill=(110, 10, 16, 255), width=6)
+        d.line([(384 + s * 70, 335), (384 + s * 262, 330)], fill=(110, 10, 16, 255), width=6)
+    tube(p, 304, 220, 160, 340, patterned(160, 340, (10, 60, 28), (40, 150, 64), 'scales'), 6)
+    for y in (216, 530):
+        tube(p, 296, y, 176, 36, GOLD, 6)
+    p.alpha_composite(shape((200, 180), RED, lambda q: q.polygon([(100, 0), (200, 180), (0, 180)], fill=255)), (284, 40))
+    finish(turned(p, -18), 'dragon')
+
+
+def crate():
+    p = blank()
+    spray(p, (384, 210), [(-44, 170), (-22, 205), (0, 215), (22, 205), (44, 170)], 9)
+    d = ImageDraw.Draw(p)
+    d.polygon([(384, 190), (740, 310), (384, 450), (28, 310)], fill=(120, 18, 22, 255))
+    for i in range(10):
+        for j in range(10):
+            x, y = 384 + (i - j) * 33.5, 204 + (i + j) * 12.2
+            d.ellipse((x - 14, y - 7, x + 14, y + 9), fill=DARK + (255,), outline=GOLD + (255,), width=3)
+    d.polygon([(28, 310), (384, 450), (384, 758), (28, 600)], fill=RED + (255,))
+    d.polygon([(384, 450), (740, 310), (740, 600), (384, 758)], fill=(148, 16, 22, 255))
+    d.polygon([(28, 400), (384, 545), (384, 660), (28, 508)], fill=BLUE + (255,))
+    d.polygon([(384, 545), (740, 400), (740, 508), (384, 660)], fill=(15, 28, 92, 255))
+    for k in range(4):
+        for x, y in ((90 + k * 82, 480 + k * 33), (440 + k * 82, 580 - k * 33)):
+            d.polygon([(x + np.sin(m * np.pi / 5) * (28 if m % 2 == 0 else 11), y - np.cos(m * np.pi / 5) * (28 if m % 2 == 0 else 11)) for m in range(10)], fill=(250, 214, 92, 255))
+    for y in (0, 262):
+        d.polygon([(28, 310 + y), (384, 450 + y), (384, 480 + y), (28, 340 + y)], fill=GOLD + (255,))
+        d.polygon([(384, 450 + y), (740, 310 + y), (740, 340 + y), (384, 480 + y)], fill=(176, 126, 40, 255))
+    finish(p, 'crate')
+
+
+def komodo():
+    p = blank()
+    tube(p, 134, 620, 500, 120, WOOD, 8)
+    p.alpha_composite(shape((260, 200), RED, lambda q: q.ellipse((0, 0, 259, 259), fill=255)), (254, 40))
+    tube(p, 224, 170, 320, 470, (52, 50, 56), 10)
+    tube(p, 224, 340, 320, 150, patterned(320, 150, (20, 19, 20), (242, 188, 24), 'hazard'), 0)
+    for y in (166, 590):
+        tube(p, 210, y, 348, 46, GOLD, 8)
+    finish(turned(p, -6), 'komodo')
+
+
 snowball('snowball', (0.97, 0.985, 1.0))
 snowball('yellow', (0.98, 0.86, 0.34))
 letter()
@@ -194,3 +378,5 @@ rocket()
 fountain()
 battery()
 bell()
+for draw in (sparkler, cracker, spinner, candle, desert, m320, orb, dragon, crate, komodo):
+    draw()

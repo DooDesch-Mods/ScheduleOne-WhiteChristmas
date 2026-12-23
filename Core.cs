@@ -103,6 +103,7 @@ public sealed class Core : MelonMod
         Register("santa", Santa.SantaNight.Begin, Santa.SantaNight.Tick, null, Santa.SantaNight.End);
         Register("bell", Santa.HandBell.Begin, null, null, null);
         Register("fireworks", Fireworks.Lighting.Begin, Fireworks.Lighting.Tick, null, Fireworks.Lighting.End);
+        Register("firework shop", Fireworks.Shelf.Begin, Fireworks.Shelf.Tick, null, Fireworks.Shelf.End, () => Options.Fireworks);
         Register("new year", Fireworks.NewYear.Begin, Fireworks.NewYear.Tick, null, Fireworks.NewYear.End);
         Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);

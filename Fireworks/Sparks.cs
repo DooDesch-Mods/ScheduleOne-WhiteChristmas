@@ -9,7 +9,7 @@ internal enum Look { Peony, Twin, Ring, Palm, Willow, Crackle, Strobe, Heart, Fl
 /// Draws everything that burns: shells, climbing rockets, fountains and fuses. Spark.shader moves the stars; this class
 /// only owns the meshes, the running effects, the light they throw on the snow and the bangs, which arrive late from afar.
 /// </summary>
-internal static class Sparks
+internal static partial class Sparks
 {
     private const float SoundSpeed = 343f, Far = 900f;
     private const int Lamps = 5, Tail = 8;
@@ -36,7 +36,7 @@ internal static class Sparks
     {
         internal GameObject Body = null!;
         internal Material Paint = null!;
-        internal float Born, Until;
+        internal float Born, Until, Rate = 1f;
     }
 
     private sealed class Lamp
@@ -199,7 +199,7 @@ internal static class Sparks
         return e;
     }
 
-    private static void Shine(Vector3 at, Color colour, float strength, float fade, float range)
+    internal static void Shine(Vector3 at, Color colour, float strength, float fade, float range)
     {
         Lamp? lamp = null;
         foreach (var l in Lights) if (lamp == null || l.Born + l.Fade * 3f < lamp.Born + lamp.Fade * 3f) lamp = l;
@@ -410,7 +410,7 @@ internal static class Sparks
 #if DEBUG
             if (Hold is float age) { e.Paint.SetFloat("_Age", Mathf.Min(Time.time - e.Born, age)); continue; }
 #endif
-            if (Time.time < e.Until) { e.Paint.SetFloat("_Age", Time.time - e.Born); continue; }
+            if (Time.time < e.Until) { e.Paint.SetFloat("_Age", (Time.time - e.Born) * e.Rate); continue; }
             Object.Destroy(e.Body);
             Spare.Add(e.Paint);
             Live.RemoveAt(i);

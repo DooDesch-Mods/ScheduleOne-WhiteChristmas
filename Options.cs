@@ -18,7 +18,7 @@ internal static class Options
         _days = cat.CreateEntry("ShortDays", true, "Short days", "Sunrise at 8:00 and sunset at 16:30.");
         _yellow = cat.CreateEntry("YellowSnow", true, "Yellow snow", "Yellow patches in the snow and their quest.");
         _santa = cat.CreateEntry("Santa", true, "Santa", "Santa flies over the town at 22:00 from December 24 to 26. In co-op the host decides.");
-        _fire = cat.CreateEntry("Fireworks", true, "Fireworks", "Rockets, fountains and batteries, and the show at New Year. In co-op the host decides about the show.");
+        _fire = cat.CreateEntry("Fireworks", true, "Fireworks", "Fireworks in both hardware stores, and the show at New Year. In co-op the host decides about the show.");
     }
 
     internal static bool Tree => _tree.Value;

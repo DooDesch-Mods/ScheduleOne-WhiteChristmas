@@ -1,5 +1,5 @@
-"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [bell|looks|play|show]
-Lights every firework like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
+"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [shop|new|bell|looks|play|show]
+Buys fireworks in the hardware stores, lights every one like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
 Prints PASS or FAIL for each check; pictures go to tests/shots/fire_*.png."""
 import datetime
 import pathlib
@@ -58,6 +58,72 @@ s1('run', 'setpoliceignoreplayers true')
 s1('time', '2230')
 s1('tp', 20, 1.5, 40, '--yaw', 90)
 time.sleep(2)
+
+NEW = [('wc_sparkler', 10), ('wc_cracker', 10), ('wc_spinner', 15), ('wc_candle', 40), ('wc_desert', 60), ('wc_m320', 80), ('wc_orb', 300), ('wc_dragon', 800), ('wc_crate', 1200), ('wc_komodo', 3000)]
+
+if wants('shop'):
+    s1('time', '1200')
+    s1('run', 'clearinventory')
+    s1('run', 'changecash 9000')
+    s1('run', 'changebalance 9000')
+    out = wc('shelf')
+    check('both stores sell all 13 kinds', out.count('13 of 13') == 2, out)
+    for store in ('hank', 'dan'):
+        wc('shelf open ' + store)
+        time.sleep(1.5)
+        keep(s1('shot'), 'shop_' + store)
+        out = wc('shelf buy wc_' + ('cracker 5 hank' if store == 'hank' else 'komodo 1 dan'))
+        time.sleep(1)
+        wc('shelf close ' + store)
+        want = 'for 50' if store == 'hank' else 'for 3000'
+        check(store + ' takes the right price', want in out, out)
+    out = wc('bag')
+    check('what was bought is in the bag', 'wc_cracker x5' in out and 'wc_komodo x1' in out, out)
+    s1('run', 'clearinventory')
+
+if wants('new'):
+    # Second after lighting, camera, target, angle. No camera means through the eyes of the player.
+    side = lambda far, up, look, fov=62: ([20 - far * 0.3, up, 40 - far], [24, look, 40], fov)
+    SHOTS = {
+        'wc_sparkler': [(1.5, None), (6, None)],
+        'wc_cracker': [(0.8, None), (3.4, None), (4.6, None)],
+        'wc_spinner': [(3.6, None), (6.2, None)],
+        'wc_candle': [(4.4, side(26, 4, 11)), (8.0, None)],
+        'wc_desert': [(3.4, side(16, 3, 9)), (4.8, None), (6.0, None)],
+        'wc_m320': [(1.0, None), (4.55, None), (4.75, side(24, 3, 3))],
+        'wc_orb': [(2.6, None), (4.1, None), (4.6, side(45, 5, 12))],
+        'wc_dragon': [(5.4, side(60, 8, 32, 70)), (8.2, None), (9.0, None), (11.5, side(60, 8, 30, 75)), (15.2, side(70, 8, 45, 75))],
+        'wc_crate': [(2.0, None), (7.0, side(70, 6, 30, 70)), (16.0, side(70, 6, 30, 70)), (24.5, side(70, 6, 30, 70)), (29.0, side(70, 6, 30, 70)), (39.0, side(80, 6, 36, 75)), (42.5, side(80, 6, 36, 75))],
+        'wc_komodo': [(1.0, None), (6.2, None), (9.75, None), (12.0, None), (12.8, side(75, 30, 20, 75)), (16.5, side(75, 6, 60, 80)), (19.0, None)],
+    }
+    LASTS = {'wc_sparkler': 28, 'wc_cracker': 12, 'wc_spinner': 12, 'wc_candle': 18, 'wc_desert': 14, 'wc_m320': 10, 'wc_orb': 12, 'wc_dragon': 24, 'wc_crate': 58, 'wc_komodo': 26}
+    s1('time', '2230')
+    for ware, _ in NEW:
+        name = ware[3:]
+        s1('tp', 20, 1.5, 40, '--yaw', 90)
+        s1('run', 'clearinventory')
+        s1('run', f'give {ware} 1')
+        time.sleep(0.6)
+        wc('hold ' + ware)
+        time.sleep(1)
+        keep(s1('shot'), name + '_held')
+        lit = time.time()
+        out = wc('light')
+        check(f'{name}: is lit', 'lights ' + ware in out + s1('log', '-n', 40), out)
+        for at, view in SHOTS[ware]:
+            time.sleep(max(0, lit + at - time.time()))
+            picture = f'{name}_{at:04.1f}'
+            if view: film(picture, *view)
+            else:
+                s1('cam', 'release')
+                keep(s1('shot'), picture)
+        s1('cam', 'release')
+        for _ in range(60):
+            if 'burning 0, moving 0, planned 0' in (out := wc('show')): break
+            time.sleep(1)
+        check(f'{name}: burns out', 'burning 0, moving 0, planned 0' in out and time.time() - lit < LASTS[ware] + 15, f'{time.time() - lit:.0f} s ' + out)
+        check(f'{name}: is used up', ware not in wc('bag'), wc('bag'))
+    s1('time', '2230')
 
 if wants('bell'):
     s1('time', '1200')
