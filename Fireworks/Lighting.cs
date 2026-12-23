@@ -127,18 +127,25 @@ internal static class Lighting
     }
 
 #if DEBUG
-    /// <summary>Stands every firework unlit in two rows in front of the player, for ten minutes.</summary>
+    // For pictures: the tall ones at the back, nothing in front of a label.
+    private static readonly (string Id, float Aside, float Ahead, float Turn)[] Group =
+    {
+        (Wares.Rocket, -1.02f, 2.35f, 0f), (Wares.Crate, -0.36f, 2.3f, 8f), (Wares.Komodo, 0.42f, 2.35f, -6f), (Wares.Desert, 1.1f, 2.2f, -12f), (Wares.Dragon, -0.92f, 1.8f, 12f), (Wares.Candle, 0.86f, 1.85f, 0f),
+        (Wares.Sparkler, -0.68f, 1.35f, 0f), (Wares.Thud, -0.42f, 1.45f, 0f), (Wares.Cracker, -0.2f, 1.35f, 0f), (Wares.Spinner, 0.03f, 1.4f, 0f), (Wares.Orb, 0.26f, 1.5f, 0f), (Wares.Battery, 0.62f, 1.5f, -14f), (Wares.Fountain, 1.02f, 1.55f, -10f),
+    };
+
+    /// <summary>Stands every firework unlit as a group in front of the player, for ten minutes.</summary>
     internal static void LineUp()
     {
         var me = Player.Local.transform;
         var turn = Quaternion.Euler(0f, me.eulerAngles.y, 0f);
-        for (int i = 0; i < Wares.All.Length; i++)
+        foreach (var (id, aside, ahead, own) in Group)
         {
-            var at = me.position + turn * new Vector3((i % 7 - 3) * 0.6f, 0f, 1.6f + i / 7);
+            var at = me.position + turn * new Vector3(aside, 0f, ahead);
             if (Physics.Raycast(at + Vector3.up, Vector3.down, out var hit, 4f, LayerMask.GetMask("Default", "Terrain"), QueryTriggerInteraction.Ignore)) at = hit.point;
             at.y += Bed.Now(at, out _);
-            var body = Wares.Model(Wares.All[i], true, LayerMask.NameToLayer("Default"));
-            body.transform.SetPositionAndRotation(at, turn);
+            var body = Wares.Model(id, true, LayerMask.NameToLayer("Default"));
+            body.transform.SetPositionAndRotation(at, turn * Quaternion.Euler(0f, own, 0f));
             Standing.Add((body, Time.time + 600f));
         }
         Core.Log.Msg($"fireworks: {Wares.All.Count(Casts.Has)} of {Wares.All.Length} are modelled");
