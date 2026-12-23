@@ -53,7 +53,7 @@ internal static class SantaNight
     private static readonly List<(float At, int Peer)> Revenge = new();
     private static readonly List<(float At, int Peer)> Releases = new();
     private static float _nextLook, _nextDrop, _cash, _turn;
-    private static int _dropped, _torn, _target, _lastLine;
+    private static int _dropped, _torn, _target, _lastLine, _day, _lastTime;
     private static float _nextTorn;
     private static bool _live;
 
@@ -208,8 +208,10 @@ internal static class SantaNight
         _nextLook = now + 1f;
         if (!Loaded || !NetworkSingleton<TimeManager>.InstanceExists) return;
         int time = NetworkSingleton<TimeManager>.Instance.CurrentTime;
-        // After the night's sleep nothing of him is left.
-        if (time is >= MorningFrom and < StartTime && !Forced && (_live || Lying.Count > 0)) { HostEnd("the night is over"); return; }
+        // After the night's sleep nothing of him is left. A bell can also call him during the day, so the hour alone says nothing.
+        bool light = time is >= MorningFrom and < StartTime, slept = light && (GiftMorning.Today != _day || _lastTime is >= StartTime or < MorningFrom);
+        _lastTime = time;
+        if (slept && !Forced && (_live || Lying.Count > 0)) { HostEnd("the night is over"); return; }
         if (!Options.Santa || _live || time < StartTime) return;
 #if DEBUG
         if (!_anyDay)
@@ -224,6 +226,15 @@ internal static class SantaNight
 
     private static bool Forced;
 
+    /// <summary>Host only: somebody rang the bell.</summary>
+    internal static HandBell.Answer Call(int peer)
+    {
+        if (!Options.Santa || !Loaded || !NetworkSingleton<TimeManager>.InstanceExists) return HandBell.Answer.SwitchedOff;
+        if (_live || Sleigh.Flying) return HandBell.Answer.AlreadyHere;
+        Start();
+        return HandBell.Answer.Comes;
+    }
+
     private static void HostEnd(string why)
     {
         Core.Log.Msg($"santa: {why}, {Lying.Count} present(s) go with it");
@@ -234,9 +245,20 @@ internal static class SantaNight
 
     private static void Start()
     {
+        // What still lies around from the flight before stays, on the new clock.
+        float before = Clock;
+        var kept = Lying.ToList();
         Reset();
+        foreach (var (id, l) in kept)
+        {
+            l.Drop.T0 -= before;
+            l.Drop.T1 -= before;
+            Lying[id] = l;
+        }
         _live = true;
         _zero = Time.time;
+        _day = GiftMorning.Today;
+        _lastTime = NetworkSingleton<TimeManager>.Instance.CurrentTime;
         _nextDrop = FirstDrop;
         var (at, _) = Target();
         Vector3 ahead = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
@@ -528,6 +550,7 @@ internal static class SantaNight
             case "anyday": _anyDay = true; WhiteChristmasGiftSave.Data.SantaDay = -1; break;
             case "hit": for (int i = 0; i < n; i++) Bus.ToHost(HitRequest, new HitRequestBody()); break;
             case "throw": ThrowAtHim(); break;
+            case "ring": Debugging.DevConsole.Say("in the hand: " + (Fireworks.Lighting.Held ?? "nothing")); if (Fireworks.Lighting.Held == Fireworks.Wares.Bell) HandBell.Use(); break;
             case "coal": Coal(Bus.LocalPeer); break;
             case "drop": Release(Clock, true); break;
             case "open": { var d = Drops.Nearest(Player.Local.PlayerBasePosition); if (d == null) Debugging.DevConsole.Say("nothing lies there"); else Drops.Pressed?.Invoke(d.Id); break; }

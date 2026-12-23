@@ -7,10 +7,11 @@ using ItemCreator = S1API.Items.ItemCreator;
 
 namespace WhiteChristmas.Fireworks;
 
-/// <summary>The three fireworks as items of the inventory, and their models, which are made in code.</summary>
+/// <summary>The three fireworks and Santa's bell as items of the inventory, and their models, which are made in code.</summary>
 internal static class Wares
 {
-    internal const string Rocket = "wc_rocket", Fountain = "wc_fountain", Battery = "wc_battery";
+    internal const string Rocket = "wc_rocket", Fountain = "wc_fountain", Battery = "wc_battery", Bell = "wc_bell";
+    /// <summary>What can be lit.</summary>
     internal static readonly string[] All = { Rocket, Fountain, Battery };
 
     private static readonly Dictionary<string, Mesh> Meshes = new();
@@ -23,6 +24,7 @@ internal static class Wares
         Make(Rocket, L10n.T("Firework Rocket"), L10n.T("Whistles up and bursts over the roofs. Light it outside."), "rocket", 10);
         Make(Fountain, L10n.T("Firework Fountain"), L10n.T("Sprays sparks for 20 seconds. Light it outside."), "fountain", 10);
         Make(Battery, L10n.T("Firework Battery"), L10n.T("25 shots from one box. Light it outside."), "battery", 5);
+        Make(Bell, L10n.T("Santa's Bell"), L10n.T("Ring it outside and Santa comes flying."), "bell", 10);
     }
 
     private static void Make(string id, string name, string description, string icon, int stack)
@@ -64,6 +66,12 @@ internal static class Wares
                 Part("band", "gold", new Vector3(0.026f, 0.5f, 0f));
                 Part("tip", "red", new Vector3(0.026f, 0.52f, 0f));
                 break;
+            case Bell:
+                Part("bell", "gold", Vector3.zero);
+                Part("clapper", "dark", new Vector3(0f, -0.012f, 0f));
+                Part("grip", "wood", new Vector3(0f, 0.088f, 0f));
+                Part("collar", "red", new Vector3(0f, 0.084f, 0f));
+                break;
             case Fountain:
                 Part("foot", "green", Vector3.zero);
                 Part("cone", "stripes", new Vector3(0f, 0.02f, 0f));
@@ -97,6 +105,10 @@ internal static class Wares
             case "foot": Turned(v, uv, t, 24, (0.001f, 0f), (0.1f, 0f), (0.1f, 0.02f), (0.001f, 0.02f)); break;
             case "cone": Turned(v, uv, t, 24, (0.078f, 0f), (0.024f, 0.22f), (0.001f, 0.22f)); break;
             case "mouth": Turned(v, uv, t, 24, (0.03f, 0f), (0.026f, 0.016f), (0.012f, 0.016f), (0.01f, 0.004f), (0.001f, 0.004f)); break;
+            case "bell": Turned(v, uv, t, 32, (0.001f, 0.078f), (0.026f, 0.072f), (0.034f, 0.04f), (0.05f, 0.004f), (0.054f, 0f), (0.056f, 0.004f), (0.047f, 0.02f), (0.039f, 0.045f), (0.034f, 0.07f), (0.022f, 0.084f), (0.001f, 0.088f)); break;
+            case "clapper": Turned(v, uv, t, 14, (0.001f, 0f), (0.011f, 0.005f), (0.011f, 0.015f), (0.003f, 0.022f), (0.003f, 0.08f)); break;
+            case "grip": Turned(v, uv, t, 16, (0.009f, 0f), (0.013f, 0.03f), (0.011f, 0.07f), (0.015f, 0.09f), (0.011f, 0.102f), (0.001f, 0.106f)); break;
+            case "collar": Turned(v, uv, t, 20, (0.001f, 0f), (0.019f, 0f), (0.021f, 0.006f), (0.019f, 0.012f), (0.001f, 0.012f)); break;
             case "tube": Turned(v, uv, t, 12, (0.026f, 0f), (0.026f, 0.012f), (0.021f, 0.012f), (0.02f, 0.002f), (0.001f, 0.002f)); break;
             case "box": Box(v, uv, t, 0.33f, 0.186f); break;
             case "rim": Box(v, uv, t, 0.334f, 0.016f); break;

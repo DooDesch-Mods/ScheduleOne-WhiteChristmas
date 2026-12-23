@@ -22,6 +22,8 @@ internal sealed class WhiteChristmasGiftSave : Saveable
         public List<string> Friends = new();
         /// <summary>Elapsed day of the last night on which Santa came.</summary>
         public int SantaDay = -1;
+        /// <summary>Elapsed day of the last golden gift with a bell.</summary>
+        public int BellDay = -1;
         /// <summary>The last night of the game with fireworks at midnight, and the last year that was welcomed.</summary>
         public int ShowNight = -1, ShowYear;
     }

@@ -117,7 +117,7 @@ internal static class Hands
         }
         var show = _state is State.Holding or State.Winding or State.Throwing or State.Sniffing ? Controls.Show.Ball
             : _state == State.Empty && !other && _onSnow ? Controls.Show.PickUp : Controls.Show.Nothing;
-        if (_state == State.Empty && Fireworks.Lighting.Held != null) show = Controls.Show.Firework;
+        if (_state == State.Empty && Fireworks.Lighting.Held != null) show = Fireworks.Lighting.Held == Fireworks.Wares.Bell ? Controls.Show.Bell : Controls.Show.Firework;
         // The list stays as it is while the arm goes down for more.
         if (_state != State.Scooping) Controls.Set(show, _key.Value);
     }

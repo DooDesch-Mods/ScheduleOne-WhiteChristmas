@@ -163,9 +163,34 @@ def battery():
     finish(p, 'battery')
 
 
+def bell():
+    p = Image.new('RGBA', (FINE, FINE), (0, 0, 0, 0))
+    grip = Image.new('RGBA', (76, 220), (0, 0, 0, 0))
+    ImageDraw.Draw(grip).rounded_rectangle((0, 0, 75, 219), 36, fill=(138, 88, 48, 255))
+    p.alpha_composite(rounded(grip), (346, 70))
+    d = ImageDraw.Draw(p)
+    d.ellipse((338, 610, 430, 702), fill=DARK + (255,))
+    face = Image.new('RGBA', (460, 380), (0, 0, 0, 0))
+    y = np.arange(380) / 379
+    half = 78 + 74 * np.minimum(1, y / 0.22) ** 0.5 + 78 * y ** 3.2
+    ImageDraw.Draw(face).polygon([(230 - h, k) for k, h in enumerate(half)] + [(230 + h, k) for k, h in reversed(list(enumerate(half)))], fill=GOLD + (255,))
+    ImageDraw.Draw(face).rectangle((0, 296, 460, 312), fill=(176, 126, 40, 255))
+    mask = Image.new('L', face.size, 0)
+    ImageDraw.Draw(mask).polygon([(230 - h, k) for k, h in enumerate(half)] + [(230 + h, k) for k, h in reversed(list(enumerate(half)))], fill=255)
+    face.putalpha(mask)
+    p.alpha_composite(rounded(face), (154, 272))
+    d.ellipse((150, 622, 618, 668), fill=(120, 82, 24, 255))
+    d.ellipse((330, 624, 438, 716), fill=(60, 48, 44, 255))
+    band = Image.new('RGBA', (170, 44), RED + (255,))
+    p.alpha_composite(rounded(band), (299, 250))
+    p = p.rotate(-18, resample=Image.BICUBIC, center=(FINE // 2, FINE // 2))
+    finish(p, 'bell')
+
+
 snowball('snowball', (0.97, 0.985, 1.0))
 snowball('yellow', (0.98, 0.86, 0.34))
 letter()
 rocket()
 fountain()
 battery()
+bell()

@@ -1,4 +1,4 @@
-"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [looks|play|show]
+"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [bell|looks|play|show]
 Lights every firework like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
 Prints PASS or FAIL for each check; pictures go to tests/shots/fire_*.png."""
 import datetime
@@ -56,6 +56,44 @@ start = time.time()
 s1('time', '2230')
 s1('tp', 20, 1.5, 40, '--yaw', 90)
 time.sleep(2)
+
+if wants('bell'):
+    s1('time', '1200')
+    wc('santa off')
+    out = wc('gifts')
+    if 'from Santa' not in out: out = wc('giftmorning') + wc('gifts')
+    check('a golden gift with the bell lies under the tree', out.count('from Santa') == 1, [l for l in out.splitlines() if 'from Santa' in l])
+    wc('giftmorning')
+    out = wc('gifts')
+    check('only one a day', out.count('from Santa') == 1, out.count('from Santa'))
+    at = re.findall(r'from Santa at \(([-\d.]+), ([-\d.]+), ([-\d.]+)\)', wc('parcels'))
+    if at:
+        x, y, z = map(float, at[0])
+        film('golden', [x + 1.6, y + 1.5, z + 1.6], [x, y + 0.3, z], 50)
+    wc('giftopen ' + (re.findall(r'(\d+): \w+ from Santa', out) or ['99'])[0])
+    time.sleep(3)
+    check('opening it gives the bell', 'wc_bell x1' in wc('bag'), wc('bag'))
+    wc('hold wc_bell')
+    time.sleep(1.2)
+    keep(s1('shot'), 'held_bell')
+    out = wc('santa ring')
+    time.sleep(2)
+    out = wc('santa')
+    check('ringing it at noon calls Santa', 'live: True' in out and '5 reindeer' in out, out)
+    check('the bell is used up', 'wc_bell' not in wc('bag'), wc('bag'))
+    time.sleep(14)
+    keep(s1('shot'), 'called_day')
+    out = wc('santa')
+    check('he stays although it is day', 'live: True' in out, out)
+    s1('run', 'give wc_bell 1')
+    time.sleep(0.6)
+    wc('hold wc_bell')
+    time.sleep(0.6)
+    wc('santa ring')
+    time.sleep(1.5)
+    check('a second ring costs nothing while he is there', 'wc_bell x1' in wc('bag'), wc('bag'))
+    wc('santa off')
+    s1('time', '2230')
 
 if wants('looks'):
     for look in ('Peony', 'Twin', 'Ring', 'Palm', 'Willow', 'Crackle', 'Strobe', 'Heart', 'Flake', 'Year'):

@@ -116,7 +116,7 @@ internal static class Parcels
         if (gift.Kind != GiftKind.Player)
         {
             p.Shimmer = Object.Instantiate(Bundle.Prefab("GiftShimmer"), root.transform.position + Vector3.up * (p.Box.High + 0.1f), Quaternion.LookRotation(Vector3.up));
-            p.Shimmer.transform.localScale = Vector3.one * 0.6f;
+            p.Shimmer.transform.localScale = Vector3.one * (gift.ItemId == Fireworks.Wares.Bell ? 1.3f : 0.6f);
         }
         All[p.Id] = p;
         Taken.Add(slot);

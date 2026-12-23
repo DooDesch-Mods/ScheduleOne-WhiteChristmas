@@ -22,7 +22,7 @@ internal static class Lighting
     private static string _heldId = "";
     private static float _since;
 
-    /// <summary>The firework in the hand, null for anything else.</summary>
+    /// <summary>The firework or the bell in the hand, null for anything else.</summary>
     internal static string? Held { get; private set; }
 
     internal static void Begin()
@@ -40,11 +40,11 @@ internal static class Lighting
     internal static void Tick()
     {
         Held = null;
-        if (Options.Fireworks && Hands.CanUseHands())
+        if ((Options.Fireworks || Options.Santa) && Hands.CanUseHands())
         {
             var bag = PlayerSingleton<PlayerInventory>.Instance;
             string? id = bag.EquippingEnabled && bag.EquippedSlotIndex != -1 ? bag.equippedSlot?.ItemInstance?.ID : null;
-            if (id != null && Array.IndexOf(Wares.All, id) >= 0) Held = id;
+            if (id == Wares.Bell ? Options.Santa : id != null && Options.Fireworks && Array.IndexOf(Wares.All, id) >= 0) Held = id;
         }
         ShowHeld();
         if (Held != null && _since > 0.25f && GameInput.GetButtonDown(GameInput.ButtonCode.PrimaryClick)) Use();
@@ -74,10 +74,10 @@ internal static class Lighting
         }
         // Comes up from below and sways with the steps.
         float up = 1f - Mathf.Pow(1f - Mathf.Clamp01(_since / 0.22f), 3f), walk = Mathf.Clamp01(Player.Local.VelocityCalculator.Velocity.magnitude / 5f);
-        Vector3 at = _heldId switch { Wares.Rocket => new Vector3(0.2f, -0.42f, 0.55f), Wares.Fountain => new Vector3(0.21f, -0.27f, 0.5f), _ => new Vector3(0.24f, -0.34f, 0.62f) };
+        Vector3 at = _heldId switch { Wares.Rocket => new Vector3(0.2f, -0.42f, 0.55f), Wares.Fountain => new Vector3(0.21f, -0.27f, 0.5f), Wares.Bell => new Vector3(0.17f, -0.2f, 0.42f), _ => new Vector3(0.24f, -0.34f, 0.62f) };
         at += new Vector3(Mathf.Sin(Time.time * 6f) * 0.006f, Mathf.Abs(Mathf.Cos(Time.time * 6f)) * 0.01f, 0f) * walk;
         _held.transform.localPosition = at + Vector3.down * (0.35f * (1f - up));
-        _held.transform.localRotation = _heldId == Wares.Battery ? Quaternion.Euler(-14f, 24f, 0f) : Quaternion.Euler(-8f, 0f, -12f);
+        _held.transform.localRotation = _heldId == Wares.Bell ? Quaternion.Euler(-10f, 0f, -8f + Santa.HandBell.Swing) : _heldId == Wares.Battery ? Quaternion.Euler(-14f, 24f, 0f) : Quaternion.Euler(-8f, 0f, -12f);
     }
 
     private static void PutAway()
@@ -91,6 +91,7 @@ internal static class Lighting
     internal static void Use()
     {
         if (Held == null) { Core.Log.Msg("fireworks: nothing to light in the hand"); return; }
+        if (Held == Wares.Bell) { Santa.HandBell.Use(); return; }
         var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
         Vector3 ahead = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
         if (ahead.sqrMagnitude < 0.5f) ahead = Player.Local.transform.forward;

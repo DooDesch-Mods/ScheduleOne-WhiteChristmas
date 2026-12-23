@@ -42,7 +42,7 @@ internal static class Wrapping
         float w = shape.x, h = shape.y, d = shape.z;
         bool junk = gift.Junk, dealer = gift.Kind == GiftKind.Dealer;
         if (junk) round = 7f;
-        int paper = junk ? KraftPaper : dealer ? DealerPaper : gift.Friend == Friends.Maker ? GoldPaper : (int)((hash >> 16) % Papers);
+        int paper = junk ? KraftPaper : dealer ? DealerPaper : gift.Friend == Friends.Maker || gift.ItemId == Fireworks.Wares.Bell ? GoldPaper : (int)((hash >> 16) % Papers);
         float dents = junk ? 0.035f : 0f;
 
         var body = Make.Node("body", parent, Vector3.zero).transform;

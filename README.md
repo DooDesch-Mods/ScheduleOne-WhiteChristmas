@@ -42,6 +42,7 @@
 - He drops presents on parachutes. A beam of light marks where they land.
 - Hit him with snowballs and he swears, swerves and throws coal at you. It does no damage.
 - Eight hits tear his sack, and everything in it rains down.
+- All winter, a golden gift lies under the tree every in-game day. The bell inside calls Santa: ring it outside, day or night.
 - In co-op everybody sees the same Santa. Whoever opens a present first keeps it.
 
 ## Fireworks
@@ -78,7 +79,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | `Ice` | `true` | Frozen water you can walk on |
 | `ShortDays` | `true` | Late sunrise and early sunset |
 | `YellowSnow` | `true` | You know what it is |
-| `Santa` | `true` | Santa's flight from December 24 to 26. In co-op the host decides |
+| `Santa` | `true` | Santa's flights and the bell that calls him. In co-op the host decides |
 | `Fireworks` | `true` | Rockets and the New Year show. In co-op the host decides when the show starts |
 | `SantaHats` | `true` | Hats on townspeople and players |
 | `Music` | `true` | Sleigh bells, the carol and the hour chime |

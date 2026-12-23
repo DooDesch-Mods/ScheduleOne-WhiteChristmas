@@ -32,8 +32,18 @@ internal static class GiftMorning
         HandOut(state, customers);
         DealerGifts(state, day);
         Friends.Lay(state, day);
+        LayBell(state, day);
         CustomerGifts(state, day, customers);
         Core.Log.Msg($"gifts: morning of day {day} done, {state.Gifts.Count} gift(s) under the tree");
+    }
+
+    /// <summary>The golden gift with the bell that calls Santa: one a day, on top of the others. An unopened one stays the only one.</summary>
+    internal static void LayBell(WhiteChristmasGiftSave.State state, int day)
+    {
+        if (!Options.Santa || !Season.Active || state.BellDay == day) return;
+        state.BellDay = day;
+        if (state.Gifts.Any(g => g.ItemId == Fireworks.Wares.Bell)) { Core.Log.Msg("gifts: yesterday's bell still lies under the tree"); return; }
+        Add(state, new Gift { Kind = GiftKind.Friend, From = "Santa", Day = day, ItemId = Fireworks.Wares.Bell, Quantity = 1, Value = 1000f });
     }
 
     /// <summary>Removes the oldest customer gift laid before <paramref name="before"/>.</summary>

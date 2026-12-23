@@ -133,6 +133,8 @@ internal static class GiftService
     {
         // The first visit to the tree is no walk for nothing.
         if (!_published && State.Friends.Count == 0) Friends.Lay(State, GiftMorning.Today);
+        // A save that already had its morning gets the day's bell on loading.
+        if (_publishedLoad != WhiteChristmasGiftSave.Loads || !_published) GiftMorning.LayBell(State, GiftMorning.Today);
         _published = true;
         _publishedLoad = WhiteChristmasGiftSave.Loads;
         Bus.ToEveryone(List, State.Gifts);

@@ -67,6 +67,20 @@ JINGLE = [(1, 0.6, 0.14), (1.51, 0.5, 0.1), (2.13, 0.35, 0.07), (2.76, 0.3, 0.05
 CHIME = [(1, 1, 0.9), (2.0, 0.35, 0.5), (2.76, 0.3, 0.35), (5.4, 0.12, 0.12)]
 
 
+def handbell(rng):
+    """A small brass bell, swung five times."""
+    s = silence(1.9)
+    for i, at in enumerate((0.0, 0.17, 0.35, 0.52, 0.71)):
+        f = 2050 * rng.uniform(0.995, 1.005) * (1 if i % 2 else 0.985)
+        ring = silence(1.1)
+        for k, (part, gain, decay) in enumerate(((1, 1.0, 4.0), (2.01, 0.55, 6.0), (2.77, 0.4, 8.0), (4.1, 0.22, 13.0), (5.43, 0.15, 18.0))):
+            for n in range(len(ring)):
+                t = n / RATE
+                ring[n] += gain * math.sin(2 * math.pi * f * part * t + k) * math.exp(-t * decay) * min(1.0, t * 1500)
+        add(s, ring, at, rng.uniform(0.75, 1.0))
+    return s
+
+
 def splat(rng):
     s = silence(0.55)
     add(s, shaped(band(noise(rng, 0.2), 70, 420), 0.001, 0.032), 0, 3.2)
@@ -347,6 +361,7 @@ def main():
         save(f"bang{i}", bang(rng, pitch), 0.9)
     save("crackle", crackle(rng, 1.5), 0.8)
     save("rocket", rocket(rng), 0.8)
+    save("handbell", handbell(rng), 0.7)
     save("mortar", mortar(rng), 0.9)
     save("fountain", looped(rng, 1.8, 900, 6500, 40), 0.6, loops=True)
     save("fuse", looped(rng, 1.2, 2200, 8000, 60), 0.5, loops=True)
