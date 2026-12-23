@@ -264,7 +264,7 @@ def spline(points, count):
     return np.stack([np.interp(q, s, fine[:, k]) for k in range(fine.shape[1])], axis=1)
 
 
-def sweep(name, points, paint, sides=8, count=16, flat=1.0, close=False, smooth_path=True, cap=True, normal=None, **kw):
+def sweep(name, points, paint, sides=8, count=16, flat=1.0, close=False, smooth_path=True, normal=None, **kw):
     """A tube along points (x, y, z, radius). flat squeezes it across its first normal."""
     P = spline(points, count) if smooth_path else np.array(points, dtype=float)
     if close:
@@ -283,11 +283,9 @@ def sweep(name, points, paint, sides=8, count=16, flat=1.0, close=False, smooth_
         rows.append([P[i][:3] + (n * math.cos(2 * math.pi * k / sides) * flat + b * math.sin(2 * math.pi * k / sides)) * P[i][3] for k in range(sides)])
     if close:
         rows.append(rows[0])
-    elif cap:
-        for end in (0, -1):
-            if P[end][3] > 0.0004:
-                c = P[end][:3]
-                rows.insert(0, [c] * sides) if end == 0 else rows.append([c] * sides)
+    else:
+        # Both ends are closed: the game draws no back faces.
+        rows = [[P[0][:3]] * sides] + rows + [[P[-1][:3]] * sides]
     # u stays as it is, v counts metres, so that braids keep their pitch.
     kw.setdefault("smooth", 75)
     part = grid_part(name, rows, paint, lambda u, v, d: (u, d), close=True, **kw)
@@ -473,15 +471,15 @@ def backed(part):
     me.vertices.foreach_get("co", co)
     me.vertex_normals.foreach_get("vector", no)
     front = co.reshape(-1, 3)
-    me.vertices.foreach_set("co", (front - no.reshape(-1, 3) * (part.thick if part.thick > 0.00055 else 0.0001)).ravel())
+    me.vertices.foreach_set("co", (front - no.reshape(-1, 3) * part.thick).ravel())
     me.flip_normals()
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.verts.ensure_lookup_table()
     layers = list(bm.loops.layers.uv.values())
-    # Neighbours share their points, so that the rim is one strip in the atlas. The thinnest sheets go without.
+    # Neighbours share their points, so that the rim is one strip in the atlas.
     outer = {}
-    for e in [e for e in bm.edges if len(e.link_loops) == 1 and part.thick > 0.00055]:
+    for e in [e for e in bm.edges if len(e.link_loops) == 1]:
         l = e.link_loops[0]
         a, b = l.vert, l.link_loop_next.vert
         ua, ub = [l[k].uv.copy() for k in layers], [l.link_loop_next[k].uv.copy() for k in layers]

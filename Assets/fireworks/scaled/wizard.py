@@ -166,12 +166,12 @@ r = 0.0086
 revolve("eye", [(max(1e-5, r * math.sin(a)), -r * math.cos(a)) for a in np.linspace(0, math.pi, 9)], 14, eye, at=(ex, ey, ez), colour=paint_eye, weight=1.6).twin(MIRROR)
 
 # Horns, small horns, ears, teeth, tongue.
-sweep("horn", [(*H(0.0115, 0.0005, 0.0125), 0.0068), (*H(0.017, 0.026, 0.032), 0.0056), (*H(0.022, 0.046, 0.036), 0.0038), (*H(0.024, 0.062, 0.030), 0.0003)], bone, 8, 9, cap=False).twin(MIRROR)
-sweep("horn small", [(*H(0.0175, 0.005, 0.0035), 0.0042), (*H(0.029, 0.022, 0.011), 0.003), (*H(0.034, 0.036, 0.009), 0.0002)], bone, 6, 5, cap=False).twin(MIRROR)
+sweep("horn", [(*H(0.0115, 0.0005, 0.0125), 0.0068), (*H(0.017, 0.026, 0.032), 0.0056), (*H(0.022, 0.046, 0.036), 0.0038), (*H(0.024, 0.062, 0.030), 0.0003)], bone, 8, 9).twin(MIRROR)
+sweep("horn small", [(*H(0.0175, 0.005, 0.0035), 0.0042), (*H(0.029, 0.022, 0.011), 0.003), (*H(0.034, 0.036, 0.009), 0.0002)], bone, 6, 5).twin(MIRROR)
 E = [H(0.023, 0.010, -0.004), H(0.043, 0.030, 0.012), H(0.036, 0.029, -0.001), H(0.042, 0.036, -0.012), H(0.031, 0.026, -0.012), H(0.026, 0.024, -0.022)]
 Paint_ear = Paint("ear", "#b8261f", grain=0.08, wear="#f0b050", wear_width=0.002)
 poly_part("ear", E, [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 5, 4]], lambda v: (v[1], v[2]), Paint_ear, thick=0.0012, smooth=20).twin(MIRROR)
-tooth = sweep("tooth", [(0, 0, 0.0032, 0.0021), (0, 0, -0.0035, 0.0014), (0, -0.0006, -0.0078, 0.0001)], bone, 5, 3, cap=False, smooth_path=False)
+tooth = sweep("tooth", [(0, 0, 0.0032, 0.0021), (0, 0, -0.0035, 0.0014), (0, -0.0006, -0.0078, 0.0001)], bone, 5, 3, smooth_path=False)
 spots = []
 for s in (-1, 1):
     for y, size in ((-0.070, 1.25), (-0.058, 0.8), (-0.046, 0.95), (-0.034, 0.7)):
@@ -201,7 +201,7 @@ fin.twin(*[m @ places[0].inverted() for m in places[1:]])
 # Fingers over the rim, three to a hand.
 RR = R + 0.0035
 finger = sweep("finger", [(0, -0.030, HIGH + 0.0085, 0.0062), (0, -RR + 0.004, HIGH + 0.0095, 0.0060), (0, -RR - 0.0042, HIGH + 0.003, 0.0055), (0, -RR - 0.0030, HIGH - 0.0095, 0.0044)], tail_skin, 7, 7)
-nail = sweep("nail", [(0, -RR - 0.0034, HIGH - 0.0065, 0.0036), (0, -RR - 0.0052, HIGH - 0.0140, 0.0026), (0, -RR - 0.0030, HIGH - 0.0215, 0.0001)], claw, 6, 4, cap=False)
+nail = sweep("nail", [(0, -RR - 0.0034, HIGH - 0.0065, 0.0036), (0, -RR - 0.0052, HIGH - 0.0140, 0.0026), (0, -RR - 0.0030, HIGH - 0.0215, 0.0001)], claw, 6, 4)
 turns = [around(a) for a in (38, 53, 68, -38, -53, -68)]
 for p in (finger, nail):
     p.move(turns[0])
@@ -294,7 +294,7 @@ for i, t in enumerate(TIPS[:4]):
     struts.append(sweep(f"strut{i}", pts, bamboo, 5, 5))
 struts.append(sweep("arm", [(-0.006, 0, -0.012, 0.0044), (*sheet(*(W * 0.5 + np.array((-0.006, 0.004))), 0), 0.0038), (*sheet(*(W + np.array((0.002, 0.004))), 0), 0.0034)], bamboo, 6, 5))
 struts.append(sweep("knot", [(*sheet(*(W + np.array((math.cos(a) * 0.0036, math.sin(a) * 0.0036))), 0), 0.0024) for a in np.linspace(0, 2 * math.pi, 9)], twine, 5, 9, close=True))
-struts.append(sweep("spur", [(*sheet(*W, 0), 0.003), (*sheet(*(W + np.array((-0.004, 0.012))), -0.003), 0.0022), (*sheet(*(W + np.array((0.003, 0.022))), -0.006), 0.0002)], claw, 5, 4, cap=False))
+struts.append(sweep("spur", [(*sheet(*W, 0), 0.003), (*sheet(*(W + np.array((-0.004, 0.012))), -0.003), 0.0022), (*sheet(*(W + np.array((0.003, 0.022))), -0.006), 0.0002)], claw, 5, 4))
 for p in struts:
     p.move(wing_at)
 for p in struts + [wing]:

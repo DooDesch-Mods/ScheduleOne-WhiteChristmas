@@ -228,7 +228,7 @@ c0 = np.array(on(SP, 0.200, R + 0.0110))
 tan = np.array((math.cos(a), math.sin(a), 0))
 D = [(0, 0.016), (0.0075, 0.013), (0.0125, 0.002), (0.0135, -0.010), (0.0, -0.0115), (-0.0135, -0.010), (-0.0125, 0.002), (-0.0075, 0.013), (0, 0.016)]
 iron = sweep("stirrup", [(*(c0 + tan * u + np.array((0, 0, v))), 0.0018) for u, v in D], steel, 6, 25, close=True)
-concho = revolve("concho", [(0.0052, 0), (0.0046, 0.0016), (0.0018, 0.0028), (1e-5, 0.0030)], 10, brass)
+concho = revolve("concho", [(1e-5, 0), (0.0052, 0), (0.0046, 0.0016), (0.0018, 0.0028), (1e-5, 0.0030)], 10, brass)
 concho.move(matrix(on(SP, 0.262, R + 0.0092), (90, 0, SP)))
 other = around(0) @ Matrix.Rotation(math.radians(SEAT), 4, "Z") @ MIRROR @ Matrix.Rotation(math.radians(-SEAT), 4, "Z")
 for p in (leath, iron, concho):
@@ -245,9 +245,9 @@ def bar(t, o, z):
 
 
 sweep("stem", [(*bar(0, R - 0.002, HZ), 0.0048), (*bar(0, R + 0.020, HZ + 0.006), 0.0042), (*bar(0, R + 0.040, HZ + 0.002), 0.0042)], steel, 8, 6)
-revolve("stem foot", [(0.0100, -0.0030), (0.0100, 0), (0.0100, 0.0020), (0.0040, 0.0046)], 14, brass, smooth=30).move(matrix(on(SEAT, HZ, R - 0.0004), (90, 0, SEAT)))
+revolve("stem foot", [(1e-5, -0.0030), (0.0100, -0.0030), (0.0100, 0.0020), (0.0040, 0.0046), (1e-5, 0.0048)], 14, brass, smooth=30).move(matrix(on(SEAT, HZ, R - 0.0004), (90, 0, SEAT)))
 half = [(*bar(0, R + 0.040, HZ + 0.002), 0.0030), (*bar(0.018, R + 0.041, HZ + 0.004), 0.0030), (*bar(0.034, R + 0.044, HZ + 0.012), 0.0030), (*bar(0.050, R + 0.046, HZ + 0.006), 0.0030), (*bar(0.057, R + 0.046, HZ - 0.014), 0.0030)]
-sweep("bar", half, steel, 7, 14, cap=False).twin(other)
+sweep("bar", half, steel, 7, 14).twin(other)
 grip = [(*bar(0.0555, R + 0.046, HZ - 0.008), 0.0046), (*bar(0.0592, R + 0.046, HZ - 0.020), 0.0050), (*bar(0.0610, R + 0.045, HZ - 0.034), 0.0050)]
 sweep("grip", grip, rubber, 8, 5, smooth=60).twin(other)
 # Paper streamers from the grips.
