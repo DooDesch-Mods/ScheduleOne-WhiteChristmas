@@ -1,0 +1,219 @@
+using DooDesch.Localization;
+using Il2CppScheduleOne;
+using WhiteChristmas.Net;
+using WhiteChristmas.Snow;
+using WhiteChristmas.Snowballs;
+
+namespace WhiteChristmas.Fireworks;
+
+/// <summary>
+/// A firework in the hand: a click sets it down in front of the feet and lights the fuse. The host passes it on with a
+/// seed, so everybody sees the same shots.
+/// </summary>
+internal static class Lighting
+{
+    private const string LightRequest = "fire.light", Lit = "fire.lit";
+    private const float Reach = 3.2f, RocketFuse = 2.2f, OtherFuse = 2.6f, FountainSeconds = 20f;
+
+    private sealed class Place { public string Id = ""; public float X, Y, Z, Yaw; public int Seed; }
+
+    private static readonly List<(GameObject Go, float Until)> Standing = new();
+    private static GameObject? _held;
+    private static string _heldId = "";
+    private static float _since;
+
+    /// <summary>The firework in the hand, null for anything else.</summary>
+    internal static string? Held { get; private set; }
+
+    internal static void Begin()
+    {
+        Bus.HandleOnHost<Place>(LightRequest, (peer, p) =>
+        {
+            if (Array.IndexOf(Wares.All, p.Id) < 0) { Core.Log.Warning($"fireworks: player {peer} lights something unknown, {p.Id}"); return; }
+            p.Seed = Random.Range(1, int.MaxValue);
+            Core.Log.Msg(FormattableString.Invariant($"fireworks: player {peer} lights {p.Id} at {p.X:0.0} {p.Y:0.0} {p.Z:0.0}"));
+            Bus.ToEveryone(Lit, p);
+        });
+        Bus.HandleEverywhere<Place>(Lit, p => { if (Options.Fireworks) Burn(p); });
+    }
+
+    internal static void Tick()
+    {
+        Held = null;
+        if (Options.Fireworks && Hands.CanUseHands())
+        {
+            var bag = PlayerSingleton<PlayerInventory>.Instance;
+            string? id = bag.EquippingEnabled && bag.EquippedSlotIndex != -1 ? bag.equippedSlot?.ItemInstance?.ID : null;
+            if (id != null && Array.IndexOf(Wares.All, id) >= 0) Held = id;
+        }
+        ShowHeld();
+        if (Held != null && _since > 0.25f && GameInput.GetButtonDown(GameInput.ButtonCode.PrimaryClick)) Use();
+        for (int i = Standing.Count - 1; i >= 0; i--)
+        {
+            if (Time.time < Standing[i].Until && Standing[i].Go != null) continue;
+            if (Standing[i].Go != null)
+            {
+                Effects.Burst("StepPuff", Standing[i].Go.transform.position + Vector3.up * 0.1f, Vector3.up, 2f);
+                Object.Destroy(Standing[i].Go);
+            }
+            Standing.RemoveAt(i);
+        }
+    }
+
+    private static void ShowHeld()
+    {
+        _since += Time.deltaTime;
+        if (Held == null) { PutAway(); return; }
+        if (_held == null || _heldId != Held)
+        {
+            PutAway();
+            _heldId = Held;
+            _held = Wares.Model(Held, false, LayerMask.NameToLayer("Viewmodel"));
+            _held.transform.SetParent(PlayerSingleton<PlayerCamera>.Instance.transform, false);
+            _since = 0f;
+        }
+        // Comes up from below and sways with the steps.
+        float up = 1f - Mathf.Pow(1f - Mathf.Clamp01(_since / 0.22f), 3f), walk = Mathf.Clamp01(Player.Local.VelocityCalculator.Velocity.magnitude / 5f);
+        Vector3 at = _heldId switch { Wares.Rocket => new Vector3(0.2f, -0.42f, 0.55f), Wares.Fountain => new Vector3(0.21f, -0.27f, 0.5f), _ => new Vector3(0.24f, -0.34f, 0.62f) };
+        at += new Vector3(Mathf.Sin(Time.time * 6f) * 0.006f, Mathf.Abs(Mathf.Cos(Time.time * 6f)) * 0.01f, 0f) * walk;
+        _held.transform.localPosition = at + Vector3.down * (0.35f * (1f - up));
+        _held.transform.localRotation = _heldId == Wares.Battery ? Quaternion.Euler(-14f, 24f, 0f) : Quaternion.Euler(-8f, 0f, -12f);
+    }
+
+    private static void PutAway()
+    {
+        if (_held != null) Object.Destroy(_held);
+        _held = null;
+        _heldId = "";
+    }
+
+    /// <summary>Sets the firework in the hand down and lights it.</summary>
+    internal static void Use()
+    {
+        if (Held == null) { Core.Log.Msg("fireworks: nothing to light in the hand"); return; }
+        var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
+        Vector3 ahead = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
+        if (ahead.sqrMagnitude < 0.5f) ahead = Player.Local.transform.forward;
+        int mask = LayerMask.GetMask("Default", "Terrain");
+        // Where the player looks, as long as that is ground close by; otherwise one long step ahead.
+        bool found = Physics.Raycast(cam.position, cam.forward, out RaycastHit hit, Reach, mask, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.85f;
+        if (!found && Physics.Raycast(cam.position, ahead, 1.7f, mask, QueryTriggerInteraction.Ignore)) { Feedback.Say(L10n.T("There is no room for it here")); return; }
+        if (!found) found = Physics.Raycast(cam.position + ahead * 1.6f, Vector3.down, out hit, 4f, mask, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.85f;
+        if (!found) { Feedback.Say(L10n.T("There is no room for it here")); return; }
+        if (!Tracks.UnderOpenSky(hit.point)) { Feedback.Say(L10n.T("Only under the open sky")); return; }
+        var slot = PlayerSingleton<PlayerInventory>.Instance.equippedSlot;
+        var place = new Place { Id = Held, X = hit.point.x, Y = hit.point.y, Z = hit.point.z, Yaw = cam.eulerAngles.y };
+        if (!Bus.ToHost(LightRequest, place)) return;
+        slot.ChangeQuantity(-1, false);
+        _since = 0f;
+        Sounds.Play("pack", null, 0.6f, 0.8f);
+    }
+
+    // ---- what happens then ----
+
+    private static float Next(System.Random r, float a, float b) => a + (b - a) * (float)r.NextDouble();
+
+    private static void Burn(Place p)
+    {
+        var at = new Vector3(p.X, p.Y + 0.03f, p.Z);
+        var r = new System.Random(p.Seed);
+        var body = Wares.Model(p.Id, true, LayerMask.NameToLayer("Default"));
+        body.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, p.Yaw, 0f));
+        Tracks.Dent(at, p.Id == Wares.Battery ? 0.3f : 0.14f, 0.6f, 0.6f);
+        float fuse = p.Id == Wares.Rocket ? RocketFuse : OtherFuse;
+        Vector3 tip = at + Vector3.up * Wares.FuseHeight(p.Id);
+        Sparks.Fuse(tip, fuse);
+        float seconds;
+        switch (p.Id)
+        {
+            case Wares.Rocket: seconds = Rocket(body, tip, fuse, r); break;
+            case Wares.Fountain: seconds = Fountain(tip, fuse, r); break;
+            default: seconds = Battery(tip, fuse, r); break;
+        }
+        Standing.Add((body, Time.time + seconds));
+    }
+
+    private static float Rocket(GameObject body, Vector3 from, float fuse, System.Random r)
+    {
+        Vector3 to = from + new Vector3(Next(r, -7f, 7f), Next(r, 46f, 60f), Next(r, -7f, 7f));
+        float climb = Next(r, 1.25f, 1.5f), size = Next(r, 20f, 27f);
+        var look = Palette.Any(r);
+        var (a, b) = Palette.Pair(r);
+        Sparks.Later(fuse, () =>
+        {
+            // Only the bottle stays.
+            if (body != null)
+                foreach (var part in body.GetComponentsInChildren<MeshRenderer>())
+                    if (part.name is not ("bottle" or "neck")) part.enabled = false;
+            Effects.Burst("BallBurst", from, Vector3.up, 1.1f);
+            Sparks.Climb(from, to, climb, new Color(1f, 0.72f, 0.3f), true, 0.26f);
+        });
+        Sparks.Later(fuse + climb, () => Sparks.Shell(look, to, size, a, b));
+        return fuse + 7f;
+    }
+
+    private static float Fountain(Vector3 from, float fuse, System.Random r)
+    {
+        const int parts = 4;
+        float each = FountainSeconds / parts;
+        for (int i = 0; i < parts; i++)
+        {
+            bool last = i == parts - 1;
+            var (a, b) = i == 0 ? (Palette.Gold, Palette.Gold) : Palette.Pair(r);
+            Sparks.Later(fuse + i * each, () =>
+            {
+                Sparks.Fountain(from, last ? 5.5f : 4f, each, a, b, last);
+                Sparks.Glimmer(from + Vector3.up * 1.6f, Color.Lerp(a, Color.white, 0.2f), 9f, each);
+                if (last) Sparks.Hiss("crackle", from, each, 0.5f, 70f);
+            });
+        }
+        Sparks.Later(fuse, () => Sparks.Hiss("fountain", from, FountainSeconds, 0.8f, 60f));
+        return fuse + FountainSeconds + 4f;
+    }
+
+    private static float Battery(Vector3 from, float fuse, System.Random r)
+    {
+        const int shots = 25;
+        float t = fuse;
+        var look = Look.Peony;
+        for (int i = 0; i < shots; i++)
+        {
+            bool finale = i >= shots - 8;
+            if (i % 5 == 0) look = Palette.Any(r);
+            var (a, b) = Palette.Pair(r);
+            // Fans from side to side, the last ones all at once.
+            float lean = (i % 5 - 2) * 4.5f;
+            Vector3 mouth = from + new Vector3((i % 5 - 2) * 0.062f, 0f, (i / 5 - 2) * 0.062f);
+            Vector3 to = from + new Vector3(lean + Next(r, -1f, 1f), Next(r, 27f, 34f) + (finale ? 5f : 0f), Next(r, -4f, 4f));
+            float climb = Next(r, 0.85f, 1f), size = Next(r, 9f, 12f) + (finale ? 4f : 0f);
+            var mine = finale ? Look.Crackle : look;
+            Sparks.Later(t, () => { Sparks.Climb(mouth, to, climb, b, false, 0.16f); Effects.Burst("StepPuff", mouth, Vector3.up, 1.5f); });
+            Sparks.Later(t + climb, () => Sparks.Shell(mine, to, size, a, b));
+            t += finale ? 0.22f : Next(r, 0.75f, 1.05f);
+        }
+        return t + 6f;
+    }
+
+    internal static void End()
+    {
+        PutAway();
+        Held = null;
+        foreach (var (go, _) in Standing) if (go != null) Object.Destroy(go);
+        Standing.Clear();
+    }
+}
+
+/// <summary>Colours and shapes for shells.</summary>
+internal static class Palette
+{
+    internal static readonly Color Gold = new(1f, 0.62f, 0.18f), Silver = new(0.85f, 0.92f, 1f), Red = new(1f, 0.1f, 0.07f), Green = new(0.15f, 1f, 0.25f),
+        Blue = new(0.16f, 0.36f, 1f), Violet = new(0.72f, 0.2f, 1f), Ice = new(0.3f, 0.9f, 1f), Pink = new(1f, 0.25f, 0.6f);
+
+    private static readonly (Color, Color)[] Pairs =
+        { (Red, Gold), (Green, Silver), (Blue, Silver), (Violet, Gold), (Ice, Pink), (Gold, Gold), (Red, Green), (Pink, Ice), (Silver, Blue), (Gold, Violet) };
+
+    private static readonly Look[] Looks = { Look.Peony, Look.Twin, Look.Ring, Look.Palm, Look.Willow, Look.Crackle, Look.Strobe, Look.Heart, Look.Flake };
+
+    internal static (Color A, Color B) Pair(System.Random r) => Pairs[r.Next(Pairs.Length)];
+    internal static Look Any(System.Random r) => Looks[r.Next(Looks.Length)];
+}

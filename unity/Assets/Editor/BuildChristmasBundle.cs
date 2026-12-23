@@ -88,6 +88,35 @@ public static class BuildChristmasBundle
                 m.startColor = new ParticleSystem.MinMaxGradient(Festive()) { mode = ParticleSystemGradientMode.RandomColor };
                 Burst(Child(root), hard, 40, 1.2f, 2.4f, 1.5f, 4f, 0.02f, 0.045f, A(new Color(1f, 0.82f, 0.35f), 1f), 0.45f, Cone(50f, 0.1f), 1f);
             }));
+            // Coal: black dust and splinters.
+            Color soot = new Color(0.05f, 0.048f, 0.055f);
+            assets.Add(Prefab("CoalBurst", root =>
+            {
+                Burst(root, soft, 14, 0.25f, 0.6f, 1.5f, 4.5f, 0.2f, 0.5f, A(soot, 0.9f), 0.1f, Cone(50f, 0.04f), 2.8f);
+                Burst(Child(root), hard, 26, 0.4f, 0.9f, 2f, 6f, 0.015f, 0.05f, A(soot, 1f), 1.6f, Cone(65f, 0.05f), 1f);
+                Burst(Child(root), soft, 8, 0.9f, 1.9f, 0.2f, 0.9f, 0.35f, 0.8f, A(soot, 0.5f), -0.03f, Cone(75f, 0.08f), 2.2f);
+            }));
+            assets.Add(Prefab("CoalTrail", root =>
+            {
+                Along(Burst(root, soft, 0, 0.35f, 0.8f, 0f, 0.2f, 0.12f, 0.24f, A(soot, 0.6f), 0f, Ball(0.02f), 2f), 7f);
+            }));
+            // Stardust behind the sleigh, and the smoke once the sack is torn.
+            assets.Add(Prefab("SantaTrail", root =>
+            {
+                var ps = Burst(root, glow, 0, 1.2f, 3.2f, 0.1f, 0.8f, 0.07f, 0.24f, Color.white, 0.05f, Ball(0.25f), 0.2f);
+                var m = ps.main;
+                m.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.6f, 0.2f), new Color(1f, 0.9f, 0.65f));
+                m.maxParticles = 500;
+                Along(ps, 4f);
+            }));
+            assets.Add(Prefab("SantaSmoke", root =>
+            {
+                var ps = Burst(root, soft, 0, 1.6f, 3.4f, 0.2f, 1f, 0.8f, 1.9f, A(new Color(0.12f, 0.115f, 0.12f), 0.75f), -0.04f, Ball(0.25f), 2.6f);
+                Along(ps, 1.3f);
+            }));
+            // What a shell leaves in the sky.
+            assets.Add(Prefab("ShellSmoke", root =>
+                Burst(root, soft, 16, 3f, 6.5f, 2f, 9f, 5f, 11f, A(new Color(0.3f, 0.32f, 0.38f), 0.13f), 0.01f, Ball(2f), 2.4f)));
             // Idle shimmer over a waiting gift.
             assets.Add(Prefab("GiftShimmer", root =>
             {

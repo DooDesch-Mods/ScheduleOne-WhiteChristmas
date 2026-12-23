@@ -1,0 +1,437 @@
+using WhiteChristmas.Snowballs;
+
+namespace WhiteChristmas.Fireworks;
+
+/// <summary>The shapes a shell can burst into.</summary>
+internal enum Look { Peony, Twin, Ring, Palm, Willow, Crackle, Strobe, Heart, Flake, Year }
+
+/// <summary>
+/// Draws everything that burns: shells, climbing rockets, fountains and fuses. Spark.shader moves the stars; this class
+/// only owns the meshes, the running effects, the light they throw on the snow and the bangs, which arrive late from afar.
+/// </summary>
+internal static class Sparks
+{
+    private const float SoundSpeed = 343f, Far = 900f;
+    private const int Lamps = 5, Tail = 8;
+
+    /// <summary>How a shape flies: seconds and metres; Speed is worked out from the radius and the drag.</summary>
+    private readonly record struct Style(float Drag, float Gravity, float Life, float Vary, float Trail, float Size, float Mix = 0f, float Twinkle = 0f, float Pop = 0f, float Intensity = 4f);
+
+    private static readonly Dictionary<Look, Style> Styles = new()
+    {
+        [Look.Peony] = new(1.9f, 3.2f, 2.1f, 0.25f, 0.34f, 0.3f),
+        [Look.Twin] = new(1.8f, 3f, 2.2f, 0.25f, 0.3f, 0.32f, Mix: 1f),
+        [Look.Ring] = new(2f, 2.6f, 2f, 0.1f, 0.3f, 0.36f),
+        [Look.Palm] = new(1.15f, 5.5f, 2.8f, 0.2f, 0.85f, 0.62f, Intensity: 3.4f),
+        [Look.Willow] = new(1.35f, 4.6f, 4.2f, 0.3f, 1.25f, 0.26f, Twinkle: 0.65f, Intensity: 3.4f),
+        [Look.Crackle] = new(1.8f, 3.4f, 2.4f, 0.1f, 0.4f, 0.24f, Pop: 1f),
+        [Look.Strobe] = new(2.1f, 2.2f, 3.2f, 0.4f, 0.12f, 0.36f, Twinkle: 1f, Intensity: 5f),
+        [Look.Heart] = new(2.6f, 1.2f, 2.7f, 0.12f, 0.14f, 0.5f),
+        [Look.Flake] = new(2.6f, 1.2f, 2.9f, 0.12f, 0.14f, 0.46f),
+        [Look.Year] = new(2.8f, 0.8f, 4.2f, 0.12f, 0.1f, 0.72f, Mix: 1f, Twinkle: 0.4f, Intensity: 4.5f),
+    };
+
+    private sealed class Effect
+    {
+        internal GameObject Body = null!;
+        internal Material Paint = null!;
+        internal float Born, Until;
+    }
+
+    private sealed class Lamp
+    {
+        internal Light Light = null!;
+        internal float Born = -100f, Strength, Fade = 0.4f;
+    }
+
+    private static readonly List<Effect> Live = new();
+    private static readonly List<Material> Spare = new();
+    private static readonly List<Lamp> Lights = new();
+    private static readonly Dictionary<string, Mesh> Meshes = new();
+    private static readonly List<(float At, Action Do)> Queue = new();
+    private static readonly List<AudioSource> Loops = new();
+
+    internal static int Count => Live.Count;
+    internal static int Waiting => Queue.Count;
+
+    /// <summary>Does something after that many seconds.</summary>
+    internal static void Later(float seconds, Action what) => Queue.Add((Time.time + seconds, what));
+
+    // ---- what can burn ----
+
+    /// <summary>A shell that bursts now. The radius is in metres; flat shapes face the player.</summary>
+    internal static void Shell(Look look, Vector3 at, float radius, Color a, Color b, int year = 0)
+    {
+        var s = Styles[look];
+        var e = Add(Shape(look, year), s.Life + 0.1f, at, a, b, s);
+        e.Paint.SetFloat("_Speed", radius * s.Drag);
+        e.Paint.SetFloat("_Flash", radius * 0.55f);
+        e.Paint.SetFloat("_Size", s.Size * Mathf.Clamp(radius / 26f, 0.4f, 1.6f));
+        e.Paint.SetVector("_Turn", Flat(look) ? Facing(at) : Any());
+        // A second, smaller heart in the other colour.
+        if (look is Look.Peony or Look.Ring && radius > 14f)
+        {
+            var inner = Add(Shape(Look.Peony, 0), s.Life, at, b, b, s);
+            inner.Paint.SetFloat("_Speed", radius * 0.45f * s.Drag);
+            inner.Paint.SetFloat("_Size", s.Size * 0.8f);
+            inner.Paint.SetVector("_Turn", Any());
+        }
+        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * 9f, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
+        Smoke(at, radius);
+        Bang(at, radius, look);
+    }
+
+    /// <summary>A comet that climbs from one point to another and slows down on the way.</summary>
+    internal static void Climb(Vector3 from, Vector3 to, float seconds, Color colour, bool whistle, float size = 0.3f)
+    {
+        var s = new Style(3f, 5f, 0.75f, 0.5f, 0.12f, size * 0.45f, Twinkle: 0.4f, Intensity: 3f);
+        var e = Add(Loop("comet", 110, 3, _ => Random.onUnitSphere), seconds + s.Life, from, colour, colour, s);
+        Move(e, from, to, seconds);
+        e.Paint.SetFloat("_Speed", 1.6f);
+        // The burning head: stars that stay with it because they live for a moment only.
+        var head = Add(Loop("head", 26, 3, _ => Random.onUnitSphere), seconds, from, Color.Lerp(colour, Color.white, 0.5f), colour, new Style(3f, 0f, 0.09f, 0.2f, 0.05f, size, Intensity: 5f));
+        Move(head, from, to, seconds);
+        head.Paint.SetFloat("_Speed", 0.5f);
+        if (whistle) Hear(from, () => Sounds.Play("rocket", Vector3.Lerp(from, to, 0.4f), 0.75f, Random.Range(0.9f, 1.12f) * Mathf.Clamp(1.3f / seconds, 0.75f, 1.25f), 260f));
+        else Hear(from, () => Sounds.Play("mortar", from, 0.8f, Random.Range(0.9f, 1.12f), 320f));
+    }
+
+    private static void Move(Effect e, Vector3 from, Vector3 to, float seconds)
+    {
+        Vector3 way = to - from;
+        e.Paint.SetVector("_Vel", way * (2f / seconds));
+        e.Paint.SetVector("_Bend", way * (-1f / (seconds * seconds)));
+        e.Paint.SetFloat("_Stop", seconds);
+        e.Paint.SetFloat("_Loop", 1f);
+    }
+
+    /// <summary>Sparks that spray upwards in a narrow cone, that many metres high.</summary>
+    internal static void Fountain(Vector3 at, float high, float seconds, Color a, Color b, bool crackle)
+    {
+        var s = new Style(0.9f, 9f, 1.5f, 0.35f, 0.16f, 0.045f, Twinkle: 0.3f, Pop: crackle ? 1f : 0f, Intensity: 3.5f);
+        var e = Add(Loop("fountain", 420, 4, r => (Vector3.up + 0.24f * new Vector3(r.x, 0f, r.y)) * Random.Range(0.55f, 1f)), seconds + s.Life, at, a, b, s);
+        e.Paint.SetFloat("_Speed", Mathf.Sqrt(2f * s.Gravity * high) * 1.3f);
+        e.Paint.SetFloat("_Stop", seconds);
+        e.Paint.SetFloat("_Loop", 1f);
+        var core = Add(Loop("jet", 90, 3, r => Vector3.up + 0.1f * new Vector3(r.x, 0f, r.y)), seconds + 0.3f, at, Color.Lerp(a, Color.white, 0.7f), a, new Style(2f, 2f, 0.3f, 0.4f, 0.1f, 0.05f, Intensity: 5f));
+        core.Paint.SetFloat("_Speed", 5.5f);
+        core.Paint.SetFloat("_Stop", seconds);
+        core.Paint.SetFloat("_Loop", 1f);
+    }
+
+    /// <summary>The small spitting flame on a fuse.</summary>
+    internal static void Fuse(Vector3 at, float seconds)
+    {
+        var gold = new Color(1f, 0.62f, 0.2f);
+        var e = Add(Loop("fuse", 60, 3, _ => Random.onUnitSphere), seconds + 0.3f, at, gold, gold, new Style(4f, 4f, 0.3f, 0.5f, 0.05f, 0.007f, Intensity: 4f));
+        e.Paint.SetFloat("_Speed", 1.6f);
+        e.Paint.SetFloat("_Stop", seconds);
+        e.Paint.SetFloat("_Loop", 1f);
+        Hiss("fuse", at, seconds, 0.7f, 26f);
+        Glimmer(at + Vector3.up * 0.15f, gold, 1.6f, seconds);
+    }
+
+    /// <summary>A sound that goes on for a while at one place.</summary>
+    internal static void Hiss(string name, Vector3 at, float seconds, float volume, float range)
+    {
+        var clip = Sounds.Clip(name);
+        if (clip == null) return;
+        var source = Sounds.Source("WhiteChristmas " + name);
+        source.transform.position = at;
+        source.clip = clip;
+        source.loop = true;
+        source.spatialBlend = 1f;
+        source.maxDistance = range;
+        source.volume = volume * Sounds.GameVolume();
+        source.Play();
+        Loops.Add(source);
+        Later(seconds, () => { Loops.Remove(source); if (source != null) Object.Destroy(source.gameObject); });
+    }
+
+    /// <summary>A flickering light close to the ground.</summary>
+    internal static void Glimmer(Vector3 at, Color colour, float strength, float seconds)
+    {
+        for (float t = 0f; t < seconds; t += 0.07f)
+        {
+            float s = strength * Random.Range(0.6f, 1.25f);
+            Later(t, () => Shine(at, colour, s, 0.12f, 9f + strength));
+        }
+    }
+
+    // ---- one effect ----
+
+    private static Effect Add(Mesh mesh, float seconds, Vector3 at, Color a, Color b, Style s)
+    {
+        Material paint;
+        if (Spare.Count > 0) { paint = Spare[^1]; Spare.RemoveAt(Spare.Count - 1); }
+        else { paint = Bundle.Material("WhiteChristmas/Spark"); paint.name = "WhiteChristmas spark"; }
+        var body = new GameObject("WhiteChristmas sparks") { hideFlags = HideFlags.HideAndDontSave };
+        body.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = body.AddComponent<MeshRenderer>();
+        r.sharedMaterial = paint;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        paint.SetVector("_Centre", at);
+        paint.SetVector("_Vel", Vector4.zero);
+        paint.SetVector("_Bend", Vector4.zero);
+        paint.SetVector("_Turn", new Vector4(0f, 0f, 0f, 1f));
+        paint.SetColor("_ColA", a);
+        paint.SetColor("_ColB", b);
+        paint.SetFloat("_Intensity", s.Intensity);
+        paint.SetFloat("_Age", 0f);
+        paint.SetFloat("_Speed", 1f);
+        paint.SetFloat("_Drag", s.Drag);
+        paint.SetFloat("_Gravity", s.Gravity);
+        paint.SetFloat("_Life", s.Life);
+        paint.SetFloat("_Vary", s.Vary);
+        paint.SetFloat("_Trail", s.Trail);
+        paint.SetFloat("_Size", s.Size);
+        paint.SetFloat("_Mix", s.Mix);
+        paint.SetFloat("_Twinkle", s.Twinkle);
+        paint.SetFloat("_Pop", s.Pop);
+        paint.SetFloat("_Loop", 0f);
+        paint.SetFloat("_Stop", 0f);
+        paint.SetFloat("_Flash", 0f);
+        var e = new Effect { Body = body, Paint = paint, Born = Time.time, Until = Time.time + seconds };
+        Live.Add(e);
+        return e;
+    }
+
+    private static void Shine(Vector3 at, Color colour, float strength, float fade, float range)
+    {
+        Lamp? lamp = null;
+        foreach (var l in Lights) if (lamp == null || l.Born + l.Fade * 3f < lamp.Born + lamp.Fade * 3f) lamp = l;
+        if (Lights.Count < Lamps)
+        {
+            var light = new GameObject("WhiteChristmas firework light") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.shadows = LightShadows.None;
+            lamp = new Lamp { Light = light };
+            Lights.Add(lamp);
+        }
+        lamp!.Light.transform.position = at;
+        lamp.Light.color = colour;
+        lamp.Light.range = range;
+        lamp.Strength = strength;
+        lamp.Fade = fade;
+        lamp.Born = Time.time;
+    }
+
+    private static void Smoke(Vector3 at, float radius) => Effects.Burst("ShellSmoke", at, Vector3.up, Mathf.Clamp(radius / 20f, 0.4f, 1.8f), 7f);
+
+    private static void Bang(Vector3 at, float radius, Look look)
+    {
+        string name = radius > 17f ? "boom" : "bang";
+        Hear(at, () =>
+        {
+            Sounds.PlayAny(name, 3, at, Mathf.Clamp(0.45f + radius / 45f, 0.5f, 1f), 1f, Far);
+            float near = Vector3.Distance(at, Ears);
+            if (near < 90f && radius > 9f) PlayerSingleton<PlayerCamera>.Instance.StartCameraShake(0.22f * (1f - near / 90f), 0.18f);
+        });
+        if (look is Look.Crackle or Look.Willow) Later(look == Look.Crackle ? 1.35f : 2f, () => Hear(at, () => Sounds.Play("crackle", at, 0.6f, Random.Range(0.92f, 1.08f), Far * 0.6f)));
+    }
+
+    private static Vector3 Ears => PlayerSingleton<PlayerCamera>.Instance.transform.position;
+
+    // First the light, then the sound.
+    internal static void Hear(Vector3 at, Action play) => Later(Mathf.Min(1.5f, Vector3.Distance(at, Ears) / SoundSpeed), play);
+
+    // ---- shapes ----
+
+    private static bool Flat(Look look) => look is Look.Heart or Look.Flake or Look.Year;
+
+    private static Vector4 Any()
+    {
+        var q = Random.rotationUniform;
+        return new Vector4(q.x, q.y, q.z, q.w);
+    }
+
+    private static Vector4 Facing(Vector3 at)
+    {
+        Vector3 away = Vector3.ProjectOnPlane(at - Ears, Vector3.up);
+        var q = away.sqrMagnitude > 1f ? Quaternion.LookRotation(away) : Quaternion.identity;
+        return new Vector4(q.x, q.y, q.z, q.w);
+    }
+
+    private static Mesh Shape(Look look, int year)
+    {
+        string name = look == Look.Year ? "year " + year : look.ToString();
+        if (Meshes.TryGetValue(name, out var known) && known != null) return known;
+        var stars = new List<Vector3>();
+        switch (look)
+        {
+            case Look.Ring:
+                for (int i = 0; i < 64; i++) stars.Add(Quaternion.Euler(0f, i * 360f / 64f, 0f) * Vector3.forward);
+                break;
+            case Look.Palm:
+                for (int i = 0; i < 17; i++) stars.Add((Ball(i, 17) + Vector3.up * 0.25f).normalized);
+                break;
+            case Look.Heart:
+                for (int i = 0; i < 72; i++)
+                {
+                    float t = i * Mathf.PI * 2f / 72f, x = 16f * Mathf.Pow(Mathf.Sin(t), 3f);
+                    float y = 13f * Mathf.Cos(t) - 5f * Mathf.Cos(2f * t) - 2f * Mathf.Cos(3f * t) - Mathf.Cos(4f * t);
+                    stars.Add(new Vector3(x, y + 2f, 0f) / 16f);
+                }
+                break;
+            case Look.Flake: Flake(stars); break;
+            case Look.Year: Digits(stars, year.ToString()); break;
+            default:
+                int n = look switch { Look.Willow => 110, Look.Crackle => 130, Look.Strobe => 90, _ => 170 };
+                for (int i = 0; i < n; i++) stars.Add(Ball(i, n) * Random.Range(0.93f, 1.04f));
+                break;
+        }
+        return Meshes[name] = Build(name, stars, look is Look.Palm or Look.Willow ? Tail * 2 : Tail);
+    }
+
+    private static Mesh Loop(string name, int stars, int segments, Func<Vector2, Vector3> way)
+    {
+        if (Meshes.TryGetValue(name, out var known) && known != null) return known;
+        var list = new List<Vector3>();
+        for (int i = 0; i < stars; i++) list.Add(way(Random.insideUnitCircle));
+        return Meshes[name] = Build(name, list, segments);
+    }
+
+    // Evenly spread over a ball.
+    private static Vector3 Ball(int i, int n)
+    {
+        float y = 1f - 2f * (i + 0.5f) / n, r = Mathf.Sqrt(1f - y * y), a = i * 2.399963f;
+        return new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
+    }
+
+    private static void Flake(List<Vector3> stars)
+    {
+        for (int arm = 0; arm < 6; arm++)
+        {
+            var turn = Quaternion.Euler(0f, 0f, arm * 60f);
+            for (int i = 1; i <= 9; i++) stars.Add(turn * new Vector3(0f, i / 9f, 0f));
+            foreach (var (from, length) in new[] { (0.45f, 0.24f), (0.7f, 0.2f) })
+                for (int i = 1; i <= 3; i++)
+                    foreach (float side in new[] { -1f, 1f })
+                        stars.Add(turn * (new Vector3(0f, from, 0f) + Quaternion.Euler(0f, 0f, side * 55f) * Vector3.up * (length * i / 3f)));
+        }
+    }
+
+    private static readonly string[] Font =
+    {
+        "01110 10001 10001 10001 10001 10001 01110", "00100 01100 00100 00100 00100 00100 01110", "01110 10001 00001 00110 01000 10000 11111",
+        "11110 00001 00001 01110 00001 00001 11110", "00010 00110 01010 10010 11111 00010 00010", "11111 10000 11110 00001 00001 10001 01110",
+        "01110 10000 10000 11110 10001 10001 01110", "11111 00001 00010 00100 01000 01000 01000", "01110 10001 10001 01110 10001 10001 01110",
+        "01110 10001 10001 01111 00001 00001 01110",
+    };
+
+    // The dots of the digits, and one between neighbours so that a stroke reads as a line.
+    private static void Digits(List<Vector3> stars, string text)
+    {
+        float wide = text.Length * 6f - 1f, scale = 2f / wide;
+        for (int d = 0; d < text.Length; d++)
+        {
+            string[] rows = Font[text[d] - '0'].Split(' ');
+            bool On(int x, int y) => x is >= 0 and < 5 && y is >= 0 and < 7 && rows[y][x] == '1';
+            for (int y = 0; y < 7; y++)
+                for (int x = 0; x < 5; x++)
+                {
+                    if (!On(x, y)) continue;
+                    void Star(float fx, float fy) => stars.Add(new Vector3((d * 6f + fx - wide / 2f + 0.5f) * scale, (3f - fy) * scale, 0f));
+                    Star(x, y);
+                    if (On(x + 1, y)) Star(x + 0.5f, y);
+                    if (On(x, y + 1)) Star(x, y + 0.5f);
+                    if (On(x + 1, y + 1) && !On(x + 1, y) && !On(x, y + 1)) Star(x + 0.5f, y + 0.5f);
+                    if (On(x - 1, y + 1) && !On(x - 1, y) && !On(x, y + 1)) Star(x - 0.5f, y + 0.5f);
+                }
+        }
+    }
+
+    private static Mesh Build(string name, List<Vector3> stars, int segments)
+    {
+        int rows = segments + 1, count = stars.Count * rows * 2 + 4;
+        var at = new Vector3[count];
+        var uv = new Vector2[count];
+        var extra = new Vector2[count];
+        var tris = new int[stars.Count * segments * 6 + 6];
+        int t = 0;
+        for (int i = 0; i < stars.Count; i++)
+        {
+            var mine = new Vector2(Random.value, (i + Random.value) / stars.Count);
+            for (int s = 0; s < rows; s++)
+                for (int side = 0; side < 2; side++)
+                {
+                    int v = (i * rows + s) * 2 + side;
+                    at[v] = stars[i];
+                    uv[v] = new Vector2(side * 2f - 1f, s / (float)segments);
+                    extra[v] = mine;
+                }
+            for (int s = 0; s < segments; s++)
+            {
+                int v = (i * rows + s) * 2;
+                tris[t++] = v; tris[t++] = v + 2; tris[t++] = v + 1;
+                tris[t++] = v + 1; tris[t++] = v + 2; tris[t++] = v + 3;
+            }
+        }
+        int f = count - 4;
+        for (int k = 0; k < 4; k++)
+        {
+            at[f + k] = new Vector3(k is 0 or 3 ? -1f : 1f, k < 2 ? -1f : 1f, 0f);
+            extra[f + k] = new Vector2(0f, -1f);
+        }
+        tris[t++] = f; tris[t++] = f + 2; tris[t++] = f + 1; tris[t++] = f; tris[t++] = f + 3; tris[t] = f + 2;
+        var mesh = new Mesh { name = "WhiteChristmas " + name, hideFlags = HideFlags.HideAndDontSave };
+        mesh.vertices = at;
+        mesh.uv = uv;
+        mesh.uv2 = extra;
+        mesh.triangles = tris;
+        // The shader moves the stars away from here, so the mesh is always drawn.
+        mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4000f);
+        return mesh;
+    }
+
+    // ---- every frame ----
+
+    internal static void Tick()
+    {
+        // Something that is due may queue up more.
+        for (int i = 0; i < Queue.Count; i++)
+        {
+            if (Time.time < Queue[i].At) continue;
+            var what = Queue[i].Do;
+            Queue.RemoveAt(i--);
+            what();
+        }
+        for (int i = Live.Count - 1; i >= 0; i--)
+        {
+            var e = Live[i];
+            if (Time.time < e.Until) { e.Paint.SetFloat("_Age", Time.time - e.Born); continue; }
+            Object.Destroy(e.Body);
+            Spare.Add(e.Paint);
+            Live.RemoveAt(i);
+        }
+        foreach (var l in Lights)
+        {
+            float now = l.Strength * Mathf.Exp(-(Time.time - l.Born) / l.Fade);
+            bool on = now > l.Strength * 0.02f && now > 0.01f;
+            if (l.Light.enabled != on) l.Light.enabled = on;
+            if (on) l.Light.intensity = now;
+        }
+    }
+
+    /// <summary>Takes back what is planned and puts out what burns.</summary>
+    internal static void Clear()
+    {
+        Queue.Clear();
+        foreach (var e in Live) { if (e.Body != null) Object.Destroy(e.Body); Spare.Add(e.Paint); }
+        Live.Clear();
+        foreach (var s in Loops) if (s != null) Object.Destroy(s.gameObject);
+        Loops.Clear();
+    }
+
+    internal static void End()
+    {
+        Clear();
+        foreach (var m in Spare) if (m != null) Object.Destroy(m);
+        Spare.Clear();
+        foreach (var m in Meshes.Values) if (m != null) Object.Destroy(m);
+        Meshes.Clear();
+        foreach (var l in Lights) if (l.Light != null) Object.Destroy(l.Light.gameObject);
+        Lights.Clear();
+    }
+}

@@ -1,4 +1,4 @@
-"""Draws the item icons Assets/icon-*.png: a snowball, a yellow one and the letter. Same seed, same files.
+"""Draws the item icons Assets/icon-*.png: the snowballs, the letter and the fireworks. Same seed, same files.
 usage: python -I Assets/icons.py"""
 import pathlib
 
@@ -76,6 +76,96 @@ def letter():
     picture.resize((SIZE, SIZE), Image.LANCZOS).save(OUT / 'icon-letter.png')
 
 
+GOLD, RED, CREAM, DARK = (236, 178, 66), (206, 26, 32), (246, 240, 228), (34, 28, 30)
+
+
+def striped(w, h, step=64):
+    face = Image.new('RGBA', (w, h), CREAM + (255,))
+    d = ImageDraw.Draw(face)
+    for k in range(-h, w + h, step):
+        d.polygon([(k, 0), (k + step // 2, 0), (k + step // 2 - h, h), (k - h, h)], fill=RED + (255,))
+    return face
+
+
+def rounded(face):
+    """Shades a face like the side of a tube."""
+    x = np.linspace(-1, 1, face.width)
+    k = (0.42 + 0.66 * np.clip(1 - (x + 0.35) ** 2, 0, 1))[None, :, None]
+    a = np.asarray(face).astype('float32')
+    a[..., :3] = np.clip(a[..., :3] * k, 0, 255)
+    return Image.fromarray(a.astype('uint8'), 'RGBA')
+
+
+def spray(picture, at, lengths, seed):
+    """Sparks with a glow."""
+    rng = np.random.default_rng(seed)
+    layer = Image.new('RGBA', (FINE, FINE), (255, 170, 40, 0))
+    d = ImageDraw.Draw(layer)
+    for a, reach in lengths:
+        a = np.radians(a + rng.uniform(-4, 4))
+        r0, r1 = reach * 0.25, reach * rng.uniform(0.85, 1.05)
+        p = [(at[0] + np.sin(a) * r, at[1] - np.cos(a) * r) for r in (r0, r1)]
+        d.line(p, fill=(255, 196, 76, 255), width=11)
+        d.ellipse((p[1][0] - 13, p[1][1] - 13, p[1][0] + 13, p[1][1] + 13), fill=(255, 236, 170, 255))
+    picture.alpha_composite(layer.filter(ImageFilter.GaussianBlur(16)))
+    picture.alpha_composite(layer)
+
+
+def finish(picture, name):
+    shadow = Image.new('RGBA', (FINE, FINE), (0, 0, 0, 0))
+    shadow.paste((0, 0, 0, 110), (8, 14), picture.split()[3])
+    out = shadow.filter(ImageFilter.GaussianBlur(9))
+    out.alpha_composite(picture)
+    out.resize((SIZE, SIZE), Image.LANCZOS).save(OUT / f'icon-{name}.png')
+
+
+def rocket():
+    p = Image.new('RGBA', (FINE, FINE), (0, 0, 0, 0))
+    d = ImageDraw.Draw(p)
+    d.rectangle((374, 420, 394, 760), fill=(150, 104, 60, 255))
+    p.alpha_composite(rounded(striped(150, 300)), (309, 210))
+    for y in (206, 482):
+        p.alpha_composite(rounded(Image.new('RGBA', (162, 34), GOLD + (255,))), (303, y))
+    cone = Image.new('RGBA', (200, 180), (0, 0, 0, 0))
+    ImageDraw.Draw(cone).polygon([(100, 0), (200, 180), (0, 180)], fill=RED + (255,))
+    p.alpha_composite(rounded(cone), (284, 30))
+    p = p.rotate(-28, resample=Image.BICUBIC, center=(FINE // 2, FINE // 2))
+    finish(p, 'rocket')
+
+
+def fountain():
+    p = Image.new('RGBA', (FINE, FINE), (0, 0, 0, 0))
+    spray(p, (384, 400), [(a, 330 - abs(a) * 2.2) for a in range(-56, 57, 14)], 4)
+    face = striped(340, 330)
+    mask = Image.new('L', face.size, 0)
+    ImageDraw.Draw(mask).polygon([(122, 0), (218, 0), (340, 330), (0, 330)], fill=255)
+    face.putalpha(mask)
+    p.alpha_composite(rounded(face), (214, 372))
+    p.alpha_composite(rounded(Image.new('RGBA', (124, 34), GOLD + (255,))), (322, 352))
+    p.alpha_composite(rounded(Image.new('RGBA', (420, 40), (24, 96, 48, 255))), (174, 694))
+    finish(p, 'fountain')
+
+
+def battery():
+    p = Image.new('RGBA', (FINE, FINE), (0, 0, 0, 0))
+    spray(p, (384, 300), [(-30, 250), (0, 270), (30, 250)], 9)
+    d = ImageDraw.Draw(p)
+    d.polygon([(384, 250), (690, 350), (384, 470), (78, 350)], fill=(120, 18, 22, 255))
+    for i in range(5):
+        for j in range(5):
+            x, y = 384 + (i - j) * 56, 258 + (i + j) * 24
+            d.ellipse((x - 25, y - 12, x + 25, y + 16), fill=DARK + (255,), outline=GOLD + (255,), width=5)
+    d.polygon([(78, 350), (384, 470), (384, 740), (78, 600)], fill=RED + (255,))
+    d.polygon([(384, 470), (690, 350), (690, 600), (384, 740)], fill=(148, 16, 22, 255))
+    for y in (20, 206):
+        d.polygon([(78, 350 + y), (384, 470 + y), (384, 500 + y), (78, 380 + y)], fill=GOLD + (255,))
+        d.polygon([(384, 470 + y), (690, 350 + y), (690, 380 + y), (384, 500 + y)], fill=(176, 126, 40, 255))
+    finish(p, 'battery')
+
+
 snowball('snowball', (0.97, 0.985, 1.0))
 snowball('yellow', (0.98, 0.86, 0.34))
 letter()
+rocket()
+fountain()
+battery()

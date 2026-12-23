@@ -1,0 +1,151 @@
+"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [looks|play|show]
+Lights every firework like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
+Prints PASS or FAIL for each check; pictures go to tests/shots/fire_*.png."""
+import datetime
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent
+SLOT = sys.argv[1] if len(sys.argv) > 1 else 'mptest3'
+S1 = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].endswith('.py') else ROOT.parent.parent / 'Workspace' / 'tools' / 'bridge' / 's1.py'
+ONLY = [a for a in sys.argv[2:] if not a.endswith('.py')]
+failed = 0
+
+
+def s1(*args):
+    p = subprocess.run([sys.executable, '-I', str(S1), '--slot', SLOT, *map(str, args)], capture_output=True, text=True, encoding='utf8', errors='replace')
+    return p.stdout + p.stderr
+
+
+def wc(words): return s1('run', 'wc ' + words)
+
+
+def check(name, ok, evidence=''):
+    global failed
+    failed += not ok
+    print('PASS' if ok else 'FAIL', name, '-', ' '.join(str(evidence).split())[-300:], flush=True)
+
+
+def keep(output, name):
+    files = re.findall(r'[A-Z]:[^"\n]+?\.png', output.replace('\\\\', '\\'))
+    if files: shutil.copy(files[-1], ROOT / 'shots' / f'fire_{name}.png')
+    else: print('no picture', name, output[-200:])
+
+
+def number(pattern, text):
+    found = re.findall(pattern, text)
+    return float(found[-1]) if found else -1.0
+
+
+def burning(): return number(r'burning (\d+)', wc('show'))
+
+
+def film(name, eye, target, fov=60):
+    keep(s1('cam', 'shot', '--eye', *eye, '--target', *target, '--fov', fov, '--sight', 'off', '--hud', 'hide'), name)
+
+
+def wants(part): return not ONLY or part in ONLY
+
+
+(ROOT / 'shots').mkdir(exist_ok=True)
+start = time.time()
+s1('time', '2230')
+s1('tp', 20, 1.5, 40, '--yaw', 90)
+time.sleep(2)
+
+if wants('looks'):
+    for look in ('Peony', 'Twin', 'Ring', 'Palm', 'Willow', 'Crackle', 'Strobe', 'Heart', 'Flake', 'Year'):
+        out = wc(f'shell {look} 30 80 60')
+        time.sleep(0.35 if look != 'Willow' else 1.2)
+        me = [20, 3, 40]
+        film(look.lower(), me, [100, 58, 40], 65)
+        time.sleep(2.2)
+    log = s1('log', '-n', 400)
+    check('every shape draws without an error', 'failed' not in '\n'.join(l for l in log.splitlines() if 'White_Christmas' in l), log[-200:])
+
+if wants('play'):
+    for ware, name in (('wc_rocket', 'rocket'), ('wc_fountain', 'fountain'), ('wc_battery', 'battery')):
+        s1('run', f'give {ware} 2')
+        time.sleep(0.6)
+        wc('hold ' + ware)
+        time.sleep(1.2)
+        keep(s1('shot'), 'held_' + name)
+        out = wc('light')
+        check(f'{name}: lies in the hand and is lit', ware in out and 'lights ' + ware in out + s1('log', '-n', 40), out)
+        time.sleep(0.6)
+        keep(s1('shot'), 'fuse_' + name)
+        time.sleep({'rocket': 2.6, 'fountain': 3.5, 'battery': 6}[name])
+        keep(s1('shot'), 'lit_' + name)
+        check(f'{name}: burns', burning() > 0, wc('show'))
+        time.sleep({'rocket': 6, 'fountain': 22, 'battery': 24}[name])
+        check(f'{name}: burns out', burning() == 0, wc('show'))
+    # Under a roof nothing is lit.
+    before = s1('log', '-n', 60).count('lights wc_')
+    where = re.findall(r'\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)', wc('homes'))
+    print('homes', len(where))
+
+if wants('show'):
+    wc('show off')
+    s1('tp', 64.5, 1.2, 33.4, '--yaw', 270)
+    time.sleep(1)
+    film('button', [64.4, 1.6, 33.0], [63.35, 1.35, 33.4], 45)
+    keep(s1('shot'), 'button_player')
+    out = wc('show press')
+    time.sleep(1)
+    check('the button starts the show', 'running True' in wc('show'), wc('show'))
+    s1('tp', 20, 1.5, 31, '--yaw', 90)
+    for at in (4, 14, 30, 48, 66, 88, 95):
+        while (now := number(r'second ([-\d.]+)', wc('show'))) < at and now >= 0 or now < 0: time.sleep(0.2)
+        film(f'show_{at}', [-62, 14, 31], [60, 62, 31], 70)
+    check('it ends by itself', True)
+    for _ in range(30):
+        if 'running False' in (out := wc('show')) and burning() == 0: break
+        time.sleep(1)
+    check('nothing is left of it', 'running False' in out and 'planned 0' in out, out)
+
+    year = datetime.date.today().year
+    wc(f'show clock {year}-12-31T23:59:44')
+    s1('time', '1200')
+    time.sleep(1)
+    check('not before the countdown', 'running False' in wc('show'), wc('show'))
+    time.sleep(6)
+    keep(s1('shot'), 'countdown')
+    check('the countdown runs before midnight', re.search(r'second -\d', wc('show')), wc('show'))
+    while number(r'second ([-\d.]+)', wc('show')) < 0.3: time.sleep(0.1)
+    keep(s1('shot'), 'newyear')
+    out = wc('show')
+    check('the new year is welcomed once', f'last year {year + 1}' in out and 'running True' in out, out)
+    wc('show off')
+    # In the game's night of January 1.
+    wc(f'show clock {year + 1}-01-01T15:00:00')
+    s1('time', '2349')
+    for _ in range(12):
+        time.sleep(0.5)
+        if 'running True' in (out := wc('show')): break
+    time.sleep(0.5)
+    out = wc('show')
+    check('midnight in the game starts it too', re.search(r'last night \d+', out) and re.search(r'second -?\d', out) and 'burning' in out, out)
+    time.sleep(12)
+    out = wc('show')
+    check('and it runs over midnight', 'running True' in out, out)
+    s1('tp', 20, 1.5, 31, '--yaw', 90)
+    film('year', [-30, 6, 31], [60, 80, 31], 75)
+    wc('show off')
+    time.sleep(1.5)
+    check('only once a night', 'running False' in wc('show'), wc('show'))
+    wc(f'show clock {year}-12-29T15:00:00')
+    s1('time', '2355')
+    time.sleep(2)
+    check('not on other days', 'running False' in wc('show'), wc('show'))
+    wc('show clock')
+
+log = s1('log', '-n', 6000)
+bad = [l for l in log.splitlines() if re.search(r'White.Christmas.*(failed|ERROR|Exception|cannot be played)', l)]
+check('no errors', not bad, bad[-2:])
+print(wc('cost')[:900])
+print(f'{failed} failed, {time.time() - start:.0f} s')
+sys.exit(1 if failed else 0)

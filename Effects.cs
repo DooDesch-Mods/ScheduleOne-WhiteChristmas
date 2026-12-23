@@ -7,7 +7,7 @@ internal static class Effects
 {
     private static readonly List<(GameObject Go, float Until)> Live = new();
     private static readonly Mesh?[] Lumps = new Mesh?[4];
-    private static Material? _snow;
+    private static Material? _snow, _coal;
 
     /// <summary>Starts a burst; its cone opens along <paramref name="direction"/>.</summary>
     internal static GameObject Burst(string prefab, Vector3 at, Vector3 direction, float scale = 1f, float seconds = 3f)
@@ -28,6 +28,18 @@ internal static class Effects
             _snow.SetColor("_BaseColor", new Color(0.88f, 0.92f, 0.98f));
             _snow.SetFloat("_Smoothness", 0.18f);
             return _snow;
+        }
+    }
+
+    internal static Material Coal
+    {
+        get
+        {
+            if (_coal != null) return _coal;
+            _coal = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "WC coal", hideFlags = HideFlags.HideAndDontSave };
+            _coal.SetColor("_BaseColor", new Color(0.025f, 0.024f, 0.028f));
+            _coal.SetFloat("_Smoothness", 0.55f);
+            return _coal;
         }
     }
 

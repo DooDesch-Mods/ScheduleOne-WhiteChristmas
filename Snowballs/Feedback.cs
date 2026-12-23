@@ -16,12 +16,12 @@ internal static class Feedback
     {
         internal RectTransform Rect = null!;
         internal Image Image = null!;
-        internal float Born, Life, Slide, Alpha;
+        internal float Born, Life, Slide, Alpha, Shade = 1f;
     }
 
     private static GameObject? _root;
-    private static TextMeshProUGUI? _call;
-    private static float _callBorn = -10f, _lastHit = -100f;
+    private static TextMeshProUGUI? _call, _big;
+    private static float _callBorn = -10f, _bigBorn = -10f, _bigSeconds = 1f, _lastHit = -100f;
     private static int _streak;
     private static readonly List<Flake> Lens = new();
     private static Sprite? _blot;
@@ -37,18 +37,34 @@ internal static class Feedback
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         rect.SetAsFirstSibling();
 
-        var go = new GameObject("call");
-        var r = go.AddComponent<RectTransform>();
-        r.SetParent(rect, false);
-        r.anchoredPosition = new Vector2(0, 92);
-        r.sizeDelta = new Vector2(900, 90);
-        _call = go.AddComponent<TextMeshProUGUI>();
-        _call.font = Singleton<HUD>.Instance.selectedItemLabel.font;
-        _call.fontSize = 34;
-        _call.fontStyle = FontStyles.Bold;
-        _call.alignment = TextAlignmentOptions.Center;
-        _call.raycastTarget = false;
-        _call.text = "";
+        _call = Label("call", rect, new Vector2(0, 92), 34);
+        _big = Label("big", rect, new Vector2(0, 230), 110);
+    }
+
+    private static TextMeshProUGUI Label(string name, RectTransform parent, Vector2 at, float size)
+    {
+        var r = new GameObject(name).AddComponent<RectTransform>();
+        r.SetParent(parent, false);
+        r.anchoredPosition = at;
+        r.sizeDelta = new Vector2(1500, size * 2.6f);
+        var label = r.gameObject.AddComponent<TextMeshProUGUI>();
+        label.font = Singleton<HUD>.Instance.selectedItemLabel.font;
+        label.fontSize = size;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+        label.text = "";
+        return label;
+    }
+
+    /// <summary>Large letters over the crosshair for that many seconds.</summary>
+    internal static void Big(string text, Color colour, float seconds)
+    {
+        if (_big == null) return;
+        _big.text = text;
+        _big.color = colour;
+        _bigBorn = Time.time;
+        _bigSeconds = seconds;
     }
 
     /// <summary>A ball of the local player hit a person; true for the face.</summary>
@@ -69,7 +85,7 @@ internal static class Feedback
 
     internal static void Say(string text) => Say(text, new Color(0.86f, 0.94f, 1f));
 
-    private static void Say(string text, Color colour)
+    internal static void Say(string text, Color colour)
     {
         if (_call == null) return;
         _call.text = text;
@@ -87,10 +103,17 @@ internal static class Feedback
         Sounds.PlayAny("splat", 3, null, 0.8f);
         // Only snow from the front lands on the eyes.
         bool front = Vector3.Dot(new Vector3(hit.Dx, hit.Dy, hit.Dz), cam.transform.forward) < 0.2f;
-        if (front) Blind(hit.Head ? 9 : 4);
+        if (front) Blind(hit.Head ? 9 : 4, hit.Coal);
     }
 
-    private static void Blind(int blots)
+    /// <summary>Coal dust in the face.</summary>
+    internal static void Soot(int blots, float shake)
+    {
+        PlayerSingleton<PlayerCamera>.Instance.StartCameraShake(shake, 0.25f);
+        Blind(blots, true);
+    }
+
+    private static void Blind(int blots, bool coal = false)
     {
         if (_root == null) return;
         for (int i = 0; i < blots; i++)
@@ -105,7 +128,7 @@ internal static class Feedback
             var image = go.AddComponent<Image>();
             image.sprite = _blot != null ? _blot : _blot = Blot();
             image.raycastTarget = false;
-            Lens.Add(new Flake { Rect = r, Image = image, Born = Time.time, Life = Random.Range(1.8f, 3.6f), Slide = Random.Range(12f, 60f), Alpha = Random.Range(0.75f, 0.97f) });
+            Lens.Add(new Flake { Rect = r, Image = image, Born = Time.time, Life = Random.Range(1.8f, 3.6f), Slide = Random.Range(12f, 60f), Shade = coal ? 0.05f : 1f, Alpha = Random.Range(0.75f, 0.97f) });
         }
     }
 
@@ -134,13 +157,8 @@ internal static class Feedback
 
     internal static void Tick()
     {
-        if (_call != null)
-        {
-            float t = Time.time - _callBorn;
-            float pop = t < 0.12f ? Mathf.Lerp(0.6f, 1.25f, t / 0.12f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((t - 0.12f) / 0.12f));
-            _call.transform.localScale = Vector3.one * pop;
-            _call.alpha = 1f - Mathf.Clamp01((t - 0.9f) / 0.35f);
-        }
+        Pop(_call, _callBorn, 0.9f);
+        Pop(_big, _bigBorn, _bigSeconds);
         for (int i = Lens.Count - 1; i >= 0; i--)
         {
             var f = Lens[i];
@@ -152,8 +170,17 @@ internal static class Feedback
                 continue;
             }
             f.Rect.anchoredPosition += Vector2.down * f.Slide * t * Time.deltaTime;
-            f.Image.color = new Color(1, 1, 1, f.Alpha * (1f - t * t));
+            f.Image.color = new Color(f.Shade, f.Shade, f.Shade, f.Alpha * (1f - t * t));
         }
+    }
+
+    private static void Pop(TextMeshProUGUI? label, float born, float seconds)
+    {
+        if (label == null) return;
+        float t = Time.time - born;
+        float pop = t < 0.12f ? Mathf.Lerp(0.6f, 1.25f, t / 0.12f) : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((t - 0.12f) / 0.12f));
+        label.transform.localScale = Vector3.one * pop;
+        label.alpha = 1f - Mathf.Clamp01((t - seconds) / 0.35f);
     }
 
     internal static void End()
@@ -162,6 +189,6 @@ internal static class Feedback
         Lens.Clear();
         if (_root != null) Object.Destroy(_root);
         _root = null;
-        _call = null;
+        _call = _big = null;
     }
 }

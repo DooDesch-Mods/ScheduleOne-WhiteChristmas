@@ -36,6 +36,21 @@
 - Some gifts hold a letter. Hang it on a wall you own.
 - Three small winter quests, fairy lights, santa hats, breath in the cold, sleigh bells.
 
+## Santa
+
+- From December 24 to 26, Santa flies over the town every in-game night at 22:00. The date is the one on your PC.
+- He drops presents on parachutes. A beam of light marks where they land.
+- Hit him with snowballs and he swears, swerves and throws coal at you. It does no damage.
+- Eight hits tear his sack, and everything in it rains down.
+- In co-op everybody sees the same Santa. Whoever opens a present first keeps it.
+
+## Fireworks
+
+- Some of the presents from Santa hold rockets, fountains and batteries. Take one in your hand, click, and stand back.
+- When the year ends on your PC clock, the town counts down and a big show starts over the roofs.
+- On December 31 and January 1 the show also runs every in-game midnight.
+- There is a button behind the town hall. Do not press it.
+
 ## Controls
 
 | Input | Action |
@@ -63,6 +78,8 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | `Ice` | `true` | Frozen water you can walk on |
 | `ShortDays` | `true` | Late sunrise and early sunset |
 | `YellowSnow` | `true` | You know what it is |
+| `Santa` | `true` | Santa's flight from December 24 to 26. In co-op the host decides |
+| `Fireworks` | `true` | Rockets and the New Year show. In co-op the host decides when the show starts |
 | `SantaHats` | `true` | Hats on townspeople and players |
 | `Music` | `true` | Sleigh bells, the carol and the hour chime |
 

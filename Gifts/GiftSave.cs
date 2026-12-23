@@ -20,6 +20,10 @@ internal sealed class WhiteChristmasGiftSave : Saveable
         public Dictionary<string, float> DealerCuts = new();
         /// <summary>People whose gift with a card was already laid in this save.</summary>
         public List<string> Friends = new();
+        /// <summary>Elapsed day of the last night on which Santa came.</summary>
+        public int SantaDay = -1;
+        /// <summary>The last night of the game with fireworks at midnight, and the last year that was welcomed.</summary>
+        public int ShowNight = -1, ShowYear;
     }
 
     private static WhiteChristmasGiftSave? _instance;

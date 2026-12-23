@@ -183,7 +183,7 @@ internal static class Parcels
         text.fontSizeMax = 0.42f;
     }
 
-    private static TextMeshPro Text(Transform parent, Vector3 at, string content, Color colour, float size, Vector2 area)
+    internal static TextMeshPro Text(Transform parent, Vector3 at, string content, Color colour, float size, Vector2 area)
     {
         var go = Make.Node("text", parent, at);
         var text = go.AddComponent<TextMeshPro>();

@@ -117,11 +117,12 @@ internal static class Hands
         }
         var show = _state is State.Holding or State.Winding or State.Throwing or State.Sniffing ? Controls.Show.Ball
             : _state == State.Empty && !other && _onSnow ? Controls.Show.PickUp : Controls.Show.Nothing;
+        if (_state == State.Empty && Fireworks.Lighting.Held != null) show = Controls.Show.Firework;
         // The list stays as it is while the arm goes down for more.
         if (_state != State.Scooping) Controls.Set(show, _key.Value);
     }
 
-    private static bool CanUseHands()
+    internal static bool CanUseHands()
     {
         var p = Player.Local;
         return p != null && p.Health.IsAlive && p.CurrentVehicle == null && !p.IsRagdolled
