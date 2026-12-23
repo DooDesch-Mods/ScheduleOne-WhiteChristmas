@@ -2,6 +2,12 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.0.3] - 2026-12-23
+
+### Fixed
+
+- Game 0.4.8 beta: gifts, letters and the gift spot under the tree show their prompt again.
+
 ## [1.0.2] - 2026-12-23
 
 ### Fixed
