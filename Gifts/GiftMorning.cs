@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using Il2CppScheduleOne.Economy;
 using Il2CppScheduleOne.GameTime;
 using Il2CppScheduleOne.Product;
@@ -77,7 +78,7 @@ internal static class GiftMorning
             float rise = Mathf.Clamp(gift.Value / ValuePerRelationPoint, LeastRelation, MostRelation);
             customer.NPC.RelationData.ChangeRelationship(rise, true);
             state.Gifts.Remove(gift);
-            Core.Log.Msg($"gifts: {gift.From}'s {GiftItems.Describe(gift)} went to {customer.NPC.FullName}, relationship +{rise:0.00}");
+            Core.Log.Msg($"gifts: {gift.From}'s {GiftItems.Describe(gift)} went to {GameCompat.NpcFullName(customer.NPC)}, relationship +{rise:0.00}");
         }
     }
 
@@ -157,7 +158,7 @@ internal static class GiftMorning
         float relation = customer.NPC.RelationData.RelationDelta;
         float weekly = Weekly(customer);
         float junkChance = relation < 1.5f || weekly < 300f ? 0.5f : relation < 2.5f ? 0.2f : 0.05f;
-        var gift = new Gift { Kind = GiftKind.Customer, From = customer.NPC.FullName, FromId = customer.NPC.ID, Day = day };
+        var gift = new Gift { Kind = GiftKind.Customer, From = GameCompat.NpcFullName(customer.NPC), FromId = customer.NPC.ID, Day = day };
 
         var affordable = products.Where(p => p.MarketValue <= weekly * DearestUnitShare).ToList();
         if (affordable.Count == 0 || Random.value < junkChance) return Junk(gift);

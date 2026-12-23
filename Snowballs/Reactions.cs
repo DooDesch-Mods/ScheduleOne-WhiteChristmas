@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using DooDesch.Localization;
 using Il2CppScheduleOne.NPCs;
 using Il2CppScheduleOne.NPCs.Behaviour;
@@ -162,7 +163,7 @@ internal static class Reactions
                 break;
             case Mood.Chasing:
                 Face(npc, by, ChaseSeconds);
-                Core.Log.Msg($"snowballs: {npc.FullName} runs after player {g.Peer}");
+                Core.Log.Msg($"snowballs: {GameCompat.NpcFullName(npc)} runs after player {g.Peer}");
                 Hurry(npc, Run);
                 g.Tired = Time.time + BreathSeconds;
                 g.ChaseUntil = Time.time + ChaseSeconds;
@@ -229,7 +230,7 @@ internal static class Reactions
         if (busy || late || lead >= EscapeMetres)
         {
             bool escaped = !busy && lead >= (late ? LeadAtTheEnd : EscapeMetres);
-            Core.Log.Msg($"snowballs: {g.Npc.FullName} stops, {lead:0} m behind player {g.Peer}, {(busy ? "busy with something else" : escaped ? "shaken off" : "bored")}");
+            Core.Log.Msg($"snowballs: {GameCompat.NpcFullName(g.Npc)} stops, {lead:0} m behind player {g.Peer}, {(busy ? "busy with something else" : escaped ? "shaken off" : "bored")}");
             g.ChaseUntil = 0;
             g.Hits = 0;
             g.Throws = 0;
@@ -286,11 +287,11 @@ internal static class Reactions
             _ => s.Head ? EVOLineType.Hurt : EVOLineType.Annoyed,
         });
         var lines = s.Yellow ? YellowLines : Lines.TryGetValue(s.Mood, out var known) ? known : null;
-        if (lines != null && s.Line >= 0 && s.Line < lines.Length) npc.ShowWorldSpaceDialogue(L10n.T(lines[s.Line]), 3.5f);
+        if (lines != null && s.Line >= 0 && s.Line < lines.Length) npc.DialogueHandler.WorldspaceRend.ShowText(L10n.T(lines[s.Line]), 3.5f);
     }
 
     internal static string Describe() => Grudges.Count == 0 ? "no grudges" : string.Join("; ", Grudges.Values.Where(g => g.Npc != null)
-        .Select(g => $"{g.Npc.FullName}: {g.Hits} hits, {g.Throws} throws left, character {Character(g.Npc):0.00}, aggression {g.Npc.Aggression:0.00}"));
+        .Select(g => $"{GameCompat.NpcFullName(g.Npc)}: {g.Hits} hits, {g.Throws} throws left, character {Character(g.Npc):0.00}, aggression {g.Npc.Aggression:0.00}"));
 
     internal static void End()
     {

@@ -160,7 +160,7 @@ internal static class NewYear
         if (one == null) return;
         one.Avatar.EmotionManager.AddEmotionOverride("Happy", "fireworks", 5f, 4);
         one.PlayVO(EVOLineType.Surprised);
-        one.ShowWorldSpaceDialogue(_now!.Party && Random.value < 0.6f ? L10n.T("Happy New Year!") : L10n.T(Cheers[Random.Range(0, Cheers.Length)]), 3f);
+        one.DialogueHandler.WorldspaceRend.ShowText(_now!.Party && Random.value < 0.6f ? L10n.T("Happy New Year!") : L10n.T(Cheers[Random.Range(0, Cheers.Length)]), 3f);
     }
 
     private static readonly string[] Cheers = { "Whoa!", "Look at that!", "Who paid for this?", "My poor dog...", "Best night ever!" };

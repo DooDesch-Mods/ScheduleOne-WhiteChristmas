@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using Il2CppScheduleOne.Economy;
 using Il2CppScheduleOne.Persistence;
 
@@ -34,9 +35,9 @@ internal static class DealerCuts
                     float kept = (cash - before) / (1f - cut) * cut;
                     var sums = WhiteChristmasGiftSave.Data.DealerCuts;
                     sums[id] = sums.GetValueOrDefault(id) + kept;
-                    Core.Log.Msg($"gifts: {dealer.FullName} kept {kept:0.00} of a sale, {sums[id]:0.00} saved up");
+                    Core.Log.Msg($"gifts: {GameCompat.NpcFullName(dealer)} kept {kept:0.00} of a sale, {sums[id]:0.00} saved up");
                 }
-                else Core.Log.Warning($"gifts: {dealer.FullName} has a cut of {cut}, nothing is saved up for a gift");
+                else Core.Log.Warning($"gifts: {GameCompat.NpcFullName(dealer)} has a cut of {cut}, nothing is saved up for a gift");
             }
             LastCash[id] = cash;
         }
@@ -46,7 +47,7 @@ internal static class DealerCuts
     {
         var dealers = Dealer.AllPlayerDealers;
         for (int i = 0; i < dealers.Count; i++)
-            if (dealers[i] != null && dealers[i].ID == id) return dealers[i].FullName;
+            if (dealers[i] != null && dealers[i].ID == id) return GameCompat.NpcFullName(dealers[i]);
         return id;
     }
 }
