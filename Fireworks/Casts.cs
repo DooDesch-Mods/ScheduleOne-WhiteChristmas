@@ -125,7 +125,8 @@ internal static class Casts
             foreach (var look in looks)
             {
                 var corners = new int[Int()];
-                for (int i = 0; i < corners.Length; i++) corners[i] = Short();
+                // The files hold the corners the way Blender turns them; the front faces of the game turn the other way.
+                for (int i = 0; i < corners.Length; i++) corners[i % 3 == 0 ? i : i % 3 == 1 ? i + 1 : i - 1] = Short();
                 if (corners.Length > 0) lists.Add((look, corners));
             }
             var mesh = new Mesh { name = "WhiteChristmas " + name, hideFlags = HideFlags.HideAndDontSave };

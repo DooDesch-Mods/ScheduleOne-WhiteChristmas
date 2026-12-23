@@ -215,7 +215,7 @@ def _pack(path, models, parts, images):
                     known[key] = len(verts)
                     verts.append(((p.x, p.z, p.y), (n.x, n.z, n.y), u))
                 corner.append(known[key])
-            # Swapping two axes turns the winding, and the front faces of the game are clockwise: both cancel out.
+            # Swapping two axes turns the winding; Fireworks/Casts.cs turns it back when it reads the file.
             if len(set(corner)) == 3:
                 index[names.index(mesh.materials[t.material_index]["look"])] += corner
         assert 0 < len(verts) < 65536, f"{name}: {len(verts)} vertices"
