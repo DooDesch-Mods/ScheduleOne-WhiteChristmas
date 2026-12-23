@@ -166,12 +166,12 @@ r = 0.0086
 revolve("eye", [(max(1e-5, r * math.sin(a)), -r * math.cos(a)) for a in np.linspace(0, math.pi, 9)], 14, eye, at=(ex, ey, ez), colour=paint_eye, weight=1.6).twin(MIRROR)
 
 # Horns, small horns, ears, teeth, tongue.
-sweep("horn", [(*H(0.0115, 0.0005, 0.0125), 0.0068), (*H(0.017, 0.026, 0.032), 0.0056), (*H(0.022, 0.046, 0.036), 0.0038), (*H(0.024, 0.062, 0.030), 0.0003)], bone, 8, 9, cap=False).twin(MIRROR)
-sweep("horn small", [(*H(0.0175, 0.005, 0.0035), 0.0042), (*H(0.029, 0.022, 0.011), 0.003), (*H(0.034, 0.036, 0.009), 0.0002)], bone, 6, 5, cap=False).twin(MIRROR)
+sweep("horn", [(*H(0.0115, 0.0005, 0.0125), 0.0068), (*H(0.017, 0.026, 0.032), 0.0056), (*H(0.022, 0.046, 0.036), 0.0038), (*H(0.024, 0.062, 0.030), 0.0003)], bone, 8, 9).twin(MIRROR)
+sweep("horn small", [(*H(0.0175, 0.005, 0.0035), 0.0042), (*H(0.029, 0.022, 0.011), 0.003), (*H(0.034, 0.036, 0.009), 0.0002)], bone, 6, 5).twin(MIRROR)
 E = [H(0.023, 0.010, -0.004), H(0.043, 0.030, 0.012), H(0.036, 0.029, -0.001), H(0.042, 0.036, -0.012), H(0.031, 0.026, -0.012), H(0.026, 0.024, -0.022)]
 Paint_ear = Paint("ear", "#b8261f", grain=0.08, wear="#f0b050", wear_width=0.002)
 poly_part("ear", E, [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 5, 4]], lambda v: (v[1], v[2]), Paint_ear, thick=0.0012, smooth=20).twin(MIRROR)
-tooth = sweep("tooth", [(0, 0, 0.0032, 0.0021), (0, 0, -0.0035, 0.0014), (0, -0.0006, -0.0078, 0.0001)], bone, 5, 3, cap=False, smooth_path=False)
+tooth = sweep("tooth", [(0, 0, 0.0032, 0.0021), (0, 0, -0.0035, 0.0014), (0, -0.0006, -0.0078, 0.0001)], bone, 5, 3, smooth_path=False)
 spots = []
 for s in (-1, 1):
     for y, size in ((-0.070, 1.25), (-0.058, 0.8), (-0.046, 0.95), (-0.034, 0.7)):
@@ -201,7 +201,7 @@ fin.twin(*[m @ places[0].inverted() for m in places[1:]])
 # Fingers over the rim, three to a hand.
 RR = R + 0.0035
 finger = sweep("finger", [(0, -0.030, HIGH + 0.0085, 0.0062), (0, -RR + 0.004, HIGH + 0.0095, 0.0060), (0, -RR - 0.0042, HIGH + 0.003, 0.0055), (0, -RR - 0.0030, HIGH - 0.0095, 0.0044)], tail_skin, 7, 7)
-nail = sweep("nail", [(0, -RR - 0.0034, HIGH - 0.0065, 0.0036), (0, -RR - 0.0052, HIGH - 0.0140, 0.0026), (0, -RR - 0.0030, HIGH - 0.0215, 0.0001)], claw, 6, 4, cap=False)
+nail = sweep("nail", [(0, -RR - 0.0034, HIGH - 0.0065, 0.0036), (0, -RR - 0.0052, HIGH - 0.0140, 0.0026), (0, -RR - 0.0030, HIGH - 0.0215, 0.0001)], claw, 6, 4)
 turns = [around(a) for a in (38, 53, 68, -38, -53, -68)]
 for p in (finger, nail):
     p.move(turns[0])
@@ -294,7 +294,7 @@ for i, t in enumerate(TIPS[:4]):
     struts.append(sweep(f"strut{i}", pts, bamboo, 5, 5))
 struts.append(sweep("arm", [(-0.006, 0, -0.012, 0.0044), (*sheet(*(W * 0.5 + np.array((-0.006, 0.004))), 0), 0.0038), (*sheet(*(W + np.array((0.002, 0.004))), 0), 0.0034)], bamboo, 6, 5))
 struts.append(sweep("knot", [(*sheet(*(W + np.array((math.cos(a) * 0.0036, math.sin(a) * 0.0036))), 0), 0.0024) for a in np.linspace(0, 2 * math.pi, 9)], twine, 5, 9, close=True))
-struts.append(sweep("spur", [(*sheet(*W, 0), 0.003), (*sheet(*(W + np.array((-0.004, 0.012))), -0.003), 0.0022), (*sheet(*(W + np.array((0.003, 0.022))), -0.006), 0.0002)], claw, 5, 4, cap=False))
+struts.append(sweep("spur", [(*sheet(*W, 0), 0.003), (*sheet(*(W + np.array((-0.004, 0.012))), -0.003), 0.0022), (*sheet(*(W + np.array((0.003, 0.022))), -0.006), 0.0002)], claw, 5, 4))
 for p in struts:
     p.move(wing_at)
 for p in struts + [wing]:
@@ -356,4 +356,22 @@ T = [(corner, 0), (tw - corner, 0), (tw, -120 / 768 * th), (tw, -th), (0, -th), 
 tagged = poly_part("tag", [(x - tw / 2, 0.0, y) for x, y in T], [[5, 4, 3, 2, 1, 0]], lambda v: (v[0], v[2]), tag, blank=(0.12, 0.5), thick=0.0008, smooth=20, weight=2.0)
 tagged.move(matrix((-0.006, -R - 0.003, LOW - 0.0135), (-5, 7, -12)))
 
-model = kit.Model(fw.collect((0, 0, UP)), detail=1.2, icon="dragon", view=(-8, 10, 14), fuse=(tip.x, tip.y, tip.z + UP), muzzle=(0, 0, LOW + UP))
+# ---- stickers ----
+def on_wing(u0, w0):
+    """place for a sticker on the front of the wing at the player's left. It lies on the paper and goes over the struts."""
+    def place(u, w):
+        x, z = u0 - u / 0.84, w0 + w / 0.84
+        deep = 0.0
+        for a, b in sectors:
+            s = np.linalg.solve(np.stack([a - W, b - W], axis=1), np.array((x, z)) - W)
+            if s.min() >= 0:
+                deep = 0.011 * math.sin(math.pi * s[1] / max(s.sum(), 1e-6)) * min(1.0, s.sum())
+        m = MIRROR @ wing_at
+        return m @ (sheet(x, z, 0.95 * deep) + Vector((0, -0.0026, 0))), (m.to_3x3() @ Vector((0, -1, 0))).normalized()
+    return place
+
+
+fw.sticker("logo", 0.056, on_wing(0.090, 0.041), tilt=9)
+fw.sticker("seal", 0.032, fw.on_tube(54, 0.1785, R), tilt=-14, shrink=2)
+
+model = kit.Model(fw.collect((0, 0, UP)), detail=1.3, icon="dragon", view=(-8, 10, 14), fuse=(tip.x, tip.y, tip.z + UP), muzzle=(0, 0, LOW + UP))

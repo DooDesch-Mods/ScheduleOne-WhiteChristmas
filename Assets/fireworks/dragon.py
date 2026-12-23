@@ -14,9 +14,42 @@ import kit
 from mathutils import Matrix, Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-from scaled import wizard
+from scaled import coyote, wizard
 
-models = {"wc_dragon": wizard.model}
+models = {"wc_dragon": wizard.model, "wc_desert": coyote.model}
+
+# Share of the atlas by paint: print has to stay readable, plain colours can do with less.
+SHARE = {"sticker": 2.3, "label": 1.35, "body": 1.15, "sign": 1.4, "tag": 1.5, "fin": 0.9, "twine": 0.7, "card": 0.6, "dark": 0.3, "rubber": 0.8, "strap": 0.8, "wood": 0.75, "bamboo": 0.8,
+         "tail": 0.8, "bone": 0.8, "claw": 0.7, "red": 0.8, "nose": 0.7, "brass": 0.8, "steel": 0.8, "burnt": 0.8, "wool": 0.7, "foil": 0.8}
+select = kit._select
+
+
+def packed(objects):
+    """Runs between the unwrapping and the baking of kit.py: gives every paint its share and packs the atlas tighter."""
+    select(objects)
+    if any("atlas" not in o.data.uv_layers for o in objects):
+        return
+    # The first call with an atlas comes before the unwrapping, the second one after it.
+    packed.calls += 1
+    if packed.calls != 2:
+        return
+    for o in objects:
+        me = o.data
+        shares = [next((v for k, v in SHARE.items() if m.name == k or m.name.startswith((k + " ", k + "."))), 1.0) for m in me.materials]
+        uv = me.uv_layers["atlas"].data
+        for p in me.polygons:
+            for i in p.loop_indices:
+                uv[i].uv *= shares[p.material_index]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method="CARDINAL", scale=True, margin_method="FRACTION", margin=0.0018, shape_method="CONCAVE")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("PART atlas packed again")
+
+
+packed.calls = 0
+kit._select = packed
 kit.build(__file__, models)
 
 # Turn, tilt and lean of the icon's camera, as in kit.Model.
@@ -56,8 +89,8 @@ if not kit.DRAFT:
 CLOSE = {
     "wc_dragon": {"head": ((-0.13, -0.24, 0.57), (0, -0.01, 0.49)), "headside": ((0.27, -0.10, 0.52), (0, -0.01, 0.49)), "label": ((0.0, -0.3, 0.31), (0, 0, 0.30)),
                   "tail": ((0.14, -0.24, 0.17), (0.01, 0, 0.18)), "back": ((-0.12, 0.36, 0.47), (0, 0, 0.38)), "right": ((0.26, -0.12, 0.32), (0, 0, 0.30)),
-                  "left": ((-0.26, -0.12, 0.32), (0, 0, 0.30)), "below": ((0.16, -0.26, -0.01), (0, 0, 0.17))},
-    "wc_desert": {"saddle": ((-0.30, -0.10, 0.36), (-0.03, 0, 0.29)), "title": ((0.03, -0.42, 0.27), (0, 0, 0.27)), "nose": ((0.10, -0.26, 0.50), (0, 0, 0.45)),
+                  "left": ((-0.26, -0.12, 0.32), (0, 0, 0.30)), "logo": ((-0.13, -0.17, 0.36), (-0.10, 0, 0.355)), "seal": ((0.12, -0.16, 0.24), (0.02, 0, 0.225)), "below": ((0.16, -0.26, -0.01), (0, 0, 0.17))},
+    "wc_desert": {"saddle": ((-0.30, -0.10, 0.36), (-0.03, 0, 0.29)), "logo": ((-0.10, -0.20, 0.47), (-0.01, 0, 0.455)), "slogan": ((-0.20, 0.19, 0.31), (0, 0, 0.29)), "title": ((0.03, -0.42, 0.27), (0, 0, 0.27)), "nose": ((0.10, -0.26, 0.50), (0, 0, 0.45)),
                   "right": ((0.34, -0.10, 0.29), (0, 0, 0.27)), "back": ((0.05, 0.44, 0.28), (0, 0, 0.27)), "below": ((0.14, -0.28, 0.0), (0, 0, 0.08)),
                   "bars": ((-0.16, -0.24, 0.50), (-0.03, 0, 0.38))},
 }

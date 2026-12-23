@@ -14,6 +14,8 @@ from mathutils import Matrix, Vector
 import kit
 
 LABELS = pathlib.Path(__file__).resolve().parent
+# The stickers are shared by all fireworks. The second folder lies beside the checkout and serves until the first one is there.
+BRAND = (LABELS.parent / "brand", LABELS.parents[3] / "_drafts" / "firework-models" / "brand")
 PARTS = []
 
 
@@ -39,7 +41,7 @@ class Paint:
         self.bsdf = n["Principled BSDF"]
         if image:
             tex = n.new("ShaderNodeTexImage")
-            tex.image = bpy.data.images.load(str(LABELS / image), check_existing=True)
+            tex.image = bpy.data.images.load(str(LABELS / image), check_existing=True) if isinstance(image, str) else image
             tex.interpolation = "Cubic"
             tex.extension = "EXTEND"
             uv = n.new("ShaderNodeUVMap")
@@ -262,7 +264,7 @@ def spline(points, count):
     return np.stack([np.interp(q, s, fine[:, k]) for k in range(fine.shape[1])], axis=1)
 
 
-def sweep(name, points, paint, sides=8, count=16, flat=1.0, close=False, smooth_path=True, cap=True, normal=None, **kw):
+def sweep(name, points, paint, sides=8, count=16, flat=1.0, close=False, smooth_path=True, normal=None, **kw):
     """A tube along points (x, y, z, radius). flat squeezes it across its first normal."""
     P = spline(points, count) if smooth_path else np.array(points, dtype=float)
     if close:
@@ -281,11 +283,9 @@ def sweep(name, points, paint, sides=8, count=16, flat=1.0, close=False, smooth_
         rows.append([P[i][:3] + (n * math.cos(2 * math.pi * k / sides) * flat + b * math.sin(2 * math.pi * k / sides)) * P[i][3] for k in range(sides)])
     if close:
         rows.append(rows[0])
-    elif cap:
-        for end in (0, -1):
-            if P[end][3] > 0.0004:
-                c = P[end][:3]
-                rows.insert(0, [c] * sides) if end == 0 else rows.append([c] * sides)
+    else:
+        # Both ends are closed: the game draws no back faces.
+        rows = [[P[0][:3]] * sides] + rows + [[P[-1][:3]] * sides]
     # u stays as it is, v counts metres, so that braids keep their pitch.
     kw.setdefault("smooth", 75)
     part = grid_part(name, rows, paint, lambda u, v, d: (u, d), close=True, **kw)
@@ -313,6 +313,78 @@ def poly_part(name, verts, faces, plane, paint, src_box=None, **kw):
         (u0, v0), (u1, v1) = flat.min(axis=0), flat.max(axis=0)
     src = [[((a - u0) / (u1 - u0), (b - v0) / (v1 - v0)) for a, b in f] for f in uv]
     return Part(name, verts, faces, src, uv, paint, **kw)
+
+
+def brand(name, shrink):
+    """A picture of the DooBoom stickers, made smaller by a whole number so that the bake does not flicker, and its opaque points."""
+    file = next((d / f"{name}.png" for d in BRAND if (d / f"{name}.png").exists()), None)
+    if file is None:
+        raise FileNotFoundError(f"{name}.png in none of {[str(d) for d in BRAND]}")
+    if file.parent != BRAND[0]:
+        print(f"WARN sticker {name} comes from the drafts, {BRAND[0]} does not have it")
+    full = bpy.data.images.load(str(file), check_existing=True)
+    full.alpha_mode = "CHANNEL_PACKED"
+    w, h = full.size
+    px = np.zeros(w * h * 4, "f4")
+    full.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    small = px[:h - h % shrink, :w - w % shrink].reshape(h // shrink, shrink, w // shrink, shrink, 4).mean(axis=(1, 3))
+    solid = px[..., 3] > 0.5
+    small[..., 3] = 1
+    img = bpy.data.images.new(f"brand {name}", w // shrink, h // shrink)
+    img.pixels.foreach_set(small.astype("f4").ravel())
+    img.pack()
+    return img, solid
+
+
+def sticker(name, wide, place, tilt=0.0, peel=0.0, peel_at=0.0, shrink=3, look="gloss", rays=28, rings=4, margin=0.0):
+    """A DooBoom sticker, cut out along its picture. place(u, w) gives the point and its normal u metres to the right and
+    w metres above the middle. peel lifts the end that lies at peel_at degrees by that many metres."""
+    img, solid = brand(name, shrink)
+    h, w = solid.shape
+    size = np.array((wide, wide * h / w))
+    ys, xs = np.nonzero(solid)
+    p = (np.stack([(xs + 0.5) / w, (ys + 0.5) / h], axis=1) - 0.5) * 2
+    ang = np.arctan2(p[:, 1], p[:, 0])
+    far = np.linalg.norm(p, axis=1)
+    if solid[3, 3]:
+        rays = 32
+    out = []
+    for k in range(rays):
+        # The farthest point of every slice; a full rectangle keeps its corners.
+        t = -math.pi + 2 * math.pi * k / rays
+        near = np.abs((ang - t + math.pi) % (2 * math.pi) - math.pi) < math.pi / rays
+        r = 1 / max(abs(math.cos(t)), abs(math.sin(t))) if solid[3, 3] else far[near].max() + margin
+        out.append(np.clip(np.array((math.cos(t), math.sin(t))) * r, -1, 1))
+    c, s = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+    lift = np.array((math.cos(math.radians(peel_at)), math.sin(math.radians(peel_at))))
+    verts, flat = [], []
+    for q in [np.zeros(2)] + [o * (i + 1) / rings for i in range(rings) for o in out]:
+        u, v = q * size / 2
+        at, n = place(u * c - v * s, u * s + v * c)
+        up = max(0.0, float(q @ lift) - 0.45) / 0.55
+        verts.append(tuple(Vector(at) + Vector(n) * (0.0009 + peel * up ** 1.7)))
+        flat.append(q)
+    ring = lambda i, k: 1 + i * rays + k % rays
+    faces = [[0, ring(0, k), ring(0, k + 1)] for k in range(rays)]
+    faces += [[ring(i, k), ring(i + 1, k), ring(i + 1, k + 1), ring(i, k + 1)] for i in range(rings - 1) for k in range(rays)]
+    src = [[tuple(flat[i] / 2 + 0.5) for i in f] for f in faces]
+    atlas = [[tuple(flat[i] * size / 2) for i in f] for f in faces]
+    paint = Paint(f"sticker {name}", image=img, look=look, grain=0.03)
+    # Only a lifted sticker shows its back.
+    return Part(f"sticker {name}", verts, faces, src, atlas, paint, thick=0.0005 if peel else 0.0, blank=(0.5, 0.99), smooth=70)
+
+
+def on_tube(phi, z, radius):
+    """place for sticker(): a point on a tube or a cone; phi in degrees from the front to the player's right, radius a number or a function of z."""
+    r = radius if callable(radius) else lambda _: radius
+
+    def place(u, w):
+        q = r(z + w)
+        a = math.radians(phi) + u / r(z)
+        slope = (r(z + w + 0.001) - r(z + w - 0.001)) / 0.002
+        return (math.sin(a) * q, -math.cos(a) * q, z + w), Vector((math.sin(a), -math.cos(a), -slope)).normalized()
+    return place
 
 
 # ---- solid shapes from distance fields ----
@@ -405,11 +477,16 @@ def backed(part):
     bm.from_mesh(me)
     bm.verts.ensure_lookup_table()
     layers = list(bm.loops.layers.uv.values())
+    # Neighbours share their points, so that the rim is one strip in the atlas.
+    outer = {}
     for e in [e for e in bm.edges if len(e.link_loops) == 1]:
         l = e.link_loops[0]
         a, b = l.vert, l.link_loop_next.vert
         ua, ub = [l[k].uv.copy() for k in layers], [l.link_loop_next[k].uv.copy() for k in layers]
-        a2, b2 = bm.verts.new(front[a.index]), bm.verts.new(front[b.index])
+        for v in (a, b):
+            if v not in outer:
+                outer[v] = bm.verts.new(front[v.index])
+        a2, b2 = outer[a], outer[b]
         f = bm.faces.new((b, a, a2, b2))
         f.smooth = False
         for loop, uv in zip(f.loops, (ub, ua, ua, ub)):
@@ -477,6 +554,37 @@ def picture(part, size=1024):
     part.paint.tex.image = img
 
 
+def quartered(o):
+    """Cuts a ring into quarters, which fill the atlas far better than a ring, and keeps its shading."""
+    me = o.data
+    normals = [tuple(n.vector) for n in me.corner_normals]
+    co = np.array([v.co for v in me.vertices])
+    middle = (co.min(axis=0) + co.max(axis=0)) / 2
+    known, verts, faces = {}, [], []
+    for p in me.polygons:
+        c = p.center
+        quarter = int((math.atan2(c.y - middle[1], c.x - middle[0]) / math.pi + 1) * 2 - 1e-6)
+        face = []
+        for v in p.vertices:
+            if (v, quarter) not in known:
+                known[v, quarter] = len(verts)
+                verts.append(tuple(co[v]))
+            face.append(known[v, quarter])
+        faces.append(face)
+    new = bpy.data.meshes.new(me.name)
+    new.from_pydata(verts, [], faces)
+    new.materials.append(me.materials[0])
+    uv = np.zeros(len(me.loops) * 2, "f4")
+    me.uv_layers[0].data.foreach_get("uv", uv)
+    new.uv_layers.new(name="UVMap").data.foreach_set("uv", uv)
+    new.shade_smooth()
+    new.normals_split_custom_set(normals)
+    o.data = new
+
+
+RINGS = ("band", "rim", "foot", "cord", "tail", "ring", "clamp", "torn", "buckle", "stirrup")
+
+
 def collect(shift=(0, 0, 0)):
     """All parts with their backs and twins as plain objects for kit.Model, and none left for the next model."""
     out = []
@@ -490,6 +598,8 @@ def collect(shift=(0, 0, 0)):
         layers.remove(layers["atlas"])
         layers["src"].name = "UVMap"
         o.data.transform(Matrix.Translation(shift))
+        if any(o.name == r or o.name.startswith((r + " ", r + ".")) for r in RINGS):
+            quartered(o)
         o.hide_render = False
     PARTS.clear()
     return out
