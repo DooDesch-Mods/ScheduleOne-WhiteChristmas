@@ -43,6 +43,7 @@ internal static class Letters
                 .WithBuildSound(BuildSoundType.Cardboard)
                 .WithPricing(0f, 0f).WithStackLimit(1)
                 .WithIcon(SnowItems.Icon("letter")).Build();
+            SnowItems.KeepOutOfFilters(id);
             Core.Log.Msg("items: registered " + id);
         }
     }

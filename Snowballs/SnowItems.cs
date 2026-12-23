@@ -32,7 +32,19 @@ internal static class SnowItems
         ItemCreator.CreateBuilder().WithBasicInfo(id, name, description, ItemCategory.Tools)
             .WithStackLimit(Stack).WithPricing(0f, 0f).WithLegalStatus(LegalStatus.Legal)
             .WithIcon(Icon(icon)).WithEquippable(inHand).Build();
+        KeepOutOfFilters(id);
         Core.Log.Msg("items: registered " + id);
+    }
+
+    /// <summary>
+    /// A storage filter keeps the id of an item in the save. Without the mod the game does not know the id and cannot
+    /// open that storage any more, so none of the mod's items is offered as a filter.
+    /// </summary>
+    internal static void KeepOutOfFilters(string id)
+    {
+        var item = Registry.Instance._GetItem(id, false);
+        if (item != null) item.UsableInFilters = false;
+        else Core.Log.Error("items: " + id + " can still be picked as a storage filter, it is not registered");
     }
 
     internal static Sprite Icon(string name) =>

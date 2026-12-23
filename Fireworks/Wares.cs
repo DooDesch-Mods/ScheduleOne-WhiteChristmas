@@ -77,6 +77,7 @@ internal static class Wares
         ItemCreator.CreateBuilder().WithBasicInfo(id, name, description, ItemCategory.Tools)
             .WithStackLimit(ware?.Stack ?? 10).WithPricing(ware?.Price ?? 0f, 0f).WithLegalStatus(LegalStatus.Legal)
             .WithIcon(SnowItems.Icon(icon)).WithEquippable(inHand).Build();
+        SnowItems.KeepOutOfFilters(id);
         Core.Log.Msg("items: registered " + id);
     }
 
