@@ -5,6 +5,9 @@ global using Object = UnityEngine.Object;
 global using Random = UnityEngine.Random;
 
 using MelonLoader;
+#if SNITCH
+using Snitch.Api;
+#endif
 using WhiteChristmas.Snow;
 using WhiteChristmas.Snowballs;
 
@@ -35,6 +38,9 @@ public sealed class Core : MelonMod
             if (action == null || Off || (Broken && phase != "end")) return;
 #if DEBUG
             long from = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+#if SNITCH
+            using var section = Profiler.Sample("wc-" + Name + "." + phase);
 #endif
             try { action(); }
             catch (Exception e)

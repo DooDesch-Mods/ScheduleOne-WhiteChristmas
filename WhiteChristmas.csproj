@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Snitch profiler sections in Debug builds; Release holds no Snitch types. -->
+  <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/Snitch.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/Snitch.props')" />
+
   <Import Project="$(MSBuildThisFileDirectory)../Workspace/build/Hardening.props" Condition="Exists('$(MSBuildThisFileDirectory)../Workspace/build/Hardening.props')" />
   <Import Project="$(MSBuildThisFileDirectory)Workspace/build/Hardening.props" Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build/Hardening.props')" />
 
@@ -75,10 +78,17 @@
     <!-- Item icons, drawn by Assets/icons.py. -->
     <EmbeddedResource Include="Assets/icon-*.png" LogicalName="WhiteChristmas.%(Filename).png" />
     <EmbeddedResource Include="Assets/whitechristmas" LogicalName="WhiteChristmas.bundle" Condition="Exists('Assets/whitechristmas')" />
+    <!-- The glitter behind the sleigh, built by unity/build.ps1 -Santa. -->
+    <EmbeddedResource Include="Assets/santafx" LogicalName="WhiteChristmas.santafx" Condition="Exists('Assets/santafx')" />
     <!-- Santa, his sleigh and the reindeer, made by Assets/santa.py. -->
     <EmbeddedResource Include="Assets/santa.bin" LogicalName="WhiteChristmas.santa.bin" />
     <!-- Modelled fireworks, one file per family, made by the scripts beside them with kit.py. -->
     <EmbeddedResource Include="Assets/fireworks/*.bin" LogicalName="WhiteChristmas.fireworks.%(Filename)" />
+    <!-- The reindeer with their texture and gallop, made by Assets/reindeer.py. -->
+    <EmbeddedResource Include="Assets/reindeer.bin" LogicalName="WhiteChristmas.reindeer.bin" />
+    <!-- The sled, the sack and the straps, made by Assets/sled.py. -->
+    <EmbeddedResource Include="Assets/suit.bin" LogicalName="WhiteChristmas.suit.bin" />
+    <EmbeddedResource Include="Assets/sled.bin" LogicalName="WhiteChristmas.sled.bin" />
     <!-- Rendered from the SVG beside it with resvg, 256 px wide. -->
     <EmbeddedResource Include="Assets/sticker-discord.png" LogicalName="WhiteChristmas.sticker-discord.png" />
     <!-- Sounds, made by Assets/sounds.py; the steps by Assets/steps.py. -->

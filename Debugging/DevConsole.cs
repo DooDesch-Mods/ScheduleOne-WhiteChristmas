@@ -40,12 +40,12 @@ internal static class DevConsole
         Add("lights", "counts of the fairy lights", _ => Say(Festive.Lights.Describe()));
         Add("hats", "who wears a santa hat", _ => Say(Festive.Hats.Describe()));
         Add("bells", "plays jingle, carol and ding", _ => Say(Festive.Bells.PlayAll()));
-        Add("hide", "<name> [show] switches every drawing with that in its name off, to measure its cost", a =>
+        Add("hide", "<name|=name> [show] switches every drawing with that in its name (= exactly that name) off, to measure its cost", a =>
         {
             int n = 0;
             string name = string.Join(" ", a.Where(x => x != "show"));
             foreach (var r in Object.FindObjectsOfType<Renderer>(true))
-                if (name.Length > 0 && r.name.Contains(name, StringComparison.OrdinalIgnoreCase)) { r.forceRenderingOff = !a.Contains("show"); n++; }
+                if (name.Length > 0 && (name[0] == '=' ? r.name.Equals(name[1..], StringComparison.OrdinalIgnoreCase) : r.name.Contains(name, StringComparison.OrdinalIgnoreCase))) { r.forceRenderingOff = !a.Contains("show"); n++; }
             Say($"{n} drawings with '{name}' {(a.Contains("show") ? "shown" : "hidden")}");
         });
         Add("item", "<ids> which of these items the game knows", a =>
@@ -53,6 +53,9 @@ internal static class DevConsole
             foreach (string id in a) Say($"{id}: {Gifts.GiftItems.Definition(id)?.Name ?? "unknown"}");
         });
         Add("cost", "what each part cost per frame since the last call", _ => Say("\n" + Core.Cost()));
+        Add("old", "[on|off] the costly paths as in 1.1.0", a => { Snow.SnowField.Unthrottled = Arg(a, 0) != "off"; Say($"unthrottled: {Snow.SnowField.Unthrottled}"); });
+        Add("storm", "<s> reports a changed building twice a second, as a mod that keeps building does", a =>
+            MelonLoader.MelonCoroutines.Start(Storm(Number(a, 0, 10f))));
         Add("follow", "[on|off] snow follows what is built", a => { Snow.SnowField.Follows = a.Length == 0 || a[0] != "off"; Say($"snow follows buildings: {Snow.SnowField.Follows}"); });
         Add("probe", "<x> <z> [m] ground, sky, cover on a line of 24 spots towards the east", a => Say("\n" + Snow.SnowField.Probe(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 6))));
         Add("near", "<x> <y> <z> [m] what is drawn there", a => Say("\n" + Snow.Coats.Around(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 1), Snow.SnowField.Surfaces)));
@@ -69,6 +72,17 @@ internal static class DevConsole
         Add("flats", "large flat models around that are not ground", _ => Say("\n" + Snow.Coats.Flats(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("glare", "[limit] sunlight up to which snow stays fully bright", a => Say(Glare.Describe(Number(a, 0, 0f))));
         Add("dent", "a round dent at the player", _ => Tracks.Dent(Player.Local.transform.position, 0.6f, 1f, 1f));
+    }
+
+    private static System.Collections.IEnumerator Storm(float seconds)
+    {
+        float until = Time.unscaledTime + seconds, next = 0f;
+        while (Time.unscaledTime < until)
+        {
+            if (Time.unscaledTime >= next) { next = Time.unscaledTime + 0.5f; SnowField.Changed("the storm test"); }
+            yield return null;
+        }
+        Say("storm over");
     }
 
     internal static string Arg(string[] a, int i) => i < a.Length ? a[i].ToLowerInvariant() : "";
