@@ -12,7 +12,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent
 S1 = ROOT.parent.parent / 'Workspace' / 'tools' / 'bridge' / 's1.py'
 SLOT = sys.argv[1] if len(sys.argv) > 1 else 'mptest3'
-NAMES = ('ChristmasTree', 'Gifts', 'FairyLights', 'Quests', 'Ice', 'ShortDays', 'YellowSnow')
+NAMES = ('ChristmasTree', 'Gifts', 'FairyLights', 'Quests', 'Ice', 'ShortDays', 'YellowSnow', 'Santa', 'Fireworks')
 PARTS = ('tree', 'gifts', 'ice', 'days', 'yellow snow')
 QUESTS = ('Oh Tannenbaum', 'Snowball Fight', 'Yellow Snow')
 failed = 0

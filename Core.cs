@@ -99,6 +99,11 @@ public sealed class Core : MelonMod
         Register("hats", Festive.Hats.Begin, Festive.Hats.Tick, null, Festive.Hats.End);
         Register("breath", Festive.Breath.Begin, Festive.Breath.Tick, null, Festive.Breath.End);
         Register("bells", Festive.Bells.Begin, Festive.Bells.Tick, null, Festive.Bells.End);
+        // Without a switch here: a machine that does not show Santa still hears the host.
+        Register("santa", Santa.SantaNight.Begin, Santa.SantaNight.Tick, null, Santa.SantaNight.End);
+        Register("bell", Santa.HandBell.Begin, null, null, null);
+        Register("fireworks", Fireworks.Lighting.Begin, Fireworks.Lighting.Tick, null, Fireworks.Lighting.End);
+        Register("new year", Fireworks.NewYear.Begin, Fireworks.NewYear.Tick, null, Fireworks.NewYear.End);
         Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);
         Log.Msg("White Christmas loaded, " + Season.Describe() + ", " + Options.Describe());
@@ -117,13 +122,15 @@ public sealed class Core : MelonMod
         Gifts.Letters.End();
     }
 
-    // Snowballs and letters lie in saves, so their items are known in summer too, before the save fills the inventories.
+    // Snowballs, fireworks and letters lie in saves, so their items are known in summer too, before the save fills the inventories.
     private void Items()
     {
         if (_itemsKnown) return;
         _itemsKnown = true;
         try { SnowItems.Register(); }
         catch (Exception e) { Log.Error("the snowball items are missing: " + e); }
+        try { Fireworks.Wares.Register(); }
+        catch (Exception e) { Log.Error("the fireworks are missing: " + e); }
         try { Gifts.Letters.Register(); }
         catch (Exception e) { Log.Error("the letters are missing: " + e); }
     }

@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 #if DEBUG
 using HarmonyLib;
 using WhiteChristmas.Snow;
@@ -89,7 +90,7 @@ internal static class DevConsole
             if (d < near) { near = d; best = n; }
         }
         if (best == null) { Say("no NPC around"); return; }
-        Say($"{best.FullName}, {Mathf.Sqrt(near):0.0} m away at {best.transform.position}");
+        Say($"{GameCompat.NpcFullName(best)}, {Mathf.Sqrt(near):0.0} m away at {best.transform.position}");
         then(best);
     }
 

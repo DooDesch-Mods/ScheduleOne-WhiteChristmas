@@ -6,7 +6,7 @@
 
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
-![Version](https://img.shields.io/badge/version-1.0.3-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
@@ -36,6 +36,22 @@
 - Some gifts hold a letter. Hang it on a wall you own.
 - Three small winter quests, fairy lights, santa hats, breath in the cold, sleigh bells.
 
+## Santa
+
+- From December 24 to 26, Santa flies over the town every in-game night at 22:00. The date is the one on your PC.
+- He drops presents on parachutes. A beam of light marks where they land.
+- Hit him with snowballs and he swears, swerves and throws coal at you. It does no damage.
+- Eight hits tear his sack, and everything in it rains down.
+- All winter, a golden gift lies under the tree every in-game day. The bell inside calls Santa: ring it outside, day or night.
+- In co-op everybody sees the same Santa. Whoever opens a present first keeps it.
+
+## Fireworks
+
+- Some of the presents from Santa hold rockets, fountains and batteries. Take one in your hand, click, and stand back.
+- When the year ends on your PC clock, the town counts down and a big show starts over the roofs.
+- On December 31 and January 1 the show also runs every in-game midnight.
+- There is a button behind the town hall. Do not press it.
+
 ## Controls
 
 | Input | Action |
@@ -63,6 +79,8 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | `Ice` | `true` | Frozen water you can walk on |
 | `ShortDays` | `true` | Late sunrise and early sunset |
 | `YellowSnow` | `true` | You know what it is |
+| `Santa` | `true` | Santa's flights and the bell that calls him. In co-op the host decides |
+| `Fireworks` | `true` | Rockets and the New Year show. In co-op the host decides when the show starts |
 | `SantaHats` | `true` | Hats on townspeople and players |
 | `Music` | `true` | Sleigh bells, the carol and the hour chime |
 
@@ -70,6 +88,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 
 | | |
 |---|---|
+| ![Santa over the town](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/santa.jpg) | ![The New Year show](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/fireworks.jpg) |
 | ![Hyland Point under snow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/town.jpg) | ![Gifts under the tree](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/gifts.jpg) |
 | ![A snowball in the hand](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/snowball.jpg) | ![The frozen pond by the campfire](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/pond.jpg) |
 

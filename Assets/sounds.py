@@ -67,6 +67,20 @@ JINGLE = [(1, 0.6, 0.14), (1.51, 0.5, 0.1), (2.13, 0.35, 0.07), (2.76, 0.3, 0.05
 CHIME = [(1, 1, 0.9), (2.0, 0.35, 0.5), (2.76, 0.3, 0.35), (5.4, 0.12, 0.12)]
 
 
+def handbell(rng):
+    """A small brass bell, swung five times."""
+    s = silence(1.9)
+    for i, at in enumerate((0.0, 0.17, 0.35, 0.52, 0.71)):
+        f = 2050 * rng.uniform(0.995, 1.005) * (1 if i % 2 else 0.985)
+        ring = silence(1.1)
+        for k, (part, gain, decay) in enumerate(((1, 1.0, 4.0), (2.01, 0.55, 6.0), (2.77, 0.4, 8.0), (4.1, 0.22, 13.0), (5.43, 0.15, 18.0))):
+            for n in range(len(ring)):
+                t = n / RATE
+                ring[n] += gain * math.sin(2 * math.pi * f * part * t + k) * math.exp(-t * decay) * min(1.0, t * 1500)
+        add(s, ring, at, rng.uniform(0.75, 1.0))
+    return s
+
+
 def splat(rng):
     s = silence(0.55)
     add(s, shaped(band(noise(rng, 0.2), 70, 420), 0.001, 0.032), 0, 3.2)
@@ -157,13 +171,161 @@ def carol():
     return s
 
 
-def save(name, samples, peak):
+def resonate(samples, freq, width):
+    """One formant: a two-pole filter."""
+    r = math.exp(-math.pi * width / RATE)
+    a, b = 2 * r * math.cos(2 * math.pi * freq / RATE), -r * r
+    y1 = y2 = 0.0
+    out = []
+    for x in samples:
+        y = (1 - r) * x + a * y1 + b * y2
+        y2, y1 = y1, y
+        out.append(y)
+    return out
+
+
+def ho(rng, seconds, pitch, fall, rough=0.0):
+    """One deep "ho": a breath, then a chest voice with the vowel o."""
+    n = int(seconds * RATE)
+    source, phase = [], 0.0
+    for i in range(n):
+        t = i / n
+        f = pitch * (1 + 0.1 * math.sin(math.pi * min(1, t * 3)) - fall * t) * (1 + rough * rng.uniform(-1, 1))
+        phase = (phase + f / RATE) % 1.0
+        # Air flow through the vocal folds: opens slowly, shuts at once.
+        flow = (phase / 0.6) ** 2 * (1 - phase / 0.6) * 6.75 if phase < 0.6 else 0.0
+        voiced = min(1, max(0, (t - 0.1) / 0.1)) * max(0, 1 - max(0, t - 0.55) / 0.45) ** 1.3
+        breath = math.exp(-((t - 0.07) / 0.07) ** 2) * 0.35 + 0.02 * voiced
+        source.append((flow - 0.33) * voiced + rng.uniform(-1, 1) * breath)
+    out = silence(seconds)
+    for freq, width, gain in ((430, 70, 1.0), (790, 90, 0.75), (2350, 160, 0.16), (3100, 220, 0.08)):
+        add(out, resonate(source, freq, width), 0, gain)
+    add(out, band(source, 60, 260), 0, 0.12)
+    return out
+
+
+def hall(samples, seconds=0.9):
+    """Echo off the houses."""
+    out = samples + silence(seconds)
+    for at, gain in ((0.083, 0.3), (0.137, 0.22), (0.211, 0.17), (0.34, 0.11), (0.52, 0.07)):
+        add(out, band(samples, 120, 2200), at, gain)
+    return out
+
+
+def laugh(rng, beats, pitch, rough=0.0):
+    s = silence(sum(b[0] for b in beats) + 0.3)
+    t = 0.0
+    for step, length, tone, loud in beats:
+        add(s, ho(rng, length, pitch * tone, 0.16, rough), t, loud)
+        t += step
+    return hall(s)
+
+
+def gallop(rng, seconds, beats):
+    """Harness bells in time with the hooves; the tail wraps around, so it loops."""
+    s, n = silence(seconds), int(seconds * RATE)
+    for b in range(beats):
+        for swing, loud in ((0.0, 1.0), (0.31, 0.45), (0.62, 0.7)):
+            at = int((b + swing) * seconds / beats * RATE)
+            for _ in range(4):
+                for k, v in enumerate(bell(rng.uniform(2200, 4100), 0.4, JINGLE)):
+                    s[(at + k) % n] += v * loud * 0.4
+    return s
+
+
+def rip(rng):
+    s = silence(1.1)
+    t = 0.0
+    while t < 0.6:
+        add(s, grain(rng, 500, rng.uniform(1800, 5200), rng.uniform(0.004, 0.012)), t, rng.uniform(0.4, 1.0) * (0.4 + t))
+        t += rng.expovariate(1 / 0.0035)
+    add(s, shaped(band(noise(rng, 0.4), 60, 500), 0.002, 0.09), 0.55, 3.0)
+    return s
+
+
+def far(samples, seconds, depth):
+    """The rolling echo of a bang over the hills."""
+    rng = random.Random(len(samples))
+    out = samples + silence(seconds)
+    dull = band(samples, 40, 700)
+    t = 0.09
+    while t < seconds:
+        add(out, dull, t, depth * math.exp(-t * 2.4) * rng.uniform(0.4, 1.0))
+        t += rng.uniform(0.05, 0.16)
+    return out
+
+
+def boom(rng, pitch):
+    s = silence(0.7)
+    phase = 0.0
+    for i in range(len(s)):
+        t = i / RATE
+        phase += 2 * math.pi * (pitch * (0.45 + 1.4 * math.exp(-t * 16))) / RATE
+        s[i] += math.sin(phase) * math.exp(-t * 7.5) * min(1.0, t * 900)
+    add(s, shaped(band(noise(rng, 0.5), 50, 900), 0.001, 0.12), 0, 1.6)
+    add(s, shaped(band(noise(rng, 0.12), 700, 6000), 0.0004, 0.016), 0, 0.8)
+    return far(s, 1.9, 0.5)
+
+
+def bang(rng, pitch):
+    s = silence(0.35)
+    add(s, shaped(band(noise(rng, 0.3), 120, 2600), 0.0006, 0.05), 0, 2.0)
+    add(s, shaped(band(noise(rng, 0.08), 1500, 9000), 0.0003, 0.008), 0, 0.9)
+    for i in range(len(s)):
+        t = i / RATE
+        s[i] += 0.7 * math.sin(2 * math.pi * pitch * t * (1 - t)) * math.exp(-t * 18)
+    return far(s, 0.9, 0.4)
+
+
+def crackle(rng, seconds):
+    s = silence(seconds)
+    t = 0.0
+    while t < seconds - 0.05:
+        add(s, grain(rng, 900, rng.uniform(3500, 9500), rng.uniform(0.002, 0.006)), t, rng.uniform(0.3, 1.0) * math.sin(math.pi * min(1, (t + 0.12) / seconds)))
+        t += rng.expovariate(1 / 0.011)
+    return s
+
+
+def rocket(rng):
+    """The hiss of the start and the whistle that climbs with it."""
+    n = 1.45
+    s = shaped(band(noise(rng, n), 500, 5200), 0.02, 0.5)
+    phase = 0.0
+    for i in range(len(s)):
+        t = i / RATE
+        f = 1500 + 1900 * (1 - math.exp(-t * 1.9)) + 45 * math.sin(2 * math.pi * 24 * t)
+        phase += 2 * math.pi * f / RATE
+        s[i] = s[i] * 0.9 + (math.sin(phase) + 0.25 * math.sin(2 * phase)) * 0.16 * min(1, t * 9) * min(1, (n - t) * 5)
+    return s
+
+
+def mortar(rng):
+    s = shaped(band(noise(rng, 0.4), 60, 700), 0.001, 0.05)
+    for i in range(len(s)):
+        t = i / RATE
+        s[i] = s[i] * 2 + math.sin(2 * math.pi * 88 * t * (1 - 0.6 * t)) * math.exp(-t * 17)
+    return far(add(s, band(noise(rng, 0.3), 900, 4000), 0.02, 0.05), 0.5, 0.3)
+
+
+def looped(rng, seconds, low, high, spits):
+    """Hissing sparks whose end runs into the start."""
+    over = 0.25
+    s = band(noise(rng, seconds + over), low, high)
+    for _ in range(int(seconds * spits)):
+        add(s, grain(rng, 1200, rng.uniform(4000, 9000), rng.uniform(0.002, 0.005)), rng.uniform(0, seconds), rng.uniform(0.3, 1.2))
+    n, k = int(seconds * RATE), int(over * RATE)
+    for i in range(k):
+        s[i] = s[i] * (i / k) + s[n + i] * (1 - i / k)
+    return s[:n]
+
+
+def save(name, samples, peak, loops=False):
     top = max(abs(v) for v in samples) or 1
     fade = int(0.01 * RATE)
     n = len(samples)
     data = bytearray()
     for i, v in enumerate(samples):
-        k = min(1.0, (n - i) / fade)
+        k = 1.0 if loops else min(1.0, (n - i) / fade)
         data += struct.pack("<h", int(max(-1, min(1, v / top * peak * k)) * 32767))
     with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
         w.setnchannels(1)
@@ -187,6 +349,22 @@ def main():
     save("rustle", rustle(rng), 0.6)
     save("ding", bell(1568, 1.3, CHIME), 0.6)
     save("carol", carol(), 0.6)
+    save("hoho1", laugh(rng, [(0.36, 0.34, 1.12, 0.9), (0.36, 0.34, 1.05, 1.0), (0.6, 0.55, 0.92, 1.0)], 104), 0.9)
+    save("hoho2", laugh(rng, [(0.3, 0.29, 1.0, 0.9), (0.3, 0.29, 1.1, 1.0), (0.3, 0.29, 1.04, 1.0), (0.62, 0.58, 0.88, 0.95)], 98), 0.9)
+    save("oof1", laugh(rng, [(0.34, 0.3, 1.5, 1.0), (0.5, 0.42, 1.18, 0.8)], 118, 0.06), 0.9)
+    save("oof2", laugh(rng, [(0.6, 0.5, 1.62, 1.0)], 112, 0.09), 0.9)
+    save("sleigh", gallop(rng, 2.1, 4), 0.6, loops=True)
+    save("rip", rip(rng), 0.9)
+    for i, pitch in enumerate((62, 54, 70), 1):
+        save(f"boom{i}", boom(rng, pitch), 0.95)
+    for i, pitch in enumerate((150, 175, 132), 1):
+        save(f"bang{i}", bang(rng, pitch), 0.9)
+    save("crackle", crackle(rng, 1.5), 0.8)
+    save("rocket", rocket(rng), 0.8)
+    save("handbell", handbell(rng), 0.7)
+    save("mortar", mortar(rng), 0.9)
+    save("fountain", looped(rng, 1.8, 900, 6500, 40), 0.6, loops=True)
+    save("fuse", looped(rng, 1.2, 2200, 8000, 60), 0.5, loops=True)
 
 
 main()

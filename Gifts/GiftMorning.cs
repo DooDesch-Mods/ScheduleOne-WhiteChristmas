@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using Il2CppScheduleOne.Economy;
 using Il2CppScheduleOne.GameTime;
 using Il2CppScheduleOne.Product;
@@ -32,8 +33,18 @@ internal static class GiftMorning
         HandOut(state, customers);
         DealerGifts(state, day);
         Friends.Lay(state, day);
+        LayBell(state, day);
         CustomerGifts(state, day, customers);
         Core.Log.Msg($"gifts: morning of day {day} done, {state.Gifts.Count} gift(s) under the tree");
+    }
+
+    /// <summary>The golden gift with the bell that calls Santa: one a day, on top of the others. An unopened one stays the only one.</summary>
+    internal static void LayBell(WhiteChristmasGiftSave.State state, int day)
+    {
+        if (!Options.Santa || !Season.Active || state.BellDay == day) return;
+        state.BellDay = day;
+        if (state.Gifts.Any(g => g.ItemId == Fireworks.Wares.Bell)) { Core.Log.Msg("gifts: yesterday's bell still lies under the tree"); return; }
+        Add(state, new Gift { Kind = GiftKind.Friend, From = "Santa", Day = day, ItemId = Fireworks.Wares.Bell, Quantity = 1, Value = 1000f });
     }
 
     /// <summary>Removes the oldest customer gift laid before <paramref name="before"/>.</summary>
@@ -67,7 +78,7 @@ internal static class GiftMorning
             float rise = Mathf.Clamp(gift.Value / ValuePerRelationPoint, LeastRelation, MostRelation);
             customer.NPC.RelationData.ChangeRelationship(rise, true);
             state.Gifts.Remove(gift);
-            Core.Log.Msg($"gifts: {gift.From}'s {GiftItems.Describe(gift)} went to {customer.NPC.FullName}, relationship +{rise:0.00}");
+            Core.Log.Msg($"gifts: {gift.From}'s {GiftItems.Describe(gift)} went to {GameCompat.NpcFullName(customer.NPC)}, relationship +{rise:0.00}");
         }
     }
 
@@ -147,7 +158,7 @@ internal static class GiftMorning
         float relation = customer.NPC.RelationData.RelationDelta;
         float weekly = Weekly(customer);
         float junkChance = relation < 1.5f || weekly < 300f ? 0.5f : relation < 2.5f ? 0.2f : 0.05f;
-        var gift = new Gift { Kind = GiftKind.Customer, From = customer.NPC.FullName, FromId = customer.NPC.ID, Day = day };
+        var gift = new Gift { Kind = GiftKind.Customer, From = GameCompat.NpcFullName(customer.NPC), FromId = customer.NPC.ID, Day = day };
 
         var affordable = products.Where(p => p.MarketValue <= weekly * DearestUnitShare).ToList();
         if (affordable.Count == 0 || Random.value < junkChance) return Junk(gift);

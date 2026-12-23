@@ -18,7 +18,7 @@ internal static class Balls
     {
         public int Peer = -1, Npc = -1;
         public float X, Y, Z, Vx, Vy, Vz, Size = 1f;
-        public bool Yellow;
+        public bool Yellow, Coal;
     }
 
     internal sealed class NpcHit
@@ -33,7 +33,7 @@ internal static class Balls
     {
         public int Victim, Peer = -1, Npc = -1;
         public float Dx, Dy, Dz;
-        public bool Head;
+        public bool Head, Coal;
     }
 
     private sealed class Ball
@@ -42,7 +42,7 @@ internal static class Balls
         internal Vector3 At, Velocity;
         internal float Size, Age;
         internal int Peer, Npc;
-        internal bool Mine, Yellow;
+        internal bool Mine, Yellow, Coal;
     }
 
     private static readonly List<Ball> Flying = new();
@@ -82,6 +82,12 @@ internal static class Balls
         Npc = npc.ObjectId, X = from.x, Y = from.y, Z = from.z, Vx = velocity.x, Vy = velocity.y, Vz = velocity.z, Size = size,
     });
 
+    /// <summary>Host only: Santa throws coal.</summary>
+    internal static void Coal(Vector3 from, Vector3 velocity) => Bus.ToEveryone(Fly, new Flight
+    {
+        X = from.x, Y = from.y, Z = from.z, Vx = velocity.x, Vy = velocity.y, Vz = velocity.z, Size = 1.6f, Coal = true,
+    });
+
     private static void Launch(Flight f, bool mine)
     {
         var body = Effects.Lump("snowball", 0).transform;
@@ -89,10 +95,11 @@ internal static class Balls
         body.position = at;
         body.localScale = Vector3.one * Radius * f.Size;
         if (f.Yellow) body.GetComponent<MeshRenderer>().sharedMaterial = YellowSnow.Material;
-        var trail = Object.Instantiate(Bundle.Prefab("BallTrail"), body);
+        if (f.Coal) body.GetComponent<MeshRenderer>().sharedMaterial = Effects.Coal;
+        var trail = Object.Instantiate(Bundle.Prefab(f.Coal ? "CoalTrail" : "BallTrail"), body);
         trail.transform.localPosition = Vector3.zero;
         trail.transform.localScale = Vector3.one / (Radius * f.Size);
-        Flying.Add(new Ball { Body = body, At = at, Velocity = new Vector3(f.Vx, f.Vy, f.Vz), Size = f.Size, Peer = f.Peer, Npc = f.Npc, Mine = mine, Yellow = f.Yellow });
+        Flying.Add(new Ball { Body = body, At = at, Velocity = new Vector3(f.Vx, f.Vy, f.Vz), Size = f.Size, Peer = f.Peer, Npc = f.Npc, Mine = mine, Yellow = f.Yellow, Coal = f.Coal });
         Sounds.PlayAny("whoosh", 2, mine ? null : at, 0.55f, Mathf.Lerp(1.15f, 0.8f, (f.Size - 1f) / 0.8f));
     }
 
@@ -135,15 +142,22 @@ internal static class Balls
         var player = PlayerOnTheWay(b, from, from + way, r, out Vector3 where, out bool head);
         if (player != null && (!solid || (where - from).magnitude <= hit.distance))
         {
-            Burst(where, -dir, b.Size, null, b.Yellow);
+            if (b.Coal) Dust(where, -dir); else Burst(where, -dir, b.Size, null, b.Yellow);
             if (player == Player.Local)
-                Bus.ToHost(HitPlayer, new PlayerHit { Peer = b.Peer, Npc = b.Npc, Dx = dir.x, Dy = dir.y, Dz = dir.z, Head = head });
+                Bus.ToHost(HitPlayer, new PlayerHit { Peer = b.Peer, Npc = b.Npc, Dx = dir.x, Dy = dir.y, Dz = dir.z, Head = head, Coal = b.Coal });
+            return true;
+        }
+        // Santa and his team are no colliders, so nothing else in the game runs into them.
+        if (b.Npc < 0 && !b.Coal && Santa.SantaNight.Meets(from, from + way, r, b.Size, b.Mine, out Vector3 up))
+        {
+            Burst(up, -dir, b.Size, null, b.Yellow);
             return true;
         }
         if (solid)
         {
             Vector3 point = hit.distance > 0 ? hit.point : from;
             Vector3 normal = hit.distance > 0 ? hit.normal : -dir;
+            if (b.Coal) { Dust(point, normal); return true; }
             if (npc != null)
             {
                 bool face = IsHead(npc, point);
@@ -194,6 +208,12 @@ internal static class Balls
             }
         }
         return null;
+    }
+
+    private static void Dust(Vector3 at, Vector3 normal)
+    {
+        Effects.Burst("CoalBurst", at, normal, 1.2f);
+        Sounds.PlayAny("splat", 3, at, 0.9f, 0.7f, 35f);
     }
 
     // Snow flies off, the sound, a dent on the ground or a splat on a wall.

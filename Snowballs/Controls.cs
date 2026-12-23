@@ -8,7 +8,7 @@ namespace WhiteChristmas.Snowballs;
 /// <summary>The keys for snowballs in the game's own list at the bottom left.</summary>
 internal static class Controls
 {
-    internal enum Show { Nothing, PickUp, Ball }
+    internal enum Show { Nothing, PickUp, Ball, Firework, Bell }
 
     private const string Panel = "whitechristmas.snow", LeftButton = "<Mouse>/leftButton", RightButton = "<Mouse>/rightButton";
     private static InputPromptsUI? _ui;
@@ -27,6 +27,12 @@ internal static class Controls
             if (known == null || known.Count == 0 || manager._inputPromptsUI == null) return;
             _ui = manager._inputPromptsUI;
             if (!_ui.AddPanel(Panel, EInputPromptPosition.BottomLeftInGame)) throw new InvalidOperationException("the panel exists already");
+            if (want is Show.Firework or Show.Bell)
+            {
+                Row(known, want == Show.Bell ? L10n.T("Ring it") : L10n.T("Light it"), LeftButton, "");
+                _now = want;
+                return;
+            }
             if (want == Show.Ball)
             {
                 Row(known, L10n.T("Throw"), LeftButton, "");

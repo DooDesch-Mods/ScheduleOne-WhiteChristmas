@@ -2,6 +2,23 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- Santa flies over the town every in-game night at 22:00 from December 24 to 26 and drops presents. The date is the
+  one on your PC.
+- Hit him with snowballs and he throws coal back. Eight hits tear his sack open.
+- A golden gift lies under the tree every in-game day. Ring the bell inside it outdoors and Santa comes right away.
+- Rockets, fountains and batteries come out of his presents. A big show with a countdown starts when the year ends on
+  your PC.
+- Switch either one off with `Santa` and `Fireworks`. And do not press the button behind the town hall.
+
+### Fixed
+
+- People who enjoy your snowball now smile. Before, their face stayed the same and the log filled with errors.
+- Game 0.4.8 beta: speech bubbles, the names on gifts and the police quest no longer need Polyfill.
+
 ## [1.0.3] - 2026-12-23
 
 ### Fixed

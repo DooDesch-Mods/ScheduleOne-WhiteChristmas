@@ -7,7 +7,7 @@ namespace WhiteChristmas;
 /// <summary>The mod's own sounds, played through the game's mixer so its volume sliders apply.</summary>
 internal static class Sounds
 {
-    private const int Voices = 20;
+    private const int Voices = 32;
     private static readonly Dictionary<string, AudioClip?> Clips = new();
     private static readonly List<AudioSource> Pool = new();
     private static int _next;

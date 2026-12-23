@@ -13,7 +13,7 @@ using WhiteChristmas.Net;
 using WhiteChristmas.Snowballs;
 using VanillaEntryState = Il2CppScheduleOne.Quests.EQuestState;
 using VanillaQuest = Il2CppScheduleOne.Quests.Quest;
-using PursuitLevel = Il2CppScheduleOne.PlayerScripts.PlayerCrimeData.EPursuitLevel;
+using DooDesch.Compat;
 
 namespace WhiteChristmas.Quests;
 
@@ -138,7 +138,8 @@ internal static class Questline
         }
 
         // A chase is over when the police give up while the player is neither down nor under arrest.
-        bool hunted = p.CrimeData.CurrentPursuitLevel >= PursuitLevel.Arresting;
+        // The type of the level sits in another place since 0.4.8; its numbers are the same, 2 is an arrest.
+        bool hunted = GameCompat.Get<int>(p.CrimeData, "CurrentPursuitLevel") >= 2;
         if (hunted && !_chased) { _chased = true; _caught = false; _escapedAt = 0; }
         if (!_chased) return;
         if (p.IsArrested || !p.Health.IsAlive) _caught = true;
