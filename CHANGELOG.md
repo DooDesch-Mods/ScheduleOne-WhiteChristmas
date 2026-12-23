@@ -2,6 +2,13 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.2.1] - 2026-12-23
+
+### Added
+
+- Want fireworks in July? Set `FireworkShop` to `Always` and the hardware stores sell them all year, no snow needed.
+- `Never` keeps them off the shelves. `Season` is the default and works as before.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
