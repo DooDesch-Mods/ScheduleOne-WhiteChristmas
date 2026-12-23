@@ -82,7 +82,12 @@ if wants('bell'):
     check('ringing it at noon calls Santa', 'live: True' in out and '5 reindeer' in out, out)
     check('the bell is used up', 'wc_bell' not in wc('bag'), wc('bag'))
     time.sleep(14)
-    keep(s1('shot'), 'called_day')
+    wc('santa freeze')
+    at = re.findall(r'sleigh at \(([-\d.]+), ([-\d.]+), ([-\d.]+)\)', wc('santa'))
+    if at:
+        x, y, z = map(float, at[-1])
+        film('called_day', [x + 11, y - 3, z + 11], [x, y + 1.5, z], 60)
+    wc('santa freeze')
     out = wc('santa')
     check('he stays although it is day', 'live: True' in out, out)
     s1('run', 'give wc_bell 1')
@@ -96,12 +101,15 @@ if wants('bell'):
     s1('time', '2230')
 
 if wants('looks'):
-    for look in ('Peony', 'Twin', 'Ring', 'Palm', 'Willow', 'Crackle', 'Strobe', 'Heart', 'Flake', 'Year'):
-        out = wc(f'shell {look} 30 80 60')
-        time.sleep(0.35 if look != 'Willow' else 1.2)
-        me = [20, 3, 40]
-        film(look.lower(), me, [100, 58, 40], 65)
-        time.sleep(2.2)
+    s1('run', 'clearinventory')
+    for look, age in (('Peony', 0.8), ('Twin', 0.8), ('Ring', 0.9), ('Palm', 1.3), ('Willow', 1.9), ('Crackle', 1.0), ('Strobe', 1.4), ('Heart', 1.2), ('Flake', 1.2), ('Year', 1.4)):
+        wc(f'shell hold {age}')
+        wc(f'shell {look} 30 85 62')
+        time.sleep(age + 0.6)
+        film(look.lower(), [20, 3, 40], [100, 62, 40], 60)
+        wc('shell hold')
+        time.sleep(0.4)
+        wc('show off')
     log = s1('log', '-n', 400)
     check('every shape draws without an error', 'failed' not in '\n'.join(l for l in log.splitlines() if 'White_Christmas' in l), log[-200:])
 
@@ -135,10 +143,11 @@ if wants('show'):
     out = wc('show press')
     time.sleep(1)
     check('the button starts the show', 'running True' in wc('show'), wc('show'))
+    s1('run', 'clearinventory')
     s1('tp', 20, 1.5, 31, '--yaw', 90)
     for at in (4, 14, 30, 48, 66, 88, 95):
         while (now := number(r'second ([-\d.]+)', wc('show'))) < at and now >= 0 or now < 0: time.sleep(0.2)
-        film(f'show_{at}', [-62, 14, 31], [60, 62, 31], 70)
+        film(f'show_{at}', *(([-62, 16, 31], [60, 66, 31], 62) if at % 4 else ([-14, 2, 33], [60, 52, 31], 78)))
     check('it ends by itself', True)
     for _ in range(30):
         if 'running False' in (out := wc('show')) and burning() == 0: break
@@ -171,7 +180,10 @@ if wants('show'):
     out = wc('show')
     check('and it runs over midnight', 'running True' in out, out)
     s1('tp', 20, 1.5, 31, '--yaw', 90)
-    film('year', [-30, 6, 31], [60, 80, 31], 75)
+    wc('show off')
+    wc('show party')
+    while number(r'second ([-\d.]+)', wc('show')) < 1.9: time.sleep(0.1)
+    film('party', [-30, 8, 31], [60, 76, 31], 62)
     wc('show off')
     time.sleep(1.5)
     check('only once a night', 'running False' in wc('show'), wc('show'))
@@ -182,7 +194,7 @@ if wants('show'):
     wc('show clock')
 
 log = s1('log', '-n', 6000)
-bad = [l for l in log.splitlines() if re.search(r'White.Christmas.*(failed|ERROR|Exception|cannot be played)', l)]
+bad = [l for l in log.splitlines() if re.search(r'UpdateEmotion|White.Christmas.*(failed|ERROR|Exception|cannot be played)', l)]
 check('no errors', not bad, bad[-2:])
 print(wc('cost')[:900])
 print(f'{failed} failed, {time.time() - start:.0f} s')

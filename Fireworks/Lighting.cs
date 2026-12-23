@@ -164,7 +164,7 @@ internal static class Lighting
             Sparks.Later(fuse + i * each, () =>
             {
                 Sparks.Fountain(from, last ? 5.5f : 4f, each, a, b, last);
-                Sparks.Glimmer(from + Vector3.up * 1.6f, Color.Lerp(a, Color.white, 0.2f), 9f, each);
+                Sparks.Glimmer(from + Vector3.up * 1.6f, Color.Lerp(a, Color.white, 0.2f), 1.1f, each);
                 if (last) Sparks.Hiss("crackle", from, each, 0.5f, 70f);
             });
         }

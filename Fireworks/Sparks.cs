@@ -13,6 +13,8 @@ internal static class Sparks
 {
     private const float SoundSpeed = 343f, Far = 900f;
     private const int Lamps = 5, Tail = 8;
+    // The nights are dark, so little light is enough to colour the snow without washing out the picture.
+    private const float ShellLight = 0.8f, StarBright = 1.9f, StarSize = 1.45f;
 
     /// <summary>How a shape flies: seconds and metres; Speed is worked out from the radius and the drag.</summary>
     private readonly record struct Style(float Drag, float Gravity, float Life, float Vary, float Trail, float Size, float Mix = 0f, float Twinkle = 0f, float Pop = 0f, float Intensity = 4f);
@@ -66,17 +68,18 @@ internal static class Sparks
         var e = Add(Shape(look, year), s.Life + 0.1f, at, a, b, s);
         e.Paint.SetFloat("_Speed", radius * s.Drag);
         e.Paint.SetFloat("_Flash", radius * 0.55f);
-        e.Paint.SetFloat("_Size", s.Size * Mathf.Clamp(radius / 26f, 0.4f, 1.6f));
+        e.Paint.SetFloat("_Intensity", s.Intensity * StarBright);
+        e.Paint.SetFloat("_Size", StarSize * s.Size * Mathf.Clamp(radius / 26f, 0.4f, 1.6f));
         e.Paint.SetVector("_Turn", Flat(look) ? Facing(at) : Any());
         // A second, smaller heart in the other colour.
-        if (look is Look.Peony or Look.Ring && radius > 14f)
+        if ((look is Look.Peony or Look.Ring) && radius > 14f)
         {
             var inner = Add(Shape(Look.Peony, 0), s.Life, at, b, b, s);
             inner.Paint.SetFloat("_Speed", radius * 0.45f * s.Drag);
-            inner.Paint.SetFloat("_Size", s.Size * 0.8f);
+            inner.Paint.SetFloat("_Size", StarSize * s.Size * 0.8f);
             inner.Paint.SetVector("_Turn", Any());
         }
-        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * 9f, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
+        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * ShellLight, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
         Smoke(at, radius);
         Bang(at, radius, look);
     }
@@ -128,7 +131,7 @@ internal static class Sparks
         e.Paint.SetFloat("_Stop", seconds);
         e.Paint.SetFloat("_Loop", 1f);
         Hiss("fuse", at, seconds, 0.7f, 26f);
-        Glimmer(at + Vector3.up * 0.15f, gold, 1.6f, seconds);
+        Glimmer(at + Vector3.up * 0.15f, gold, 0.25f, seconds);
     }
 
     /// <summary>A sound that goes on for a while at one place.</summary>
@@ -154,7 +157,7 @@ internal static class Sparks
         for (float t = 0f; t < seconds; t += 0.07f)
         {
             float s = strength * Random.Range(0.6f, 1.25f);
-            Later(t, () => Shine(at, colour, s, 0.12f, 9f + strength));
+            Later(t, () => Shine(at, colour, s, 0.12f, 14f));
         }
     }
 
@@ -387,6 +390,11 @@ internal static class Sparks
 
     // ---- every frame ----
 
+#if DEBUG
+    /// <summary>Stops every star at that age, to look at a shape.</summary>
+    internal static float? Hold;
+#endif
+
     internal static void Tick()
     {
         // Something that is due may queue up more.
@@ -400,6 +408,9 @@ internal static class Sparks
         for (int i = Live.Count - 1; i >= 0; i--)
         {
             var e = Live[i];
+#if DEBUG
+            if (Hold is float age) { e.Paint.SetFloat("_Age", Mathf.Min(Time.time - e.Born, age)); continue; }
+#endif
             if (Time.time < e.Until) { e.Paint.SetFloat("_Age", Time.time - e.Born); continue; }
             Object.Destroy(e.Body);
             Spare.Add(e.Paint);

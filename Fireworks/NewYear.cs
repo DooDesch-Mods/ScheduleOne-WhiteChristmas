@@ -158,7 +158,7 @@ internal static class NewYear
             if (Random.Range(0, ++seen) == 0) one = n;
         }
         if (one == null) return;
-        one.Avatar.EmotionManager.AddEmotionOverride("Smile", "fireworks", 5f, 4);
+        one.Avatar.EmotionManager.AddEmotionOverride("Happy", "fireworks", 5f, 4);
         one.PlayVO(EVOLineType.Surprised);
         one.ShowWorldSpaceDialogue(_now!.Party && Random.value < 0.6f ? L10n.T("Happy New Year!") : L10n.T(Cheers[Random.Range(0, Cheers.Length)]), 3f);
     }
@@ -333,8 +333,9 @@ internal static class NewYear
             var save = WhiteChristmasGiftSave.Data;
             Debugging.DevConsole.Say(FormattableString.Invariant($"show: clock {Now:yyyy-MM-ddTHH:mm:ss}, party day {PartyDay(Now)}, running {Running}, second {(_now == null ? 0f : Clock):0.0}, burning {Sparks.Count}, planned {Sparks.Waiting}, last night {save.ShowNight}, last year {save.ShowYear}, button {(_box != null ? "there" : "missing")}, wanted {Options.Fireworks}"));
         });
-        Debugging.DevConsole.Add("shell", "<look> [radius] [metres ahead] [height] one shell", a =>
+        Debugging.DevConsole.Add("shell", "<look> [radius] [metres ahead] [height] one shell | hold [age] stops every star at that age, without a number they go on", a =>
         {
+            if (Debugging.DevConsole.Arg(a, 0) == "hold") { Sparks.Hold = a.Length > 1 ? Debugging.DevConsole.Number(a, 1, 1f) : null; return; }
             if (!Enum.TryParse(Debugging.DevConsole.Arg(a, 0), true, out Look look)) { Debugging.DevConsole.Say("looks: " + string.Join(", ", Enum.GetNames<Look>())); return; }
             var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
             var (one, two) = Palette.Pair(new System.Random());

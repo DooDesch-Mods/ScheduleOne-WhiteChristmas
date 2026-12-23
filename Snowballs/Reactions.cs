@@ -274,7 +274,7 @@ internal static class Reactions
             npc.Avatar.Animation.Flinch(new Vector3(s.Dx, 0, s.Dz).normalized, AvatarAnimation.EFlinchType.Light);
         if (s.Silent || s.Mood == Mood.Busy) return;
         bool happy = s.Mood == Mood.Playful;
-        npc.Avatar.EmotionManager.AddEmotionOverride(happy ? "Smile" : s.Mood == Mood.Fleeing ? "Scared" : "Angry", "snowball", 6f, 5);
+        npc.Avatar.EmotionManager.AddEmotionOverride(happy ? "Happy" : s.Mood == Mood.Fleeing ? "Scared" : "Angry", "snowball", 6f, 5);
         npc.PlayVO(s.Mood switch
         {
             Mood.Playful => EVOLineType.Surprised,

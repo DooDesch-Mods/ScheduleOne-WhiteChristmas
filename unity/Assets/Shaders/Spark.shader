@@ -97,7 +97,7 @@ Shader "WhiteChristmas/Spark"
                 bright = lerp(bright * (1 - _Pop * step(1, when)), 5, pop);
                 size *= 1 + 4 * pop;
                 // Never thinner than about a pixel, so far stars dim instead of flickering.
-                float wide = max(size, dist * 0.0011);
+                float wide = max(size, dist * 0.0015);
                 bright *= saturate(size / wide * 1.4) * pow(saturate(1 - v.uv.y), 1.6);
                 ws += side * v.uv.x * wide;
                 // Rounds off the head and gives a star that stands still a body.
