@@ -28,7 +28,7 @@ public sealed class Core : MelonMod
         internal string Name = "";
         internal Action? Begin, Tick, LateTick, End;
         internal Func<bool>? Wanted;
-        internal bool Broken, Off;
+        internal bool Broken, Off, AllYear;
 #if DEBUG
         internal double Total, Longest;
 #endif
@@ -56,7 +56,10 @@ public sealed class Core : MelonMod
         }
     }
 
-    private bool _inMap, _running, _itemsKnown;
+    private enum Run { Nothing, Fireworks, Winter }
+
+    private Run _running;
+    private bool _inMap, _itemsKnown;
     private int _options;
 #if DEBUG
     private static int _costFrom;
@@ -82,7 +85,7 @@ public sealed class Core : MelonMod
 #if DEBUG
         Debugging.DevConsole.Init();
 #endif
-        Register("net", Net.Bus.Begin, Net.Bus.Tick, null, Net.Bus.End);
+        Register("net", Net.Bus.Begin, Net.Bus.Tick, null, Net.Bus.End, allYear: true);
         Register("gifts", Gifts.GiftService.Begin, Gifts.GiftService.Tick, null, Gifts.GiftService.End, () => Options.Gifts);
         Register("snow", SnowField.Begin, SnowField.Tick, SnowField.LateTick, SnowField.End);
         Register("days", WinterDays.Begin, null, null, WinterDays.End, () => Options.Days);
@@ -91,34 +94,35 @@ public sealed class Core : MelonMod
         Register("firs", Firs.Begin, Firs.Tick, null, Firs.End);
         Register("tracks", Tracks.Begin, null, Tracks.LateTick, Tracks.End);
         Register("steps", Festive.Steps.Begin, null, null, Festive.Steps.End);
-        Register("effects", null, Effects.Tick, null, () => { Effects.End(); Sounds.End(); });
+        Register("effects", null, Effects.Tick, null, () => { Effects.End(); Sounds.End(); }, allYear: true);
         Register("tree", Tree.BigTree.Begin, Tree.BigTree.Tick, null, Tree.BigTree.End, () => Options.Tree);
         Register("snowballs", Balls.Begin, Balls.Tick, null, Balls.End);
         Register("splats", null, Splats.Tick, null, Splats.End);
         Register("crumbs", null, Crumbs.Tick, null, Crumbs.End);
         Register("reactions", Reactions.Begin, Reactions.Tick, null, Reactions.End);
-        Register("feedback", Feedback.Begin, Feedback.Tick, null, Feedback.End);
+        Register("feedback", Feedback.Begin, Feedback.Tick, null, Feedback.End, allYear: true);
         Register("hands", Hands.Begin, Hands.Tick, null, Hands.End);
         Register("yellow snow", YellowSnow.Begin, YellowSnow.Tick, null, YellowSnow.End, () => Options.Yellow);
         Register("sniff", Sniff.Begin, Sniff.Tick, Sniff.LateTick, Sniff.End);
         Register("lights", Festive.Lights.Begin, Festive.Lights.Tick, null, Festive.Lights.End);
         Register("hats", Festive.Hats.Begin, Festive.Hats.Tick, null, Festive.Hats.End);
-        Register("shades", null, Fireworks.Shades.Tick, null, Fireworks.Shades.End);
+        Register("shades", null, Fireworks.Shades.Tick, null, Fireworks.Shades.End, allYear: true);
         Register("breath", Festive.Breath.Begin, Festive.Breath.Tick, null, Festive.Breath.End);
         Register("bells", Festive.Bells.Begin, Festive.Bells.Tick, null, Festive.Bells.End);
         // Without a switch here: a machine that does not show Santa still hears the host.
         Register("santa", Santa.SantaNight.Begin, Santa.SantaNight.Tick, null, Santa.SantaNight.End);
         Register("bell", Santa.HandBell.Begin, null, null, null);
-        Register("fireworks", Fireworks.Lighting.Begin, Fireworks.Lighting.Tick, null, Fireworks.Lighting.End);
-        Register("firework shop", Fireworks.Shelf.Begin, Fireworks.Shelf.Tick, null, Fireworks.Shelf.End, () => Options.Fireworks);
+        Register("sparks", null, Fireworks.Sparks.Tick, null, Fireworks.Sparks.End, allYear: true);
+        Register("fireworks", Fireworks.Lighting.Begin, Fireworks.Lighting.Tick, null, Fireworks.Lighting.End, allYear: true);
+        Register("firework shop", Fireworks.Shelf.Begin, Fireworks.Shelf.Tick, null, Fireworks.Shelf.End, () => Options.Shop, allYear: true);
         Register("new year", Fireworks.NewYear.Begin, Fireworks.NewYear.Tick, null, Fireworks.NewYear.End);
         Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);
         Log.Msg("White Christmas loaded, " + Season.Describe() + ", " + Options.Describe());
     }
 
-    internal static void Register(string name, Action? begin, Action? tick, Action? lateTick, Action? end, Func<bool>? wanted = null) =>
-        Parts.Add(new Part { Name = name, Begin = begin, Tick = tick, LateTick = lateTick, End = end, Wanted = wanted });
+    internal static void Register(string name, Action? begin, Action? tick, Action? lateTick, Action? end, Func<bool>? wanted = null, bool allYear = false) =>
+        Parts.Add(new Part { Name = name, Begin = begin, Tick = tick, LateTick = lateTick, End = end, Wanted = wanted, AllYear = allYear });
 
     public override void OnSceneWasInitialized(int buildIndex, string sceneName) => _inMap = sceneName == "Main";
 
@@ -151,32 +155,34 @@ public sealed class Core : MelonMod
             try { Gifts.Letters.Tick(); }
             catch (Exception e) { Log.Error("letters: " + e); Gifts.Letters.End(); }
         }
-        bool want = _inMap && Season.Active && Player.Local != null && PlayerSingleton<PlayerCamera>.InstanceExists;
+        bool ready = _inMap && Player.Local != null && PlayerSingleton<PlayerCamera>.InstanceExists;
+        var want = !ready ? Run.Nothing : Season.Active ? Run.Winter : Options.ShopAllYear ? Run.Fireworks : Run.Nothing;
         // The parts lean on each other, so a switch that is turned during the game starts all of them again.
-        if (_running && _options != Options.State) Stop("the settings changed");
-        if (want && !_running) StartParts();
-        else if (!want && _running) Stop(_inMap ? "winter was switched off" : "the map is gone");
-        if (_running) foreach (var p in Parts) p.Run(p.Tick, "tick");
+        if (_options != Options.State) Stop("the settings changed");
+        if (want != _running) Stop(ready ? "the season or a setting changed" : "the map is gone");
+        if (want != _running) StartParts(want);
+        if (_running != Run.Nothing) foreach (var p in Parts) p.Run(p.Tick, "tick");
     }
 
     public override void OnLateUpdate()
     {
-        if (_running) foreach (var p in Parts) p.Run(p.LateTick, "late tick");
+        if (_running != Run.Nothing) foreach (var p in Parts) p.Run(p.LateTick, "late tick");
     }
 
-    private void StartParts()
+    private void StartParts(Run what)
     {
-        _running = true;
+        _running = what;
         _options = Options.State;
-        foreach (var p in Parts) { p.Broken = false; p.Off = p.Wanted?.Invoke() == false; p.Run(p.Begin, "start"); }
-        Log.Msg("Winter begins: " + string.Join(", ", Parts.Where(p => !p.Broken && !p.Off).Select(p => p.Name)) + "; " + Options.Describe());
+        foreach (var p in Parts) { p.Broken = false; p.Off = what == Run.Fireworks && !p.AllYear || p.Wanted?.Invoke() == false; p.Run(p.Begin, "start"); }
+        Log.Msg((what == Run.Winter ? "Winter begins: " : "No winter, but fireworks: ") + string.Join(", ", Parts.Where(p => !p.Broken && !p.Off).Select(p => p.Name)) + "; " + Options.Describe());
     }
 
     private void Stop(string why)
     {
-        if (!_running) return;
-        _running = false;
+        if (_running == Run.Nothing) return;
+        bool winter = _running == Run.Winter;
+        _running = Run.Nothing;
         for (int i = Parts.Count - 1; i >= 0; i--) Parts[i].Run(Parts[i].End, "end");
-        Log.Msg("Winter ends: " + why);
+        Log.Msg((winter ? "Winter ends: " : "The fireworks end: ") + why);
     }
 }
