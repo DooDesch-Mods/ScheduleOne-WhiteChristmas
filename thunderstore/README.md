@@ -9,7 +9,7 @@
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
 
-[![MLVScan WhiteChristmas.dll](https://mlvscan.com/attestations/att_DWxmySbtFm0JUdIQ00eRTq80/badge.svg)](https://mlvscan.com/attestations/att_DWxmySbtFm0JUdIQ00eRTq80)
+[![MLVScan WhiteChristmas.dll](https://mlvscan.com/attestations/att_2k5raACKT_0_NR6DhDKtrzfx/badge.svg)](https://mlvscan.com/attestations/att_2k5raACKT_0_NR6DhDKtrzfx)
 
 ![White Christmas](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/header.jpg)
 
