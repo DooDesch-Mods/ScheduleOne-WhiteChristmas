@@ -126,6 +126,25 @@ internal static class Lighting
         Sounds.Play("pack", null, 0.6f, 0.8f);
     }
 
+#if DEBUG
+    /// <summary>Stands every firework unlit in two rows in front of the player, for ten minutes.</summary>
+    internal static void LineUp()
+    {
+        var me = Player.Local.transform;
+        var turn = Quaternion.Euler(0f, me.eulerAngles.y, 0f);
+        for (int i = 0; i < Wares.All.Length; i++)
+        {
+            var at = me.position + turn * new Vector3((i % 7 - 3) * 0.6f, 0f, 1.6f + i / 7);
+            if (Physics.Raycast(at + Vector3.up, Vector3.down, out var hit, 4f, LayerMask.GetMask("Default", "Terrain"), QueryTriggerInteraction.Ignore)) at = hit.point;
+            at.y += Bed.Now(at, out _);
+            var body = Wares.Model(Wares.All[i], true, LayerMask.NameToLayer("Default"));
+            body.transform.SetPositionAndRotation(at, turn);
+            Standing.Add((body, Time.time + 600f));
+        }
+        Core.Log.Msg($"fireworks: {Wares.All.Count(Casts.Has)} of {Wares.All.Length} are modelled");
+    }
+#endif
+
     // ---- what happens then ----
 
     private static float Next(System.Random r, float a, float b) => a + (b - a) * (float)r.NextDouble();

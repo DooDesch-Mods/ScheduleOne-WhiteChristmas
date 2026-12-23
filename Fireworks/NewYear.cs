@@ -343,6 +343,7 @@ internal static class NewYear
                 Debugging.DevConsole.Number(a, 1, 26f), one, two, ComingYear(Now));
         });
         Debugging.DevConsole.Add("shelf", "[open | buy <item id> <count> | close] [hank | dan] the hardware stores; no word tells what they sell of the fireworks", a => Debugging.DevConsole.Say("shelf: " + Shelf.Try(a)));
+        Debugging.DevConsole.Add("lineup", "stands every firework unlit in front of the player", _ => Lighting.LineUp());
         Debugging.DevConsole.Add("light", "sets the firework in the hand down and lights it", _ => { Debugging.DevConsole.Say("in the hand: " + (Lighting.Held ?? "nothing")); Lighting.Use(); });
     }
 #endif

@@ -51,6 +51,9 @@ def film(name, eye, target, fov=60):
 def wants(part): return not ONLY or part in ONLY
 
 
+MODELS = pathlib.Path(ROOT.parent, 'Assets', 'fireworks')
+
+
 (ROOT / 'shots').mkdir(exist_ok=True)
 start = time.time()
 # Nobody arrests the player for being out at night.
@@ -60,6 +63,29 @@ s1('tp', 20, 1.5, 40, '--yaw', 90)
 time.sleep(2)
 
 NEW = [('wc_sparkler', 10), ('wc_cracker', 10), ('wc_spinner', 15), ('wc_candle', 40), ('wc_desert', 60), ('wc_m320', 80), ('wc_orb', 300), ('wc_dragon', 800), ('wc_crate', 1200), ('wc_komodo', 3000)]
+
+if wants('models'):
+    s1('time', '1300')
+    s1('tp', 20, 1.5, 40, '--yaw', 90)
+    s1('run', 'clearinventory')
+    time.sleep(1)
+    wc('lineup')
+    time.sleep(1.5)
+    log = s1('log', '-n', 60)
+    families = len(list(MODELS.glob('*.bin')))
+    check('every model file loads', re.search(r'fireworks: \d+ models read', s1('log', '-n', 4000)) and 'does not load' not in s1('log', '-n', 4000), f'{families} files')
+    check('the line-up stands', 'are modelled' in log, (re.findall(r'\d+ of \d+ are modelled', log) or [log[-200:]])[-1])
+    film('models_all', [19.6, 1.9, 40], [22, 0.1, 40], 62)
+    for i, z in enumerate((41.4, 40, 38.6)): film(f'models_{i}', [20.3, 1.0, z], [22, 0.15, z], 50)
+    for ware in ['wc_rocket', 'wc_fountain', 'wc_battery'] + [w for w, _ in NEW]:
+        s1('run', 'clearinventory')
+        s1('run', f'give {ware} 1')
+        time.sleep(0.6)
+        wc('hold ' + ware)
+        time.sleep(0.8)
+        keep(s1('shot'), ware[3:] + '_held')
+    s1('time', '2230')
+    film('models_night', [19.6, 1.9, 40], [22, 0.1, 40], 62)
 
 if wants('shop'):
     s1('time', '1200')
