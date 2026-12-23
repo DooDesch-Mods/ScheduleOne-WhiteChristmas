@@ -96,7 +96,7 @@ internal static class Feedback
             var r = new GameObject("afterimage").AddComponent<RectTransform>();
             r.SetParent(_root.transform, false);
             r.SetAsFirstSibling();
-            r.sizeDelta = new Vector2(620f, 620f);
+            r.sizeDelta = new Vector2(900f, 900f);
             _spot = r.gameObject.AddComponent<Image>();
             _spot.sprite = _burst != null ? _burst : _burst = Burst();
             _spot.raycastTarget = false;
@@ -134,9 +134,10 @@ internal static class Feedback
             {
                 float u = (x + 0.5f) / n * 2 - 1, v = (y + 0.5f) / n * 2 - 1;
                 float d = MathF.Sqrt(u * u + v * v), way = MathF.Atan2(v, u);
-                float reach = 0.62f + 0.2f * MathF.Pow(MathF.Abs(MathF.Cos(way * 7f)), 3f) + 0.1f * MathF.Sin(way * 3f + 1f);
-                float a = Math.Clamp((reach - d) / 0.4f, 0f, 1f);
-                pixels[y * n + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+                // Fine rays of uneven length around a burnt middle, all of it out of focus.
+                float rays = 0.5f + 0.3f * MathF.Sin(way * 23f + 2f * MathF.Sin(way * 3f)) + 0.2f * MathF.Sin(way * 37f + 1f);
+                float a = 0.8f * MathF.Exp(-d * d * 11f) + 0.55f * rays * MathF.Exp(-d * d * 4.5f) * Math.Clamp(d * 5f, 0f, 1f);
+                pixels[y * n + x] = new Color(1f, 1f, 1f, Math.Clamp(a, 0f, 1f) * Math.Clamp((1f - d) * 3f, 0f, 1f));
             }
         tex.SetPixels32(pixels);
         tex.Apply(false, false);

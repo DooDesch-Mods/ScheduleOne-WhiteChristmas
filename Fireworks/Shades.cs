@@ -20,6 +20,11 @@ internal static class Shades
 
     // Mostly the plain ones; the silly ones are what was left in the drawer.
     private static readonly string[] Drawer = { "thelegendsunglasses", "goldaviators", "thelegendsunglasses", "brokeleys", "shuttershades", "goldaviators", "starshades", "thelegendsunglasses", "heartshades" };
+    private static readonly Dictionary<string, Color> Frames = new()
+    {
+        ["thelegendsunglasses"] = new(0.04f, 0.04f, 0.05f), ["brokeleys"] = new(0.08f, 0.1f, 0.12f), ["shuttershades"] = new(0.1f, 0.75f, 0.25f),
+        ["starshades"] = new(0.95f, 0.6f, 0.08f), ["heartshades"] = new(0.85f, 0.05f, 0.2f),
+    };
     private static readonly HashSet<string> Glasses = new()
     {
         "goldaviators", "silveraviators", "batemanglasses", "commieglasses", "brokeleys", "rectangularframeglasses",
@@ -95,6 +100,11 @@ internal static class Shades
             b.Covered.Add(o);
         }
         b.Worn = Hats.Wear(b.Npc.Avatar, b.Kind, out _);
+        if (b.Worn == null || !Frames.TryGetValue(b.Kind, out var colour)) return;
+        // The glasses paint themselves with it on their first frame.
+        var paint = b.Worn.PropertyCollection.GetFirstColorProperty();
+        if (paint != null) paint.Value = colour;
+        else Core.Log.Warning($"fireworks: {b.Kind} have no colour to change");
     }
 
     private static void Chat(Blinded b)
@@ -146,6 +156,9 @@ internal static class Shades
             if (word == "pass") b.LastDay = -1;
         }
         var near = All.Where(b => b.Npc != null).OrderBy(b => (b.Npc.Avatar.transform.position - Player.Local.transform.position).sqrMagnitude).FirstOrDefault();
+        var kinds = string.Join(" | ", All.Where(b => b.Npc != null && b.Worn != null).GroupBy(b => b.Kind).Select(g => g.First().Npc.Avatar.transform)
+            .Zip(All.Where(b => b.Npc != null && b.Worn != null).GroupBy(b => b.Kind), (t, g) => FormattableString.Invariant($"{g.Key} {t.position.x:0.0} {t.position.y:0.0} {t.position.z:0.0} {t.eulerAngles.y:0}")));
+        if (word == "kinds") return kinds;
         return $"{All.Count} blinded, {All.Count(b => b.Dazed)} dazed, {All.Count(b => b.Stumbles)} stumble, {All.Count(b => b.Worn != null)} wear glasses"
             + (near == null ? "" : FormattableString.Invariant($", nearest {near.Npc.ID} with {near.Kind} at {near.Npc.Avatar.transform.position.x:0.0} {near.Npc.Avatar.transform.position.y:0.0} {near.Npc.Avatar.transform.position.z:0.0} facing {near.Npc.Avatar.transform.eulerAngles.y:0}"));
     }

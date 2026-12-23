@@ -161,12 +161,17 @@ if wants('new'):
             time.sleep(6)
             out = wc('blind')
             check('komodo: they wear dark glasses', re.search(r'[1-9]\d* wear glasses', out) and ' 0 stumble' in out, out)
-            at = re.findall(r'at ([-\d.]+) ([-\d.]+) ([-\d.]+) facing (\d+)', out)
-            if at:
-                x, y, z, turn = map(float, at[0])
+            s1('time', '1200')
+            time.sleep(1)
+            for kind in range(5):
+                # Asked anew for each picture: they keep walking.
+                at = re.findall(r'(\w+) ([-\d.]+) ([-\d.]+) ([-\d.]+) (\d+)(?= \||\s)', wc('blind kinds') + ' ')
+                if kind >= len(at): break
+                x, y, z, turn = map(float, at[kind][1:])
                 a = math.radians(turn)
-                film('komodo_glasses', [x + math.sin(a) * 1.3, y + 1.75, z + math.cos(a) * 1.3], [x, y + 1.6, z], 45)
-                s1('cam', 'release')
+                film('komodo_glasses_' + at[kind][0], [x + math.sin(a) * 1.5, y + 1.75, z + math.cos(a) * 1.5], [x, y + 1.65, z], 40)
+            s1('cam', 'release')
+            s1('time', '2230')
             wc('blind pass')
             time.sleep(1.5)
             out = wc('blind')
