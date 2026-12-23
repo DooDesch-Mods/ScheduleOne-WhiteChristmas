@@ -1,6 +1,7 @@
 """Paints the atlas of boxes.py, which runs this: labels, wood, card and foil of the batteries and the Komodo 3000.
 
 usage: python boxes_labels.py <folder of the fonts> <output folder>
+The stickers of the maker come from brand/, see brand.py.
 Writes atlas.png, relief.png (normal map, half the size) and spots.txt (family, picture, x, y, width, height).
 Everything is drawn at twice its size and scaled down. Same seed, same files.
 """
@@ -12,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 FONTS, OUT = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+BRAND = pathlib.Path(__file__).resolve().parent / "brand"
 S, SIZE = 2, 2048
 INK, CREAM = (24, 18, 20), (246, 232, 200)
 RED, DEEP, GOLD, AMBER = (200, 26, 28), (120, 10, 20), (246, 190, 52), (240, 120, 24)
@@ -173,6 +175,19 @@ def frame(im, colours, widths, inset=0):
     for c, w in zip(colours, widths):
         d.rectangle([at, at, im.width - 1 - at, im.height - 1 - at], outline=c + (255,), width=int(w * S))
         at += w * S
+
+
+def sticker(im, name, at, width, turn=0):
+    """Sticks a picture of brand/ on, with the thin shadow of its edge."""
+    s = Image.open(BRAND / f"{name}.png").convert("RGBA")
+    s = s.resize((int(width * S), int(s.height * width * S / s.width)), Image.LANCZOS)
+    room = Image.new("RGBA", (s.width + 12 * S, s.height + 12 * S), (0, 0, 0, 0))
+    room.alpha_composite(s, (6 * S, 6 * S))
+    room = room.rotate(turn, Image.BICUBIC, expand=True)
+    dark = Image.new("RGBA", room.size, (0, 0, 0, 0))
+    dark.putalpha(ImageChops.offset(room.getchannel("A"), S, 2 * S).filter(ImageFilter.GaussianBlur(1.5 * S)).point(lambda v: int(v * 0.55)))
+    put(im, dark, at)
+    put(im, room, at)
 
 
 def worn(im, seed, grain=0.05, edges=0.5, folds=()):
@@ -421,6 +436,7 @@ def howler(w, h):
     words(im, "25 SHOTS  ★  25 COMPLAINTS".replace("★", "-"), (w * 0.5, h * 0.942), h * 0.062, CREAM, "fat")
     seal(im, (w * 0.092, h * 0.21), h * 0.135, (("25", 0.95, -0.14), ("SHOTS", 0.36, 0.44)), RED, CREAM, 12)
     frame(im, (GOLD, INK), (6, 2))
+    sticker(im, "logo", (w * 0.118, h * 0.862), w * 0.185, 5)
     return worn(im, 21, folds=((w * 0.02, h * 0.2, w * 0.18, 0), (w * 0.9, h, w, h * 0.74)))
 
 
@@ -450,6 +466,7 @@ def notes(w, h):
     words(im, "NOT A CANDLE", (w * 0.68, h * 0.845), h * 0.088, RED, "fat")
     words(im, "Dogs disagree with this product.", (w * 0.68, h * 0.925), h * 0.048, INK, "text")
     frame(im, (RED, CREAM, RED), (5, 2, 2))
+    sticker(im, "warning-curled", (w * 0.86, h * 0.455), w * 0.225, -10)
     return worn(im, 31, folds=((0, h * 0.8, w * 0.12, h),))
 
 
@@ -509,6 +526,9 @@ def komodo(w, h):
         d.rectangle([0, y * h * S, im.width, (y + 0.045) * h * S], fill=INK + (255,))
         for x in np.arange(-20, w + 20, 24):
             d.polygon([(x * S, (y + 0.045) * h * S), ((x + 12) * S, (y + 0.045) * h * S), ((x + 24) * S, y * h * S), ((x + 12) * S, y * h * S)], fill=GOLD + (255,))
+    sticker(im, "logo", (w * 0.668, h * 0.60), w * 0.135, -7)
+    sticker(im, "slogan", (w * 0.322, h * 0.43), w * 0.125, 12)
+    sticker(im, "checked", (w * 0.212, h * 0.897), w * 0.118, -5)
     return worn(im, 51, folds=((w * 0.30, 0, w * 0.28, h),))
 
 
@@ -604,6 +624,13 @@ def letter(w, h):
     return worn(im, 71, edges=0.2)
 
 
+def strip(w, h):
+    s = Image.open(BRAND / "slogan.png").convert("RGBA").resize((int(w * S), int(h * S)), Image.LANCZOS)
+    im = canvas(w, h, CREAM)
+    im.alpha_composite(s)
+    return im
+
+
 def side_boards(w, h):
     im = planks(w, h, 4, 80)
     stencil(im, "100 SHOTS", (w * 0.5, h * 0.62), w * 0.44, h * 0.16, seed=1)
@@ -613,6 +640,8 @@ def side_boards(w, h):
         poly(a, [(w * 0.06, 2), (w * 0.115, h * 0.15), (w * 0.08, h * 0.15), (w * 0.08, h * 0.36), (w * 0.04, h * 0.36), (w * 0.04, h * 0.15), (w * 0.005, h * 0.15)], (150, 24, 24))
         # Whoever sprayed the second arrow was in a hurry.
         put(im, Image.blend(a, Image.new("RGBA", a.size, (0, 0, 0, 0)), 0.2), (w * x, h * 0.70), 0 if x < 0.5 else 180)
+    sticker(im, "logo-torn", (w * 0.80, h * 0.215), w * 0.185, 7)
+    sticker(im, "seal", (w * 0.19, h * 0.375), w * 0.086, -14)
     return im
 
 
@@ -649,9 +678,10 @@ if __name__ == "__main__":
         "deck": (4, 440, deck(300, 10, 0.80, 20, [[(168, 26, 30), (38, 66, 150)], [(214, 150, 40), (40, 116, 62)]])),
         "side": (312, 444, side_boards(708, 296)),
         "letter": (4, 748, letter(300, 190)),
+        "slogan": (4, 946, strip(300, 49)),
         "boards": (312, 748, planks(708, 216, 4, 90)),
         "post": (312, 972, planks(708, 44, 1, 93)),
-    }, {"fuse": 1.0, "rope": 1.0, "poster": 0.12, "mouth": 0, "deck": 0, "boards": 0.8, "side": 0.6, "post": 0.8, "steel": 0.6, "letter": 0.1})
+    }, {"fuse": 1.0, "rope": 1.0, "poster": 0.12, "mouth": 0, "deck": 0, "boards": 0.8, "side": 0.6, "post": 0.8, "steel": 0.6, "letter": 0.1, "slogan": 0.1})
     lay("komodo", (0, 1024), {
         "label": (4, 4, komodo(1300, 640)),
         "face": (4, 652, face(900, 364)),
