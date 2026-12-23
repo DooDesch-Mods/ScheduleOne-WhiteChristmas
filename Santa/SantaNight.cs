@@ -541,7 +541,7 @@ internal static class SantaNight
 #if DEBUG
     private static Route? _parked;
 
-    private static void Commands() => Debugging.DevConsole.Add("santa", "[now | anyday | hit n | throw | coal | drop | open | goto | freeze | park [m] [up] | unpark | wear id [rrggbb] | dump file | time | off] his flight; no word tells the state", a =>
+    private static void Commands() => Debugging.DevConsole.Add("santa", "[now | anyday | hit n | throw | coal | drop | open | goto | freeze | park [m] [up] | unpark | wear id [rrggbb] | dump file | lamps x | fat x | list | time | off] his flight; no word tells the state", a =>
     {
         int n = (int)Debugging.DevConsole.Number(a, 1, 1f);
         switch (Debugging.DevConsole.Arg(a, 0))
@@ -565,6 +565,9 @@ internal static class SantaNight
             case "freeze": if (_frozen is float held) { _zero = Time.time - held; _frozen = null; } else _frozen = Clock; break;
             case "unpark": _parked = null; break;
             case "wear": Figure.Try(Debugging.DevConsole.Arg(a, 1) is var id && id == "leatherjacket" ? "leatherJacket" : id, Debugging.DevConsole.Arg(a, 2)); break;
+            case "lamps": Sleigh.Dim(Debugging.DevConsole.Number(a, 1, 1f)); break;
+            case "fat": Figure.Fat(Debugging.DevConsole.Number(a, 1, 1f)); break;
+            case "list": Debugging.DevConsole.Say(Figure.List()); break;
             case "dump": Debugging.DevConsole.Say(Figure.Dump(string.Join(" ", a.Skip(1)))); break;
             case "off": HostEnd("switched off by the console"); break;
         }
@@ -579,7 +582,7 @@ internal static class SantaNight
         Vector3 ahead = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized, right = Vector3.Cross(Vector3.up, ahead), at = cam.position + ahead * metres + Vector3.up * up;
         _parked = new Route();
         // So slow that it does not leave the picture.
-        _parked.Lay(0, new[] { Stop(Clock - 1000f, at - right * 505f), Stop(Clock, at - right * 5f), Stop(Clock + 1000f, at + right * 495f) });
+        _parked.Lay(0, new[] { Stop(Clock - 1000f, at - right * 25f), Stop(Clock, at - right * 5f), Stop(Clock + 1000f, at + right * 15f) });
     }
 
     private static void ThrowAtHim()

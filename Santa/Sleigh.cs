@@ -13,16 +13,9 @@ internal static class Sleigh
     private static readonly Vector2[] Places = { new(-0.62f, 3.7f), new(0.62f, 3.7f), new(-0.62f, 6.3f), new(0.62f, 6.3f), new(0f, 8.8f) };
     private static readonly Vector3 SeatAt = new(0f, 0.81f, -0.05f);
 
-    private sealed class Deer
-    {
-        internal Transform Root = null!, Body = null!, Head = null!;
-        internal readonly Transform[] Upper = new Transform[4], Lower = new Transform[4];
-        internal float Phase;
-    }
-
     private static GameObject? _root;
     private static Transform _sleigh = null!, _seat = null!, _sack = null!, _torn = null!;
-    private static readonly List<Deer> Team = new();
+    private static readonly List<Reindeer> Team = new();
     private static readonly List<Transform> Straps = new(), Halos = new();
     private static readonly List<GameObject> Lumps = new();
     private static AudioSource? _bells;
@@ -52,7 +45,11 @@ internal static class Sleigh
         _torn.gameObject.SetActive(false);
         _seat = Tree.Make.Node("seat", _sleigh, SeatAt).transform;
         Figure.Add(_seat);
-        for (int i = 0; i < Places.Length; i++) Team.Add(Harness(i == Places.Length - 1, i * 1.7f));
+        for (int i = 0; i < Places.Length; i++)
+        {
+            Team.Add(Reindeer.Add(_root.transform, i == Places.Length - 1));
+            Team[i].Root.localScale = Vector3.one * Size;
+        }
         for (int i = 0; i < 8; i++) Straps.Add(Models.Strap(_root.transform));
 
         _glow = Bundle.Material("WhiteChristmas/Glow");
@@ -62,12 +59,12 @@ internal static class Sleigh
         _warm = Halo(new Color(1f, 0.62f, 0.22f));
         _red = Halo(new Color(1f, 0.08f, 0.04f));
         foreach (float x in new[] { -0.66f, 0.66f }) Glow(_sleigh, new Vector3(x, 1.37f, 1.5f), 1.5f, _warm);
-        Glow(Team[^1].Head, new Vector3(0f, 1.435f, 1.175f) - Models.Pivot("deer-head"), 1.3f, _red);
-        // He has to be seen from the street at night.
-        Lamp(_sleigh, new Vector3(0f, 2.9f, 1.9f), new Color(1f, 0.78f, 0.5f), 9f, 7f);
-        Lamp(_sleigh, new Vector3(0f, -1.6f, 0.6f), new Color(1f, 0.72f, 0.42f), 12f, 7f);
-        Lamp(Team[1].Root, new Vector3(-0.6f, -1.1f, 1.5f), new Color(1f, 0.75f, 0.45f), 12f, 7f);
-        Lamp(Team[^1].Root, new Vector3(0f, 1.3f, 1.9f), new Color(1f, 0.16f, 0.1f), 8f, 5f);
+        Glow(Team[^1].Nose, Vector3.zero, 1.1f, _red);
+        // He has to be seen from the street at night, but a bright lamp burns all colours out.
+        Lamp(_sleigh, new Vector3(0f, 2.9f, 1.9f), new Color(1f, 0.78f, 0.5f), 9f, 0.9f);
+        Lamp(_sleigh, new Vector3(0f, -1.6f, 0.6f), new Color(1f, 0.72f, 0.42f), 12f, 0.9f);
+        Lamp(Team[1].Root, new Vector3(-0.6f, -1.1f, 1.5f), new Color(1f, 0.75f, 0.45f), 12f, 0.9f);
+        Lamp(Team[^1].Root, new Vector3(0f, 1.3f, 1.9f), new Color(1f, 0.16f, 0.1f), 8f, 0.6f);
         foreach (float x in new[] { -0.6f, 0.6f }) Object.Instantiate(Bundle.Prefab("SleighDust"), _sleigh).transform.localPosition = new Vector3(x, 0.1f, -1.6f);
         foreach (var d in Team) Object.Instantiate(Bundle.Prefab("HoofDust"), d.Root).transform.localPosition = new Vector3(0f, 0.1f, -0.3f);
 
@@ -83,24 +80,6 @@ internal static class Sleigh
         _bells.Play();
         Ripped = false;
         _nextLaugh = 6f;
-    }
-
-    private static Deer Harness(bool first, float phase)
-    {
-        var d = new Deer { Phase = phase, Root = Tree.Make.Node("reindeer", _root!.transform, Vector3.zero).transform };
-        d.Root.localScale = Vector3.one * Size;
-        d.Body = Tree.Make.Node("body", d.Root, Vector3.zero).transform;
-        Models.Add("deer-body", d.Body);
-        d.Head = Models.Add("deer-head", d.Body);
-        Models.Add(first ? "deer-rednose" : "deer-nose", d.Head, Models.Pivot("deer-head"), false);
-        for (int i = 0; i < 4; i++)
-        {
-            string leg = i < 2 ? "deer-fore-" : "deer-hind-";
-            d.Upper[i] = Models.Add(leg + "upper", d.Body, default, false);
-            d.Upper[i].localPosition += Vector3.right * ((i % 2 == 0 ? 1f : -1f) * (i < 2 ? 0.11f : 0.12f));
-            d.Lower[i] = Models.Add(leg + "lower", d.Upper[i], Models.Pivot(leg + "upper"), false);
-        }
-        return d;
     }
 
     private static Mesh Halo(Color colour)
@@ -127,6 +106,9 @@ internal static class Sleigh
         light.color = colour;
         light.range = range * Size;
         light.intensity = strength;
+#if DEBUG
+        light.intensity *= Bright;
+#endif
         light.shadows = LightShadows.None;
     }
 
@@ -135,7 +117,7 @@ internal static class Sleigh
     {
         if (_root == null) return;
         Vector3 at = route.At(t);
-        float speed = Mathf.Max(4f, route.Velocity(t).magnitude);
+        float speed = Mathf.Max(0.01f, route.Velocity(t).magnitude);
         float shaken = Mathf.Clamp01(1f - (t - _hitAt) / 0.9f), wobble = shaken * shaken * Mathf.Sin((t - _hitAt) * 26f);
         _sleigh.SetPositionAndRotation(at, route.Facing(t) * Quaternion.Euler(wobble * 5f + Mathf.Sin(t * 2.1f) * 1.5f, 0f, wobble * 9f));
         for (int i = 0; i < Team.Count; i++)
@@ -151,19 +133,8 @@ internal static class Sleigh
 
     private static void Pose(float t)
     {
-        foreach (var d in Team)
-        {
-            float beat = t * 11.5f + d.Phase;
-            d.Body.localPosition = Vector3.up * (0.07f * Mathf.Sin(beat));
-            d.Body.localRotation = Quaternion.Euler(4f * Mathf.Cos(beat), 0f, 0f);
-            d.Head.localRotation = Quaternion.Euler(5f * Mathf.Cos(beat + 0.6f), 0f, 0f);
-            for (int i = 0; i < 4; i++)
-            {
-                float leg = beat + (i < 2 ? i * 0.5f : 2.1f + i * 0.5f - 0.5f), bend = Mathf.Max(0f, Mathf.Cos(leg)) * Mathf.Rad2Deg;
-                d.Upper[i].localRotation = Quaternion.Euler(-Mathf.Sin(leg) * 36f, 0f, 0f);
-                d.Lower[i].localRotation = Quaternion.Euler(i < 2 ? bend * 1.1f : -bend * 0.9f, 0f, 0f);
-            }
-        }
+        // No two of them are in step.
+        for (int i = 0; i < Team.Count; i++) Team[i].Pose(t, i * 0.23f);
         Drive(t);
 
         // Two traces from the sleigh over both pairs to the first reindeer, and the reins.
@@ -171,10 +142,11 @@ internal static class Sleigh
         {
             float x = side == 0 ? -1f : 1f;
             Vector3 front = _sleigh.TransformPoint(new Vector3(x * 0.42f, 0.85f, 1.25f)), hand = Figure.Hand(side == 0 ? -1 : 1);
-            Span(side, front, Flank(side, x, -0.75f));
-            Span(2 + side, Flank(side, x, 0.45f), Flank(2 + side, x, -0.75f));
-            Span(4 + side, Flank(2 + side, x, 0.45f), Flank(4, x, -0.75f));
-            Span(6 + side, hand, Team[side].Body.TransformPoint(new Vector3(x * 0.1f, 1.38f, 0.75f)));
+            int s = side == 0 ? -1 : 1;
+            Span(side, front, Team[side].Trace(s, false).position);
+            Span(2 + side, Team[side].Trace(s, true).position, Team[2 + side].Trace(s, false).position);
+            Span(4 + side, Team[2 + side].Trace(s, true).position, Team[4].Trace(s, false).position);
+            Span(6 + side, hand, Team[side].Bit(s).position);
         }
         var cam = PlayerSingleton<PlayerCamera>.Instance.transform.rotation;
         foreach (var halo in Halos) halo.rotation = cam;
@@ -204,8 +176,6 @@ internal static class Sleigh
         }
         Figure.Move(_look, down + 2f * Mathf.Sin(t * 5f), Mathf.Lerp(0.35f, 1f, throwing), 6f + 1.5f * beat - 14f * shaken * shaken, Rein(-1f), right);
     }
-
-    private static Vector3 Flank(int deer, float side, float along) => Team[deer].Body.TransformPoint(new Vector3(side * 0.24f, 0.95f, along));
 
     private static void Span(int strap, Vector3 from, Vector3 to)
     {
@@ -380,6 +350,14 @@ internal static class Sleigh
     }
 
 #if DEBUG
+    internal static float Bright = 1f;
+
+    internal static void Dim(float by)
+    {
+        if (_root != null) foreach (var l in _root.GetComponentsInChildren<Light>()) l.intensity *= by / Bright;
+        Bright = by;
+    }
+
     internal static string Describe() => _root == null ? "no sleigh"
         : $"sleigh at {_sleigh.position}, ahead {_sleigh.forward}, {Vector3.Distance(_sleigh.position, Player.Local.transform.position):0} m away, {Team.Count} reindeer, sack {(Ripped ? "torn" : "whole")}, {Lumps.Count} lumps of snow on it, " +
           $"says '{(_bubble != null && _bubble.gameObject.activeSelf ? _bubble.text : "")}'";

@@ -15,7 +15,7 @@ namespace WhiteChristmas.Santa;
 /// </summary>
 internal static class Figure
 {
-    private const string Person = "CivilianNPC", Bone = "mixamorig:";
+    private const string Person = "SpecialCustomerNPC", Bone = "mixamorig:";
     private const float MostTwist = 62f, MostNeck = 68f;
 
     private static readonly Color Red = new(0.62f, 0.03f, 0.035f), White = new(0.93f, 0.93f, 0.95f), Black = new(0.05f, 0.045f, 0.045f), Gold = new(0.95f, 0.72f, 0.28f);
@@ -32,6 +32,7 @@ internal static class Figure
 
     private sealed class Arm { internal Transform Upper = null!, Fore = null!, Hand = null!; }
 
+    private static float _weight = 1f;
     private static GameAvatar? _avatar;
     private static Transform _seat = null!, _root = null!, _head = null!, _neck = null!;
     private static Transform[] _back = null!;
@@ -120,7 +121,7 @@ internal static class Figure
         {
             if (c == null) continue;
             string type = c.GetIl2CppType().Name;
-            if (type is "AvatarLookController" or "AvatarIKController" or "AvatarAnimation" or "AvatarFootstepDetector" or "AvatarEffects" or "AimIK" or "BipedIK")
+            if (type is "AvatarLookController" or "AvatarIKController" or "AvatarAnimation" or "AvatarFootstepDetector" or "AvatarEffects" or "AimIK" or "BipedIK" or "WorldspaceDialogueRenderer")
                 Object.DestroyImmediate(c);
         }
     }
@@ -130,7 +131,7 @@ internal static class Figure
         var look = _avatar!.Appearance;
         var naked = new NakedAppearance
         {
-            Height = 1.9f, Gender = 0f, Weight = 1f, SkinColor = new Color(0.86f, 0.6f, 0.49f),
+            Height = 1.9f, Gender = 0f, Weight = _weight, SkinColor = new Color(0.86f, 0.6f, 0.49f),
             LeftEyebrowSettings = new EyebrowSettings(1.25f, 1.7f, 0.1f, 0f, White), RightEyebrowSettings = new EyebrowSettings(1.25f, 1.7f, 0.1f, 0f, White),
             HairColor = White,
         };
@@ -142,7 +143,12 @@ internal static class Figure
         look.RemoveOutfit();
         foreach (var piece in Pieces(Clothes)) look.ApplyWornObject(piece, false);
         look.RepaintLayers();
-        foreach (var r in _avatar.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        foreach (var r in _avatar.GetComponentsInChildren<Renderer>(true)) 
+        {
+            // Some clothes bring a second mesh that is only there for the shadow.
+            if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) r.enabled = false;
+            else r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
     }
 
     private static List<SerializedAvatarObject> Pieces(List<(string Id, Color Colour)> wanted)
@@ -252,6 +258,16 @@ internal static class Figure
         if (_avatar != null) Dress();
     }
 
+    /// <summary>What he is made of right now: every mesh with its shapes and whether it is drawn.</summary>
+    internal static string List() => _avatar == null ? "he is not there" : string.Join("\n", _avatar.GetComponentsInChildren<Renderer>(true).Select(r =>
+    {
+        var skin = r.TryCast<SkinnedMeshRenderer>();
+        string shapes = skin == null || skin.sharedMesh == null ? "" : string.Join(", ", Enumerable.Range(0, skin.sharedMesh.blendShapeCount).Select(i => $"{skin.sharedMesh.GetBlendShapeName(i)} {skin.GetBlendShapeWeight(i):0}"));
+        return $"{r.name} on {r.transform.parent.name}, {(r.enabled && r.gameObject.activeInHierarchy ? "drawn" : "off")}, {(r.sharedMaterial == null ? "no material" : r.sharedMaterial.shader.name)} {shapes}";
+    }));
+
+    internal static void Fat(float weight) { _weight = weight; if (_avatar != null) Dress(); }
+
     /// <summary>Writes his meshes in the pose of this frame and his bones to a file, to model the trimmings on.</summary>
     internal static string Dump(string path)
     {
@@ -263,13 +279,14 @@ internal static class Figure
         foreach (var (bone, _) in Pose)
         {
             text.Append("#bone ").Append(bone.name);
+            text.Append(' ').Append((bone.lossyScale.x / seat.lossyScale.x).ToString("G6", number));
             foreach (Vector3 v in new[] { seat.InverseTransformPoint(bone.position), seat.InverseTransformDirection(bone.right), seat.InverseTransformDirection(bone.up), seat.InverseTransformDirection(bone.forward) })
                 for (int i = 0; i < 3; i++) text.Append(' ').Append(v[i].ToString("G6", number));
             text.Append('\n');
         }
         foreach (var r in _avatar.GetComponentsInChildren<Renderer>(false))
         {
-            if (!r.enabled || !r.isVisible) continue;
+            if (!r.enabled || r.name.Contains("LOD") && !r.name.Contains("LOD0")) continue;
             Mesh mesh;
             var skin = r.TryCast<SkinnedMeshRenderer>();
             if (skin != null) { mesh = new Mesh(); skin.BakeMesh(mesh, true); }
