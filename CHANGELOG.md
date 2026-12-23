@@ -2,7 +2,7 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
-## [1.2.0] - 2026-12-24
+## [1.2.0] - 2026-12-23
 
 ### Added
 
