@@ -26,7 +26,9 @@ internal static class Feedback
     private static float _callBorn = -10f, _bigBorn = -10f, _bigSeconds = 1f, _lastHit = -100f;
     private static int _streak;
     private static readonly List<Flake> Lens = new();
-    private static Sprite? _blot;
+    private static Sprite? _blot, _burst;
+    private static Image? _spot;
+    private static float _spotBorn, _spotSeconds = 1f;
 
     internal static void Begin()
     {
@@ -81,8 +83,66 @@ internal static class Feedback
     internal static void Flash(float most, float seconds)
     {
         _whiteBorn = Time.time;
-        _whiteMost = Mathf.Clamp01(most);
+        _whiteMost = Mathf.Clamp01(most) * (Options.Bright ? 1f : 0.2f);
         _whiteSeconds = seconds;
+    }
+
+    /// <summary>What stays in the eye after a flash: a spot that moves with the view, changes its colour and fades.</summary>
+    internal static void Afterimage(Vector2 at, float seconds)
+    {
+        if (_root == null) return;
+        if (_spot == null)
+        {
+            var r = new GameObject("afterimage").AddComponent<RectTransform>();
+            r.SetParent(_root.transform, false);
+            r.SetAsFirstSibling();
+            r.sizeDelta = new Vector2(620f, 620f);
+            _spot = r.gameObject.AddComponent<Image>();
+            _spot.sprite = _burst != null ? _burst : _burst = Burst();
+            _spot.raycastTarget = false;
+        }
+        _spot.rectTransform.anchorMin = _spot.rectTransform.anchorMax = at;
+        _spotBorn = Time.time;
+        _spotSeconds = seconds;
+    }
+
+    private static readonly Color[] Burnt = { new(0.8f, 1f, 0.4f), new(0.25f, 0.95f, 0.75f), new(0.85f, 0.2f, 0.75f), new(0.3f, 0.12f, 0.55f), new(0.08f, 0.06f, 0.25f) };
+
+    private static void FadeSpot()
+    {
+        if (_spot == null) return;
+        float t = (Time.time - _spotBorn) / _spotSeconds;
+        bool on = t < 1f;
+        if (_spot.enabled != on) _spot.enabled = on;
+        if (!on) return;
+        float f = t * (Burnt.Length - 1);
+        var colour = Color.Lerp(Burnt[(int)f], Burnt[Mathf.Min((int)f + 1, Burnt.Length - 1)], f - (int)f);
+        // It comes and goes a little, as with every blink.
+        colour.a = (Options.Bright ? 0.7f : 0.25f) * Mathf.Pow(1f - t, 1.2f) * (0.85f + 0.15f * Mathf.Sin(Time.time * 2.3f));
+        _spot.color = colour;
+        _spot.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.8f, t);
+    }
+
+    // A ball with soft rays, the shape of the shell that burnt itself in.
+    private static Sprite Burst()
+    {
+        const int n = 192;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Il2CppStructArray<Color32>(n * n);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2 - 1, v = (y + 0.5f) / n * 2 - 1;
+                float d = MathF.Sqrt(u * u + v * v), way = MathF.Atan2(v, u);
+                float reach = 0.62f + 0.2f * MathF.Pow(MathF.Abs(MathF.Cos(way * 7f)), 3f) + 0.1f * MathF.Sin(way * 3f + 1f);
+                float a = Math.Clamp((reach - d) / 0.4f, 0f, 1f);
+                pixels[y * n + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+            }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, false);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
     }
 
     private static void Fade()
@@ -184,6 +244,7 @@ internal static class Feedback
     internal static void Tick()
     {
         Fade();
+        FadeSpot();
         Pop(_call, _callBorn, 0.9f);
         Pop(_big, _bigBorn, _bigSeconds);
         for (int i = Lens.Count - 1; i >= 0; i--)
@@ -217,7 +278,7 @@ internal static class Feedback
         if (_root != null) Object.Destroy(_root);
         _root = null;
         _call = _big = null;
-        _white = null;
+        _white = _spot = null;
         _whiteBorn = -100f;
     }
 }

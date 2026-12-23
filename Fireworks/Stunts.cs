@@ -366,6 +366,8 @@ internal static class Stunts
         {
             Hide(body);
             Effects.Burst("BallBurst", at, Vector3.up, 1.6f);
+            // Whoever stayed right next to it gets the soot.
+            if (Vector3.Distance(Eyes, at) < 3.5f) Feedback.Soot(10, 0.5f);
             Sparks.Climb(at + Vector3.up * 0.3f, Point(0), climb, Palette.Green, true, 0.34f);
         });
         Sparks.Later(fuse + climb, () =>
@@ -448,7 +450,14 @@ internal static class Stunts
             // Whoever looked at it sees nothing for a while.
             bool blinded = open && looks < 65f;
             Feedback.Flash(blinded ? 1f : open ? 0.8f : 0.35f, blinded ? 4.2f : 1.8f);
-            if (blinded) Sounds.Play("ringing", null, 0.4f);
+            if (blinded)
+            {
+                Sounds.Play("ringing", null, 0.4f);
+                Vector3 spot = PlayerSingleton<PlayerCamera>.Instance.Camera.WorldToViewportPoint(high);
+                // Whoever looked past it has the spot at the edge of the view, not outside.
+                Feedback.Afterimage(new Vector2(Mathf.Clamp(spot.x, 0.12f, 0.88f), Mathf.Clamp(spot.y, 0.15f, 0.85f)), 20f);
+                Sparks.Later(5f, () => Feedback.Say(L10n.T("Two days, according to the box"), Palette.Gold));
+            }
             Daylight(high, day);
             Sparks.Glow(high, 90f, new Color(1f, 0.97f, 0.88f), 9f, day * 0.8f);
             Sparks.Shell(Look.Willow, high, 130f, Palette.Gold, Palette.Gold, 0, 0f);
@@ -457,6 +466,7 @@ internal static class Stunts
             Sparks.Shell(Look.Twin, high, 100f, Color.white, Palette.Gold, 0, 0f);
             Sparks.Later(0.4f, () => { Sounds.Play("komodo", null, 1f); PlayerSingleton<PlayerCamera>.Instance.StartCameraShake(1.8f, 1.6f); });
             Onlookers.Stunned(Eyes);
+            Shades.Blind(at);
         });
         // What is left of it crackles down over the roofs.
         for (int i = 0; i < 22; i++)
@@ -514,7 +524,7 @@ internal static class Stunts
         });
 
         // Full for more than three seconds, then down with a flicker.
-        float Left(float t) => t < 3.4f ? 1f : Mathf.Pow(1f - (t - 3.4f) / (seconds - 3.4f), 2f) * Random.Range(0.92f, 1.03f);
+        float Left(float t) => !Options.Bright ? 0.3f * Mathf.Clamp01(t / 1.5f) * Mathf.Clamp01((seconds - t) / 2f) : t < 3.4f ? 1f : Mathf.Pow(1f - (t - 3.4f) / (seconds - 3.4f), 2f) * Random.Range(0.92f, 1.03f);
     }
 
     private static void PutOut()

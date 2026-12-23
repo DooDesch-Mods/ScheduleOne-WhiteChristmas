@@ -5,7 +5,7 @@ namespace WhiteChristmas;
 /// <summary>Switches for the parts of winter that a player may not want. All are on by default.</summary>
 internal static class Options
 {
-    private static MelonPreferences_Entry<bool> _tree = null!, _gifts = null!, _lights = null!, _quests = null!, _ice = null!, _days = null!, _yellow = null!, _santa = null!, _fire = null!;
+    private static MelonPreferences_Entry<bool> _tree = null!, _gifts = null!, _lights = null!, _quests = null!, _ice = null!, _days = null!, _yellow = null!, _santa = null!, _fire = null!, _bright = null!;
 
     internal static void Init()
     {
@@ -19,8 +19,10 @@ internal static class Options
         _yellow = cat.CreateEntry("YellowSnow", true, "Yellow snow", "Yellow patches in the snow and their quest.");
         _santa = cat.CreateEntry("Santa", true, "Santa", "Santa flies over the town at 22:00 from December 24 to 26. In co-op the host decides.");
         _fire = cat.CreateEntry("Fireworks", true, "Fireworks", "Fireworks in both hardware stores, and the show at New Year. In co-op the host decides about the show.");
+        _bright = cat.CreateEntry("BrightFlashes", true, "Bright flashes", "Fireworks turn the screen white for a moment. Off: a faint flash and no sudden daylight.");
     }
 
+    internal static bool Bright => _bright.Value;
     internal static bool Tree => _tree.Value;
     internal static bool Gifts => _gifts.Value && _tree.Value;
     internal static bool Lights => _lights.Value;
@@ -46,7 +48,7 @@ internal static class Options
     /// <summary>Turns a switch by its name in the preferences, for this run only unless something saves them.</summary>
     internal static string Set(string name, bool on)
     {
-        var entry = new[] { _tree, _gifts, _lights, _quests, _ice, _days, _yellow, _santa, _fire }.FirstOrDefault(e => e.Identifier.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var entry = new[] { _tree, _gifts, _lights, _quests, _ice, _days, _yellow, _santa, _fire, _bright }.FirstOrDefault(e => e.Identifier.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (entry == null) return "no switch " + name + "; " + Describe();
         entry.Value = on;
         return Describe();

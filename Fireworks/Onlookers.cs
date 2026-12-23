@@ -23,6 +23,11 @@ internal static class Onlookers
     private static readonly string[] Shock = { "Jesus!", "Are you out of your mind?!", "My ears!", "Not next to me!", "I just had my heart fixed!" };
     private static readonly string[] Dazzled = { "I can't see!", "Is it morning already?", "My eyes! Worth it.", "Was that legal?", "What was THAT?!" };
 
+    private static readonly string[] Shaded = { "Two days, the box said.", "Who is there? Oh, you.", "I still see the dragon.", "Nice voice. Do I know you?", "Is it dark, or is it just me?", "Best two days of my life. I think." };
+
+    /// <summary>Somebody behind dark glasses has something to say.</summary>
+    internal static void StillBlind(NPC npc) => Say(npc, "Happy", EVOLineType.Greeting, Shaded);
+
     /// <summary>A few people close by look up and like it.</summary>
     internal static void Awe(Vector3 at, int most, float within = 45f)
     {
@@ -68,7 +73,7 @@ internal static class Onlookers
         npc.DialogueHandler.WorldspaceRend.ShowText(L10n.T(lines[Random.Range(0, lines.Length)]), 3f);
     }
 
-    private static List<NPC> Near(Vector3 at, float within)
+    internal static List<NPC> Near(Vector3 at, float within)
     {
         var found = new List<NPC>();
         for (int i = 0; i < NPCManager.NPCRegistry.Count; i++)

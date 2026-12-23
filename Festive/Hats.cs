@@ -131,23 +131,28 @@ internal static class Hats
         foreach (var r in w.Meshes) if (r != null) r.gameObject.layer = layer;
     }
 
-    private static void PutOn(Wearer w)
+    private static void PutOn(Wearer w) => w.Hat = Wear(w.Avatar, Santa, out w.Meshes);
+
+    /// <summary>Puts a piece of the game on an avatar beside its appearance, or returns null with a line in the log.</summary>
+    internal static AvatarObject? Wear(GameAvatar avatar, string id, out Renderer[] renderers)
     {
-        var appearance = w.Avatar.Appearance;
-        var source = AvatarObjectLibrary.GetAvatarObjectById(Santa);
-        var target = w.Avatar.TryCast<IAvatar>();
+        renderers = Array.Empty<Renderer>();
+        var appearance = avatar.Appearance;
+        if (appearance == null) return null;
+        var source = AvatarObjectLibrary.GetAvatarObjectById(id);
+        var target = avatar.TryCast<IAvatar>();
         if (source == null || target == null || appearance._avatarObjectsContainer == null)
         {
             if (!_missingLogged)
-                Core.Log.Warning($"hats: no hat can be put on (hat found: {source != null}, avatar usable: {target != null})");
+                Core.Log.Warning($"hats: {id} cannot be put on (found: {source != null}, avatar usable: {target != null})");
             _missingLogged = true;
-            return;
+            return null;
         }
         var hat = Object.Instantiate(source, appearance._avatarObjectsContainer);
         // Listed before Initialize, which moves the meshes from the hat to the head.
         var meshes = hat.GetComponentsInChildren<Renderer>(true);
-        w.Meshes = new Renderer[meshes.Length];
-        for (int i = 0; i < meshes.Length; i++) w.Meshes[i] = meshes[i];
+        renderers = new Renderer[meshes.Length];
+        for (int i = 0; i < meshes.Length; i++) renderers[i] = meshes[i];
         hat.Initialize(target);
         var naked = appearance.AppliedNakedAppearance;
         if (naked != null)
@@ -155,7 +160,7 @@ internal static class Hats
             hat.ApplyGender(naked.Gender);
             hat.ApplyWeight(naked.Weight);
         }
-        w.Hat = hat;
+        return hat;
     }
 
     private static void TakeOff(Wearer w)

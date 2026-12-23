@@ -2,6 +2,7 @@
 Buys fireworks in the hardware stores, lights every one like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
 Prints PASS or FAIL for each check; pictures go to tests/shots/fire_*.png."""
 import datetime
+import math
 import pathlib
 import re
 import shutil
@@ -122,7 +123,7 @@ if wants('new'):
         'wc_orb': [(2.6, near), (4.15, street(34, 4, 9)), (4.9, street(34, 4, 9))],
         'wc_dragon': [(5.2, roofs(34)), (6.6, roofs(26)), (8.0, ([21.6, 1.7, 40], [2, 12, 40], 70)), (9.4, ([21.6, 1.7, 40], [36, 10, 44], 70)), (11.0, roofs(24)), (13.0, roofs(42)), (15.6, roofs(48))],
         'wc_crate': [(7.0, roofs(30)), (16.0, roofs(30)), (36.0, roofs(36)), (39.0, roofs(42))],
-        'wc_komodo': [(6.2, roofs(50)), (10.4, ([-150, 40, 0], [24, 70, 40], 75)), (11.8, None), (12.6, ([-150, 40, 0], [24, 70, 40], 75)), (15.5, ([-150, 40, 0], [24, 70, 40], 75))],
+        'wc_komodo': [(6.2, roofs(50)), (10.4, ([-150, 40, 0], [24, 70, 40], 75)), (11.8, None), (12.6, ([-150, 40, 0], [24, 70, 40], 75)), (15.5, ([-150, 40, 0], [24, 70, 40], 75)), (17.5, None), (23, None)],
     }
     LASTS = {'wc_sparkler': 28, 'wc_cracker': 12, 'wc_spinner': 12, 'wc_candle': 18, 'wc_desert': 14, 'wc_m320': 10, 'wc_orb': 12, 'wc_dragon': 24, 'wc_crate': 58, 'wc_komodo': 26}
     s1('time', '2230')
@@ -137,6 +138,7 @@ if wants('new'):
         wc('hold ' + ware)
         time.sleep(1)
         keep(s1('shot'), name + '_held')
+        if name == 'komodo': wc('blind up')
         lit = time.time()
         out = wc('light')
         check(f'{name}: is lit', 'lights ' + ware in out + s1('log', '-n', 40), out)
@@ -152,6 +154,23 @@ if wants('new'):
             if 'burning 0, moving 0, planned 0' in (out := wc('show')): break
             time.sleep(1)
         check(f'{name}: burns out', 'burning 0, moving 0, planned 0' in out and time.time() - lit < LASTS[ware] + 40, f'{time.time() - lit:.0f} s ' + out)
+        if name == 'komodo':
+            out = wc('blind')
+            check('komodo: people saw it and some stumble', re.search(r'[1-9]\d* blinded', out), out)
+            wc('blind sober')
+            time.sleep(6)
+            out = wc('blind')
+            check('komodo: they wear dark glasses', re.search(r'[1-9]\d* wear glasses', out) and ' 0 stumble' in out, out)
+            at = re.findall(r'at ([-\d.]+) ([-\d.]+) ([-\d.]+) facing (\d+)', out)
+            if at:
+                x, y, z, turn = map(float, at[0])
+                a = math.radians(turn)
+                film('komodo_glasses', [x + math.sin(a) * 1.3, y + 1.75, z + math.cos(a) * 1.3], [x, y + 1.6, z], 45)
+                s1('cam', 'release')
+            wc('blind pass')
+            time.sleep(1.5)
+            out = wc('blind')
+            check('komodo: after two days all is as before', '0 blinded' in out, out)
         check(f'{name}: is used up', ware not in wc('bag'), wc('bag'))
     s1('time', '2230')
 

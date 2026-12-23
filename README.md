@@ -102,6 +102,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | `YellowSnow` | `true` | You know what it is |
 | `Santa` | `true` | Santa's flights and the bell that calls him. In co-op the host decides |
 | `Fireworks` | `true` | The fireworks in the stores and the New Year show. In co-op the host decides when the show starts |
+| `BrightFlashes` | `true` | Fireworks turn the screen white for a moment. Off: a faint flash |
 | `SantaHats` | `true` | Hats on townspeople and players |
 | `Music` | `true` | Sleigh bells, the carol and the hour chime |
 

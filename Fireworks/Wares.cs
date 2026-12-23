@@ -18,16 +18,16 @@ internal static class Wares
     /// sits, how wide a hole it melts, and how the model lies in the hand.</summary>
     internal sealed record Ware(string Id, string Icon, float Price, int Stack, float Fuse, float Height, float Hole, Vector3 Hand, Vector3 Turn, float Scale = 1f);
 
-    private static readonly Vector3 Upright = new(-8f, 0f, -12f), Boxed = new(-14f, 24f, 0f);
+    private static readonly Vector3 Upright = new(-8f, 0f, -12f), Facing = new(-8f, 20f, -12f), Boxed = new(-14f, 24f, 0f);
 
     private static readonly Ware[] Stock =
     {
         new(Sparkler, "sparkler", 10f, 20, 0.4f, 0.3f, 0f, new(0.19f, -0.24f, 0.5f), new(12f, 0f, -14f)),
         new(Cracker, "cracker", 10f, 20, 2.2f, 0.09f, 0.1f, new(0.17f, -0.2f, 0.42f), new(-16f, 24f, -8f)),
         new(Spinner, "spinner", 15f, 20, 2f, 0.03f, 0.1f, new(0.17f, -0.19f, 0.42f), new(-32f, 0f, -12f)),
-        new(Rocket, "rocket", 30f, 10, 2.2f, 0.3f, 0.14f, new(0.2f, -0.42f, 0.55f), Upright),
+        new(Rocket, "rocket", 30f, 10, 2.2f, 0.3f, 0.14f, new(0.2f, -0.42f, 0.55f), Facing),
         new(Candle, "candle", 40f, 10, 2.4f, 0.41f, 0.12f, new(0.2f, -0.36f, 0.55f), Upright),
-        new(Fountain, "fountain", 50f, 10, 2.6f, 0.27f, 0.14f, new(0.21f, -0.27f, 0.5f), Upright),
+        new(Fountain, "fountain", 50f, 10, 2.6f, 0.27f, 0.14f, new(0.21f, -0.27f, 0.5f), Facing),
         new(Desert, "desert", 60f, 10, 2.6f, 0.16f, 0.16f, new(0.22f, -0.42f, 0.6f), new(-16f, 0f, -14f), 0.75f),
         new(Thud, "m320", 80f, 10, 3.6f, 0.13f, 0.08f, new(0.16f, -0.17f, 0.4f), Upright),
         new(Battery, "battery", 250f, 5, 2.6f, 0.2f, 0.3f, new(0.24f, -0.34f, 0.62f), Boxed),
