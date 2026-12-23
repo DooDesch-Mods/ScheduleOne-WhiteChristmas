@@ -63,6 +63,7 @@
     <Reference Include="$(Game)/UnityEngine.TerrainModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.VehiclesModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.VFXModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.UI.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.UIModule.dll" Private="false" />
     <Reference Include="$(Game)/Unity.TextMeshPro.dll" Private="false" />
@@ -78,6 +79,8 @@
     <EmbeddedResource Include="Assets/santafx" LogicalName="WhiteChristmas.santafx" Condition="Exists('Assets/santafx')" />
     <!-- Santa, his sleigh and the reindeer, made by Assets/santa.py. -->
     <EmbeddedResource Include="Assets/santa.bin" LogicalName="WhiteChristmas.santa.bin" />
+    <!-- The reindeer with their texture and gallop, made by Assets/reindeer.py. -->
+    <EmbeddedResource Include="Assets/reindeer.bin" LogicalName="WhiteChristmas.reindeer.bin" />
     <!-- Rendered from the SVG beside it with resvg, 256 px wide. -->
     <EmbeddedResource Include="Assets/sticker-discord.png" LogicalName="WhiteChristmas.sticker-discord.png" />
     <!-- Sounds, made by Assets/sounds.py; the steps by Assets/steps.py. -->
