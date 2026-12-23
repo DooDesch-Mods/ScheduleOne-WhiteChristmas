@@ -47,6 +47,8 @@
 
 ## Fireworks
 
+Made by **DooBoom Pyrotechnics**. Safe-ish since Tuesday.
+
 Both hardware stores sell them all winter. Take one in your hand, click, and stand back.
 
 | Firework | Price | What it does |
