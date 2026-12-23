@@ -415,15 +415,21 @@ internal static class Sparks
             Spare.Add(e.Paint);
             Live.RemoveAt(i);
         }
+        // Several shells at once must not wash out the picture, and by day the sun is already there.
+        float share = 0f;
+        foreach (var l in Lights) share += Left(l);
+        float dim = Mathf.Lerp(0.12f, 1f, Mathf.Clamp01(Shader.GetGlobalFloat("_WC_LightsOn"))) / Mathf.Max(1f, share);
         foreach (var l in Lights)
         {
-            float now = l.Strength * Mathf.Exp(-(Time.time - l.Born) / l.Fade);
-            bool on = now > l.Strength * 0.02f && now > 0.01f;
+            float left = Left(l), now = l.Strength * left * dim;
+            bool on = left > 0.02f && now > 0.01f;
             if (l.Light.enabled != on) l.Light.enabled = on;
             // Strength counts linearly here, but the game reads the intensity of a light as a gamma value.
             if (on) l.Light.intensity = Mathf.Pow(now, 1f / 2.2f);
         }
     }
+
+    private static float Left(Lamp l) => Mathf.Exp(-(Time.time - l.Born) / l.Fade);
 
     /// <summary>Takes back what is planned and puts out what burns.</summary>
     internal static void Clear()
