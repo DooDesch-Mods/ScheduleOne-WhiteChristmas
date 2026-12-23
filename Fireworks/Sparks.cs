@@ -13,8 +13,7 @@ internal static class Sparks
 {
     private const float SoundSpeed = 343f, Far = 900f;
     private const int Lamps = 5, Tail = 8;
-    // The nights are dark, so little light is enough to colour the snow without washing out the picture.
-    private const float ShellLight = 0.8f, StarBright = 1.9f, StarSize = 1.45f;
+    private const float StarBright = 1.9f, StarSize = 1.45f;
 
     /// <summary>How a shape flies: seconds and metres; Speed is worked out from the radius and the drag.</summary>
     private readonly record struct Style(float Drag, float Gravity, float Life, float Vary, float Trail, float Size, float Mix = 0f, float Twinkle = 0f, float Pop = 0f, float Intensity = 4f);
@@ -79,7 +78,8 @@ internal static class Sparks
             inner.Paint.SetFloat("_Size", StarSize * s.Size * 0.8f);
             inner.Paint.SetVector("_Turn", Any());
         }
-        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * ShellLight, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
+        // The nights are dark: little light is enough to colour the snow without washing out the picture.
+        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * (radius * 0.1f + 2.5f), look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
         Smoke(at, radius);
         Bang(at, radius, look);
     }

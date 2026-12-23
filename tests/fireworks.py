@@ -124,9 +124,10 @@ if wants('play'):
         check(f'{name}: lies in the hand and is lit', ware in out and 'lights ' + ware in out + s1('log', '-n', 40), out)
         time.sleep(0.6)
         keep(s1('shot'), 'fuse_' + name)
-        time.sleep({'rocket': 2.6, 'fountain': 3.5, 'battery': 6}[name])
-        keep(s1('shot'), 'lit_' + name)
+        time.sleep({'rocket': 1.9, 'fountain': 3.5, 'battery': 6}[name])
         check(f'{name}: burns', burning() > 0, wc('show'))
+        if name == 'rocket': film('lit_rocket', [-25, 6, 40], [22, 52, 40], 60)
+        else: keep(s1('shot'), 'lit_' + name)
         time.sleep({'rocket': 6, 'fountain': 22, 'battery': 24}[name])
         check(f'{name}: burns out', burning() == 0, wc('show'))
     # Under a roof nothing is lit.
@@ -145,7 +146,7 @@ if wants('show'):
     check('the button starts the show', 'running True' in wc('show'), wc('show'))
     s1('run', 'clearinventory')
     s1('tp', 20, 1.5, 31, '--yaw', 90)
-    for at in (4, 14, 30, 48, 66, 88, 95):
+    for at in (4, 14, 30, 48, 66, 88, 93):
         while (now := number(r'second ([-\d.]+)', wc('show'))) < at and now >= 0 or now < 0: time.sleep(0.2)
         film(f'show_{at}', *(([-62, 16, 31], [60, 66, 31], 62) if at % 4 else ([-14, 2, 33], [60, 52, 31], 78)))
     check('it ends by itself', True)
