@@ -74,6 +74,8 @@
     <!-- Item icons, drawn by Assets/icons.py. -->
     <EmbeddedResource Include="Assets/icon-*.png" LogicalName="WhiteChristmas.%(Filename).png" />
     <EmbeddedResource Include="Assets/whitechristmas" LogicalName="WhiteChristmas.bundle" Condition="Exists('Assets/whitechristmas')" />
+    <!-- The glitter behind the sleigh, built by unity/build.ps1 -Santa. -->
+    <EmbeddedResource Include="Assets/santafx" LogicalName="WhiteChristmas.santafx" Condition="Exists('Assets/santafx')" />
     <!-- Santa, his sleigh and the reindeer, made by Assets/santa.py. -->
     <EmbeddedResource Include="Assets/santa.bin" LogicalName="WhiteChristmas.santa.bin" />
     <!-- Rendered from the SVG beside it with resvg, 256 px wide. -->

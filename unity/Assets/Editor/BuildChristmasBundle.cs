@@ -12,7 +12,7 @@ using UnityEngine.Rendering.Universal;
 /// Batch: Unity.exe -batchmode -quit -projectPath unity -executeMethod BuildChristmasBundle.Go -logFile unity/build.log
 /// Output: unity/AssetBundlesOut/whitechristmas, copied to Assets/whitechristmas.
 /// </summary>
-public static class BuildChristmasBundle
+public static partial class BuildChristmasBundle
 {
     private const string Gen = "Assets/Generated";
 
