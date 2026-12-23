@@ -26,8 +26,9 @@ internal static class Suit
         skin.sharedMaterial = _paint;
         skin.quality = SkinQuality.Bone2;
         skin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        // Room for every pose.
-        skin.localBounds = new Bounds(new Vector3(0f, 0.2f, 0.2f), Vector3.one * 2.4f);
+        // Room for every pose, in the measure of the bone.
+        float metre = figure.parent.lossyScale.x / skin.rootBone.lossyScale.x;
+        skin.localBounds = new Bounds(new Vector3(0f, 0.2f, 0.2f) * metre, Vector3.one * (2.4f * metre));
     }
 
     /// <summary>Reads the file; call it while the game loads, so the first flight does not stutter.</summary>

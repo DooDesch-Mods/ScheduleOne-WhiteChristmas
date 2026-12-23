@@ -23,7 +23,7 @@ internal static class Figure
     // Ids of the game's avatar objects: body and face, then clothes.
     private static readonly List<(string Id, Color Colour)> Body = new()
     {
-        ("smile", Color.white), ("oldpersonwrinkles", Color.white), ("longwaveyhair", White),
+        ("smile", Color.white),
     };
     private static readonly List<(string Id, Color Colour)> Clothes = new()
     {
@@ -132,8 +132,11 @@ internal static class Figure
         var look = _avatar!.Appearance;
         var naked = new NakedAppearance
         {
-            Height = 1.9f, Gender = 0f, Weight = _weight, SkinColor = new Color(0.86f, 0.6f, 0.49f),
-            LeftEyebrowSettings = new EyebrowSettings(1.25f, 1.7f, 0.1f, 0f, White), RightEyebrowSettings = new EyebrowSettings(1.25f, 1.7f, 0.1f, 0f, White),
+            Height = 1.9f, Gender = 0f, Weight = _weight, SkinColor = new Color(0.9f, 0.69f, 0.6f),
+            // His own eyebrows are part of the suit, as the fur of the hat covers the ones of the game.
+            LeftEyebrowSettings = new EyebrowSettings(0.01f, 1f, 0f, 0f, White), RightEyebrowSettings = new EyebrowSettings(0.01f, 1f, 0f, 0f, White),
+            LeftEyeSettings = new EyeSettings(Color.white, 0.8f), RightEyeSettings = new EyeSettings(Color.white, 0.8f),
+            LeftEyelidSettings = new EyelidSettings(Color.white, 0f, new EyelidPosition(0.72f, 0.5f)), RightEyelidSettings = new EyelidSettings(Color.white, 0f, new EyelidPosition(0.72f, 0.5f)),
             HairColor = White,
         };
         var body = Pieces(Body);
@@ -186,6 +189,19 @@ internal static class Figure
             // The fingers lie around the reins.
             if (t.name.Contains("HandIndex")) t.localRotation *= Quaternion.Euler(Grip, 0f, 0f);
             Pose.Add((t, t.localRotation));
+        }
+        foreach (string side in new[] { "Left", "Right" })
+        {
+            // The thumb closes over the rein, towards the finger.
+            Vector3 finger = bones[side + "HandIndex3"].position;
+            foreach (int joint in new[] { 1, 2, 3 })
+            {
+                Transform t = bones[side + "HandThumb" + joint], next = bones[side + "HandThumb" + (joint + 1)];
+                Vector3 way = next.position - t.position;
+                t.rotation = Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(way, finger - t.position), 42f) * t.rotation;
+                int i = Pose.FindIndex(p => p.Bone == t);
+                Pose[i] = (t, t.localRotation);
+            }
         }
         _back = new[] { bones["Spine"], bones["Spine1"], bones["Spine2"] };
         _neck = bones["Neck"];

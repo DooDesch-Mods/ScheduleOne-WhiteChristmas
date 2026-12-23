@@ -35,7 +35,7 @@ for name, colour in FLAT.items():
     PALETTE += [colour] * 5
 PALETTE += [(1, 1, 1)] * (64 - len(PALETTE))
 
-BONES, PARTS = {}, {}
+BONES, SCALES, PARTS = {}, {}, {}
 VERTS, FACES = [], []
 
 
@@ -49,9 +49,10 @@ def read(path):
             continue
         if w[0] == "#bone":
             n = [float(x) for x in w[2:]]
-            if len(n) == 13:
-                n.pop(0)
-            BONES[w[1].split(":")[1]] = [Vector(n[i:i + 3]) for i in (0, 3, 6, 9)]
+            bone = w[1].split(":")[1]
+            # The bones of the game's people are far smaller or larger than a metre.
+            SCALES[bone] = n.pop(0)
+            BONES[bone] = [Vector(n[i:i + 3]) for i in (0, 3, 6, 9)]
         elif w[0] == "o":
             parts.append((w[1].split("_LOD")[0], [], [], total))
         elif w[0] == "v":
@@ -341,7 +342,8 @@ def head():
     for _ in range(3):
         points = [(points[i - 1] + points[i] * 2 + points[(i + 1) % len(points)]) / 4 for i in range(len(points))]
     ways = [Vector((p.x, 0, p.z)).normalized() for p in points]
-    points = [p + w * 0.012 + Vector((0, 0.028, 0)) for p, w in zip(points, ways)]
+    # Low at the sides, where the rim would show below it, and high in front, where it would cover the eyebrows.
+    points = [p + w * 0.012 + Vector((0, 0.006 + 0.012 * max(0.0, w.z), 0)) for p, w in zip(points, ways)]
     fur([world(p) for p in points], [frame @ w for w in ways], 0.036, 0.024, weight, gap=0.018)
 
     end = max(hat, key=lambda v: abs(v.x) + v.y * 0.2 if v.x * TIPSIDE > 0.09 and v.y > 0.22 else -1)
@@ -377,6 +379,18 @@ def head():
             path = [p + side * (wave * math.sin(turn + 5 * j / 7) * j / 7) for j, p in enumerate(path)]
             lock([world(p) for p in path], random.uniform(0.019, 0.025), 0.015, frame @ out, weight, 6, 0.12 + 0.2 * k, random.uniform(0.86, 1.0), 0.45, inside)
 
+    # ---- hair: from under the hat down the back of the head ----
+    for row in range(3):
+        k = row / 2
+        count = 13 - row % 2
+        for i in range(count):
+            a = math.radians(92 + 176 * i / (count - 1))
+            root = skin(a, 0.155 - 0.06 * k)
+            out = Vector((math.sin(a), 0, math.cos(a)))
+            fall = (0.2 - 0.045 * k) * random.uniform(0.85, 1.1)
+            path = bend(root - out * 0.004, root + out * (0.03 - 0.006 * k) - Vector((0, fall * 0.5, 0)), root - out * 0.012 - Vector((0, fall, 0)), 6)
+            lock([world(p) for p in path], random.uniform(0.021, 0.027), 0.013, frame @ out, weight, 6, 0.25, random.uniform(0.84, 0.98), 0.4, inside)
+
     # ---- moustache: from under the nose out to the cheeks, the ends turned up ----
     for side in (-1, 1):
         for n, (rise, reach, wide) in enumerate(((0.0, 1.0, 0.017), (0.012, 0.86, 0.015), (-0.01, 0.8, 0.014))):
@@ -388,6 +402,19 @@ def head():
                 p = skin(a, y)
                 path.append(p + Vector((math.sin(a), 0, math.cos(a))) * (0.012 + 0.012 * math.sin(math.pi * t) + 0.004 * (2 - n)))
             lock([world(p) for p in path], wide, 0.014, frame @ Vector((side * 0.35, 0.1, 1)).normalized(), weight, 7, 0.55, 1.0, 0.25, inside)
+
+
+    # ---- eyebrows: high arches whose outer ends hang down, for a kind face ----
+    for side in (-1, 1):
+        for i in range(9):
+            t = i / 8
+            a = side * (0.1 + 0.5 * t)
+            out = Vector((math.sin(a), 0, math.cos(a)))
+            p = skin(a, 0.142 + 0.012 * math.sin(math.pi * min(1, t * 1.25)) - 0.014 * t)
+            side_way = Vector((math.cos(a), 0, -math.sin(a))) * side
+            length = random.uniform(0.024, 0.03)
+            path = bend(p, p + out * 0.014 + side_way * length * 0.5 + Vector((0, 0.008, 0)), p + out * 0.008 + side_way * length - Vector((0, 0.006 + 0.008 * t, 0)), 4)
+            lock([world(q) for q in path], 0.0085, 0.008, frame @ out, weight, 5, 0.6, 1.0, 0.3, inside)
 
 
 # ---- file and pictures ----
@@ -402,7 +429,7 @@ def pack(path):
         at, *axes = BONES[n]
         out += struct.pack("<B", len(n)) + n.encode()
         for x in axes:
-            out += struct.pack("<4f", *x, -x.dot(at))
+            out += struct.pack("<4f", *(x / SCALES[n]), -x.dot(at) / SCALES[n])
     assert len(VERTS) < 65536
     out += struct.pack("<HI", len(VERTS), len(FACES) * 3)
     for p, n, c, w in VERTS:

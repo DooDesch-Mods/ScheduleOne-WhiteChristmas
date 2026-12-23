@@ -59,7 +59,7 @@ internal static class Sleigh
         foreach (int side in new[] { -1, 1 }) Glow(_sled.Lantern(side), Vector3.zero, 0.75f, _warm);
         Glow(Team[^1].Nose, Vector3.zero, 0.8f, _red);
         // He has to be seen from the street at night, but a bright lamp burns all colours out.
-        Lamp(_sleigh, new Vector3(0f, 2.9f, 1.9f), new Color(1f, 0.78f, 0.5f), 9f, 1.5f);
+        Lamp(_sleigh, new Vector3(0f, 2.9f, 1.9f), new Color(1f, 0.87f, 0.7f), 9f, 1.5f);
         Lamp(_sleigh, new Vector3(0f, -1.6f, 0.6f), new Color(1f, 0.72f, 0.42f), 12f, 1.5f);
         Lamp(Team[1].Root, new Vector3(-0.6f, -1.1f, 1.5f), new Color(1f, 0.75f, 0.45f), 12f, 1.5f);
         Lamp(Team[^1].Root, new Vector3(0f, 1.3f, 1.9f), new Color(1f, 0.16f, 0.1f), 8f, 0.6f);
@@ -339,6 +339,13 @@ internal static class Sleigh
 
 #if DEBUG
     internal static float Bright = 1f;
+
+    /// <summary>Lets the glitter stand still or go on.</summary>
+    internal static void Hold(bool still)
+    {
+        if (_root == null) return;
+        foreach (var ps in _root.GetComponentsInChildren<ParticleSystem>()) if (still) ps.Pause(false); else ps.Play(false);
+    }
 
     internal static void Dim(float by)
     {

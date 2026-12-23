@@ -564,7 +564,7 @@ internal static class SantaNight
                 break;
             }
             case "park": Park(Debugging.DevConsole.Number(a, 1, 9f), Debugging.DevConsole.Number(a, 2, 0f)); break;
-            case "freeze": if (_frozen is float held) { _zero = Time.time - held; _frozen = null; } else _frozen = Clock; break;
+            case "freeze": if (_frozen is float held) { _zero = Time.time - held; _frozen = null; } else _frozen = Clock; Sleigh.Hold(_frozen != null); break;
             case "unpark": _parked = null; break;
             case "wear": Figure.Try(Debugging.DevConsole.Arg(a, 1) is var id && id == "leatherjacket" ? "leatherJacket" : id, Debugging.DevConsole.Arg(a, 2)); break;
             case "lamps": Sleigh.Dim(Debugging.DevConsole.Number(a, 1, 1f)); break;
