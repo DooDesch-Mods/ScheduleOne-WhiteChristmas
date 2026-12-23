@@ -134,7 +134,8 @@ time.sleep(1.2)
 santa('freeze')
 out = santa()
 at = place(out)
-check('the sack tears at eight hits', 'sack torn' in out and 'leaving True' in out, out)
+# The snowballs above may have done it already, then he is gone by now and only the log knows.
+check('the sack tears at eight hits', 'leaving True' in out and hits(out) == 8 and 'sack torn' in out + s1('log', '-n', 3000), out)
 if at:
     film('torn', [at[0] + 10, at[1] + 3, at[2] + 10], [at[0], at[1] + 1.8, at[2]], 60)
 santa('freeze')
