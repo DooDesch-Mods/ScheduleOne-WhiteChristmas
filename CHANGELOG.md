@@ -2,6 +2,26 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.2.0] - 2026-12-24
+
+### Added
+
+- Dan and Handy Hank sell 13 fireworks all winter, from a $10 sparkler to a 100-shot crate and the $3,000 Komodo 3000.
+- Take one in your hand, click, and stand back. People look up at the pretty ones and run from the loud ones.
+- Nobody gets hurt and nobody calls the police.
+- Whoever sees the Komodo 3000 stumbles about and wears dark glasses for two in-game days.
+- Too bright for you? Turn off `BrightFlashes` and the white screen becomes a faint flash.
+
+### Changed
+
+- Santa, his reindeer and his sleigh look completely new. Santa has a belly now, and he leaves a trail of glitter.
+
+### Fixed
+
+- Snowballs, fireworks, the bell and letters can no longer be picked as storage filters. With such a filter, the
+  storage did not open any more once the mod was removed.
+- The parachutes of the presents are no longer drawn inside out.
+
 ## [1.1.1] - 2026-12-23
 
 ### Fixed
