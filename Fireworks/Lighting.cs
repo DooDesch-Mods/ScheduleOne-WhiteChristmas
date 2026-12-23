@@ -36,6 +36,9 @@ internal static class Lighting
             Bus.ToEveryone(Lit, p);
         });
         Bus.HandleEverywhere<Place>(Lit, p => { if (Options.Fireworks) Burn(p); });
+#if DEBUG
+        NewYear.Commands();
+#endif
     }
 
     internal static void Tick()
@@ -45,12 +48,14 @@ internal static class Lighting
         {
             var bag = PlayerSingleton<PlayerInventory>.Instance;
             string? id = bag.EquippingEnabled && bag.EquippedSlotIndex != -1 ? bag.equippedSlot?.ItemInstance?.ID : null;
-            if (id == Wares.Bell ? Options.Santa : id != null && Options.Fireworks && Array.IndexOf(Wares.All, id) >= 0) Held = id;
+            if (id == Wares.Bell ? Options.Santa && Season.Active : id != null && Options.Fireworks && Array.IndexOf(Wares.All, id) >= 0) Held = id;
             // A burning sparkler stays in the hand after the last one has left the bag.
             if (id == null && Time.time < _sparklerUntil) Held = Wares.Sparkler;
             if (id != null && id != Wares.Sparkler) _sparklerUntil = 0f;
         }
         ShowHeld();
+        // In winter the hands show the keys, together with those for the snow.
+        if (!Season.Active) Controls.Set(Held != null ? Controls.Show.Firework : Controls.Show.Nothing, KeyCode.None);
         Stunts.Tick();
         if (Held != null && _since > 0.25f && GameInput.GetButtonDown(GameInput.ButtonCode.PrimaryClick)) Use();
         for (int i = Standing.Count - 1; i >= 0; i--)
@@ -267,6 +272,7 @@ internal static class Lighting
     {
         PutAway();
         Held = null;
+        Controls.End();
         foreach (var (go, _) in Standing) if (go != null) Object.Destroy(go);
         Standing.Clear();
         _sparklerUntil = 0f;

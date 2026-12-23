@@ -1,4 +1,4 @@
-"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [shop|new|bell|looks|play|show]
+"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [shop|season|new|bell|looks|play|show]
 Buys fireworks in the hardware stores, lights every one like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
 Prints PASS or FAIL for each check; pictures go to tests/shots/fire_*.png."""
 import datetime
@@ -107,6 +107,54 @@ if wants('shop'):
     out = wc('bag')
     check('what was bought is in the bag', 'wc_cracker x5' in out and 'wc_komodo x1' in out, out)
     s1('run', 'clearinventory')
+
+if wants('season'):
+    def stock(setting, winter, kinds):
+        wc('shop ' + setting)
+        wc('winter ' + winter)
+        time.sleep(3)
+        out = wc('shelf')
+        check(f'{setting}, winter {winter}: the stores sell {kinds} kinds', out.count(f'{kinds} of 13') == 2, out)
+
+    s1('time', '2230')
+    s1('run', 'clearinventory')
+    stock('season', 'on', 13)
+    stock('season', 'off', 0)
+    stock('never', 'on', 0)
+    stock('always', 'on', 13)
+    stock('always', 'off', 13)
+    begun = [l for l in s1('log', '-n', 200).splitlines() if 'No winter, but fireworks: ' in l][-1:]
+    check('without winter only what fireworks need runs', begun and not re.search(r'snow|tree|gifts|santa|hats', begun[0].split('fireworks: ', 1)[1].split(';')[0]), begun)
+    s1('run', 'changecash 9000')
+    wc('shelf open hank')
+    time.sleep(1)
+    wc('shelf buy wc_cracker 2 hank')
+    wc('shelf close hank')
+    time.sleep(1)
+    check('bought without winter', 'wc_cracker x2' in wc('bag'), wc('bag'))
+    s1('run', 'give wc_rocket 1')
+    s1('run', 'give wc_komodo 1')
+    for ware, seconds in (('wc_cracker', 2.5), ('wc_rocket', 4), ('wc_komodo', 11.5)):
+        s1('tp', 20, 1.5, 40, '--yaw', 90)
+        wc('hold ' + ware)
+        time.sleep(1)
+        if ware == 'wc_rocket': keep(s1('shot'), 'summer_held')
+        lit = time.time()
+        wc('light')
+        log = s1('log', '-n', 40)
+        check(ware + ' burns without winter, flat on the ground', f'{ware} stands on 0.00 m of snow' in log, log)
+        if ware == 'wc_komodo': wc('blind up')
+        time.sleep(max(0, lit + seconds - time.time()))
+        keep(s1('shot'), 'summer_' + ware[3:])
+        for _ in range(60):
+            if 'burning 0, moving 0, planned 0' in (out := wc('show')): break
+            time.sleep(1)
+        check(ware + ' burns out', 'burning 0, moving 0, planned 0' in out, out)
+    check('the Komodo still blinds people', re.search(r'[1-9]\d* blinded', wc('blind')), wc('blind'))
+    wc('shop season')
+    time.sleep(2)
+    check('nobody is blinded once it is switched off', '0 blinded' in wc('blind'), wc('blind'))
+    stock('season', 'auto', 13)
 
 if wants('new'):
     # Second after lighting, then eye, target and angle of a camera. None is what the player sees. It lies at x 21.6, z 40.

@@ -6,7 +6,7 @@ using ShopManager = S1API.Shops.ShopManager;
 
 namespace WhiteChristmas.Fireworks;
 
-/// <summary>Puts the fireworks on the shelves of both hardware stores while it is winter, and takes them off again.</summary>
+/// <summary>Puts the fireworks on the shelves of both hardware stores in winter or all year, as the player set it, and takes them off again.</summary>
 internal static class Shelf
 {
     private static readonly string[] Stores = { "Handy Hank's Hardware", "Dan's Hardware" };

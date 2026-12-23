@@ -5,6 +5,9 @@ namespace WhiteChristmas;
 /// <summary>Switches for the parts of winter that a player may not want. All are on by default.</summary>
 internal static class Options
 {
+    internal enum Sale { Season, Always, Never }
+
+    private static MelonPreferences_Entry<Sale> _shop = null!;
     private static MelonPreferences_Entry<bool> _tree = null!, _gifts = null!, _lights = null!, _quests = null!, _ice = null!, _days = null!, _yellow = null!, _santa = null!, _fire = null!, _bright = null!;
 
     internal static void Init()
@@ -19,6 +22,7 @@ internal static class Options
         _yellow = cat.CreateEntry("YellowSnow", true, "Yellow snow", "Yellow patches in the snow and their quest.");
         _santa = cat.CreateEntry("Santa", true, "Santa", "Santa flies over the town at 22:00 from December 24 to 26. In co-op the host decides.");
         _fire = cat.CreateEntry("Fireworks", true, "Fireworks", "Fireworks in both hardware stores, and the show at New Year. In co-op the host decides about the show.");
+        _shop = cat.CreateEntry("FireworkShop", Sale.Season, "Firework shop", "Season: the hardware stores sell fireworks while it is winter. Always: all year, also without snow. Never: not at all. In co-op everybody needs the same setting.");
         _bright = cat.CreateEntry("BrightFlashes", true, "Bright flashes", "Fireworks turn the screen white for a moment. Off: a faint flash and no sudden daylight.");
     }
 
@@ -32,19 +36,28 @@ internal static class Options
     internal static bool Yellow => _yellow.Value;
     internal static bool Santa => _santa.Value;
     internal static bool Fireworks => _fire.Value;
+    internal static bool Shop => _fire.Value && _shop.Value != Sale.Never;
+    /// <summary>Fireworks are sold and burn without winter, too.</summary>
+    internal static bool ShopAllYear => _fire.Value && _shop.Value == Sale.Always;
 
     /// <summary>All switches in one number, to notice a change while the game runs.</summary>
-    internal static int State => (Tree ? 1 : 0) | (Gifts ? 2 : 0) | (Lights ? 4 : 0) | (Quests ? 8 : 0) | (Ice ? 16 : 0) | (Days ? 32 : 0) | (Yellow ? 64 : 0) | (Santa ? 128 : 0) | (Fireworks ? 256 : 0);
+    internal static int State => (Tree ? 1 : 0) | (Gifts ? 2 : 0) | (Lights ? 4 : 0) | (Quests ? 8 : 0) | (Ice ? 16 : 0) | (Days ? 32 : 0) | (Yellow ? 64 : 0) | (Santa ? 128 : 0) | (Fireworks ? 256 : 0) | (int)_shop.Value << 9;
 
     internal static string Describe()
     {
         var off = new (string Name, bool On)[]
             { ("tree", Tree), ("gifts", Gifts), ("fairy lights", Lights), ("quests", Quests), ("ice", Ice), ("short days", Days), ("yellow snow", Yellow), ("Santa", Santa), ("fireworks", Fireworks) }
             .Where(o => !o.On).Select(o => o.Name).ToArray();
-        return off.Length == 0 ? "everything on" : "switched off: " + string.Join(", ", off);
+        return (off.Length == 0 ? "everything on" : "switched off: " + string.Join(", ", off)) + ", firework shop " + _shop.Value;
     }
 
 #if DEBUG
+    internal static string SetShop(string when)
+    {
+        if (Enum.TryParse(when, true, out Sale sale)) _shop.Value = sale;
+        return Describe();
+    }
+
     /// <summary>Turns a switch by its name in the preferences, for this run only unless something saves them.</summary>
     internal static string Set(string name, bool on)
     {

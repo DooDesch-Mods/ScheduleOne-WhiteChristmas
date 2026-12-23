@@ -136,8 +136,11 @@ internal static class Tracks
     }
 
     /// <summary>A round dent, for snowballs, scoops and bodies. <paramref name="depth"/> is 0..1 of the snow's depth.</summary>
-    internal static void Dent(Vector3 at, float radius, float depth, float rim) =>
-        Quad(at, Vector3.forward, radius * 1.4f, radius * 1.4f, Kind.Dent, depth, rim, 0, 0);
+    internal static void Dent(Vector3 at, float radius, float depth, float rim)
+    {
+        // Fireworks burn without snow, too.
+        if (SnowField.Ready) Quad(at, Vector3.forward, radius * 1.4f, radius * 1.4f, Kind.Dent, depth, rim, 0, 0);
+    }
 
     /// <summary>What the tracks say about a spot: red is pressed down, green the rim around it, both 0..1.</summary>
     internal static Color Pressed(Vector3 at)

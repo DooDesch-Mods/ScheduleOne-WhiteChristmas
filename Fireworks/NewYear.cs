@@ -61,9 +61,6 @@ internal static class NewYear
         });
         Bus.HandleEverywhere<Show>(Begins, OnBegin);
         if (Options.Fireworks) Build();
-#if DEBUG
-        Commands();
-#endif
     }
 
     private static void Greet(int peer)
@@ -123,7 +120,6 @@ internal static class NewYear
 
     internal static void Tick()
     {
-        Sparks.Tick();
         if (_cap != null) _cap.localPosition = new Vector3(0f, 0f, Time.time - _pressed < 0.25f ? 0.028f : 0.044f);
         if (Bus.IsHost && Options.Fireworks && Time.realtimeSinceStartup >= _nextLook)
         {
@@ -306,7 +302,7 @@ internal static class NewYear
     {
         Bus.PeerJoined -= Greet;
         _now = null;
-        Sparks.End();
+        Sparks.Clear();
         if (_box != null) Object.Destroy(_box);
         _box = null;
         _cap = null;
@@ -314,7 +310,7 @@ internal static class NewYear
     }
 
 #if DEBUG
-    private static void Commands()
+    internal static void Commands()
     {
         Debugging.DevConsole.Add("show", "[now | party | press | clock <yyyy-MM-ddTHH:mm:ss> | off] the big fireworks; no word tells the state", a =>
         {
