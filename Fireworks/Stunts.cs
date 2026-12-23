@@ -425,7 +425,7 @@ internal static class Stunts
     internal static float Komodo(GameObject body, Vector3 at, float fuse, System.Random r)
     {
         const float climb = 3.2f, hush = 1.3f, day = 7f;
-        Vector3 mouth = at + Vector3.up * 0.95f, high = at + new Vector3(Next(r, -12f, 12f), 135f, Next(r, -12f, 12f));
+        Vector3 mouth = at + Casts.Point(Wares.Komodo, "muzzle", Vector3.up * 0.95f), high = at + new Vector3(Next(r, -12f, 12f), 135f, Next(r, -12f, 12f));
         Sparks.Later(fuse, () =>
         {
             Hide(body, "box", "barrel", "hoop", "sash", Wares.Komodo + "-ground");
