@@ -418,7 +418,7 @@ internal static class Sparks
         // Several shells at once must not wash out the picture, and by day the sun is already there.
         float share = 0f;
         foreach (var l in Lights) share += Left(l);
-        float dim = Mathf.Lerp(0.12f, 1f, Mathf.Clamp01(Shader.GetGlobalFloat("_WC_LightsOn"))) / Mathf.Max(1f, share);
+        float dim = Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(Shader.GetGlobalFloat("_WC_LightsOn"))) / Mathf.Max(1f, share);
         foreach (var l in Lights)
         {
             float left = Left(l), now = l.Strength * left * dim;
