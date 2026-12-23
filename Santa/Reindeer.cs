@@ -97,7 +97,8 @@ internal sealed class Reindeer
         _skin.sharedMesh = far ? _far : _near;
     }
 
-    private static void Load()
+    /// <summary>Reads the file; call it while the game loads, so the first flight does not stutter.</summary>
+    internal static void Load()
     {
         if (_coat != null) return;
         byte[] data = Bundle.Resource("WhiteChristmas.reindeer.bin");

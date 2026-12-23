@@ -84,6 +84,8 @@ internal static class SantaNight
     {
         Reset();
         _nextLook = 0f;
+        // Unpacked here, the first flight does not stutter.
+        if (Options.Santa) { Reindeer.Load(); Sled.Load(); }
         Drops.Pressed = id => Bus.ToHost(OpenRequest, id);
         Bus.PeerJoined += Greet;
         Bus.HandleOnHost<HitRequestBody>(HitRequest, HostHit);

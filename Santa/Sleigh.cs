@@ -11,12 +11,13 @@ internal static class Sleigh
     private const int MostLumps = 14;
     // Metres ahead of the sleigh and to the side, in the size of the model.
     private static readonly Vector2[] Places = { new(-0.62f, 3.7f), new(0.62f, 3.7f), new(-0.62f, 6.3f), new(0.62f, 6.3f), new(0f, 8.8f) };
-    private static readonly Vector3 SeatAt = new(0f, 0.81f, -0.05f);
 
     private static GameObject? _root;
-    private static Transform _sleigh = null!, _seat = null!, _sack = null!, _torn = null!;
+    private static Transform _sleigh = null!, _seat = null!;
+    private static Sled _sled = null!;
     private static readonly List<Reindeer> Team = new();
-    private static readonly List<Transform> Straps = new(), Halos = new();
+    private static readonly List<Transform> Halos = new();
+    private static readonly List<Sled.Band> Straps = new();
     private static readonly List<GameObject> Lumps = new();
     private static AudioSource? _bells;
     private static GameObject? _smoke;
@@ -37,20 +38,17 @@ internal static class Sleigh
     {
         End();
         _root = new GameObject("WhiteChristmas santa");
-        _sleigh = Tree.Make.Node("sleigh", _root.transform, Vector3.zero).transform;
+        _sled = Sled.Add(_root.transform);
+        _sleigh = _sled.Root;
         _sleigh.localScale = Vector3.one * Size;
-        Models.Add("sleigh", _sleigh);
-        _sack = Models.Add("sack", _sleigh);
-        _torn = Models.Add("sack-torn", _sleigh);
-        _torn.gameObject.SetActive(false);
-        _seat = Tree.Make.Node("seat", _sleigh, SeatAt).transform;
+        _seat = _sled.Seat;
         Figure.Add(_seat);
         for (int i = 0; i < Places.Length; i++)
         {
             Team.Add(Reindeer.Add(_root.transform, i == Places.Length - 1));
             Team[i].Root.localScale = Vector3.one * Size;
         }
-        for (int i = 0; i < 8; i++) Straps.Add(Models.Strap(_root.transform));
+        for (int i = 0; i < 8; i++) Straps.Add(Sled.Strap(_root.transform));
 
         _glow = Bundle.Material("WhiteChristmas/Glow");
         _glow.name = "WhiteChristmas santa glow";
@@ -58,14 +56,14 @@ internal static class Sleigh
         _glow.SetFloat("_Intensity", 1.6f);
         _warm = Halo(new Color(1f, 0.62f, 0.22f));
         _red = Halo(new Color(1f, 0.08f, 0.04f));
-        foreach (float x in new[] { -0.66f, 0.66f }) Glow(_sleigh, new Vector3(x, 1.37f, 1.5f), 1.5f, _warm);
+        foreach (int side in new[] { -1, 1 }) Glow(_sled.Lantern(side), Vector3.zero, 1.1f, _warm);
         Glow(Team[^1].Nose, Vector3.zero, 1.1f, _red);
         // He has to be seen from the street at night, but a bright lamp burns all colours out.
         Lamp(_sleigh, new Vector3(0f, 2.9f, 1.9f), new Color(1f, 0.78f, 0.5f), 9f, 0.9f);
         Lamp(_sleigh, new Vector3(0f, -1.6f, 0.6f), new Color(1f, 0.72f, 0.42f), 12f, 0.9f);
         Lamp(Team[1].Root, new Vector3(-0.6f, -1.1f, 1.5f), new Color(1f, 0.75f, 0.45f), 12f, 0.9f);
         Lamp(Team[^1].Root, new Vector3(0f, 1.3f, 1.9f), new Color(1f, 0.16f, 0.1f), 8f, 0.6f);
-        foreach (float x in new[] { -0.6f, 0.6f }) Object.Instantiate(Bundle.Prefab("SleighDust"), _sleigh).transform.localPosition = new Vector3(x, 0.1f, -1.6f);
+        foreach (int side in new[] { -1, 1 }) Object.Instantiate(Bundle.Prefab("SleighDust"), _sled.Trail(side)).transform.localPosition = Vector3.zero;
         foreach (var d in Team) Object.Instantiate(Bundle.Prefab("HoofDust"), d.Root).transform.localPosition = new Vector3(0f, 0.1f, -0.3f);
 
         _bells = Sounds.Source("WhiteChristmas santa bells");
@@ -140,13 +138,11 @@ internal static class Sleigh
         // Two traces from the sleigh over both pairs to the first reindeer, and the reins.
         for (int side = 0; side < 2; side++)
         {
-            float x = side == 0 ? -1f : 1f;
-            Vector3 front = _sleigh.TransformPoint(new Vector3(x * 0.42f, 0.85f, 1.25f)), hand = Figure.Hand(side == 0 ? -1 : 1);
             int s = side == 0 ? -1 : 1;
-            Span(side, front, Team[side].Trace(s, false).position);
-            Span(2 + side, Team[side].Trace(s, true).position, Team[2 + side].Trace(s, false).position);
-            Span(4 + side, Team[2 + side].Trace(s, true).position, Team[4].Trace(s, false).position);
-            Span(6 + side, hand, Team[side].Bit(s).position);
+            Straps[side].Span(_sled.Hitch(s).position, Team[side].Trace(s, false).position, 0.06f);
+            Straps[2 + side].Span(Team[side].Trace(s, true).position, Team[2 + side].Trace(s, false).position, 0.05f);
+            Straps[4 + side].Span(Team[2 + side].Trace(s, true).position, Team[4].Trace(s, false).position, 0.05f);
+            Straps[6 + side].Span(Figure.Hand(s), Team[side].Bit(s).position, 0.22f);
         }
         var cam = PlayerSingleton<PlayerCamera>.Instance.transform.rotation;
         foreach (var halo in Halos) halo.rotation = cam;
@@ -175,14 +171,6 @@ internal static class Sleigh
             right = Vector3.Lerp(right, _seat.TransformPoint(Quaternion.Euler(0f, turned, 0f) * arc), throwing);
         }
         Figure.Move(_look, down + 2f * Mathf.Sin(t * 5f), Mathf.Lerp(0.35f, 1f, throwing), 6f + 1.5f * beat - 14f * shaken * shaken, Rein(-1f), right);
-    }
-
-    private static void Span(int strap, Vector3 from, Vector3 to)
-    {
-        var way = to - from;
-        if (way.sqrMagnitude < 0.0001f) return;
-        Straps[strap].SetPositionAndRotation(from, Quaternion.LookRotation(way));
-        Straps[strap].localScale = new Vector3(Size, Size, way.magnitude);
     }
 
     private static Vector3 Closest(Vector3 to)
@@ -280,8 +268,7 @@ internal static class Sleigh
     {
         if (_root == null || Ripped) return;
         Ripped = true;
-        _sack.gameObject.SetActive(false);
-        _torn.gameObject.SetActive(true);
+        _sled.Rip();
         _smoke = Object.Instantiate(Bundle.Prefab("SantaSmoke"), _sleigh);
         _smoke.transform.localPosition = new Vector3(0f, 1f, -1.5f);
         if (!loud) return;
@@ -331,6 +318,7 @@ internal static class Sleigh
                 Object.Destroy(ps.gameObject, 4f);
             }
             Figure.End();
+            foreach (var strap in Straps) strap.Destroy();
             Object.Destroy(_root);
         }
         foreach (Object? made in new Object?[] { _glow, _warm, _red }) if (made != null) Object.Destroy(made);
