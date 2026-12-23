@@ -1,7 +1,8 @@
-"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [bell|looks|play|show]
-Lights every firework like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
+"""Fireworks and the New Year show. Run with a loaded save: python -I tests/fireworks.py <slot> [s1.py] [shop|new|bell|looks|play|show]
+Buys fireworks in the hardware stores, lights every one like a player, presses the button behind the town hall and turns the clock of the mod to New Year.
 Prints PASS or FAIL for each check; pictures go to tests/shots/fire_*.png."""
 import datetime
+import math
 import pathlib
 import re
 import shutil
@@ -51,6 +52,9 @@ def film(name, eye, target, fov=60):
 def wants(part): return not ONLY or part in ONLY
 
 
+MODELS = pathlib.Path(ROOT.parent, 'Assets', 'fireworks')
+
+
 (ROOT / 'shots').mkdir(exist_ok=True)
 start = time.time()
 # Nobody arrests the player for being out at night.
@@ -58,6 +62,122 @@ s1('run', 'setpoliceignoreplayers true')
 s1('time', '2230')
 s1('tp', 20, 1.5, 40, '--yaw', 90)
 time.sleep(2)
+
+NEW = [('wc_sparkler', 10), ('wc_cracker', 10), ('wc_spinner', 15), ('wc_candle', 40), ('wc_desert', 60), ('wc_m320', 80), ('wc_orb', 300), ('wc_dragon', 800), ('wc_crate', 1200), ('wc_komodo', 3000)]
+
+if wants('models'):
+    s1('time', '1300')
+    s1('tp', 20, 1.5, 40, '--yaw', 90)
+    s1('run', 'clearinventory')
+    time.sleep(1)
+    wc('lineup')
+    time.sleep(1.5)
+    log = s1('log', '-n', 60)
+    families = len(list(MODELS.glob('*.bin')))
+    check('every model file loads', re.search(r'fireworks: \d+ models read', s1('log', '-n', 4000)) and 'does not load' not in s1('log', '-n', 4000), f'{families} files')
+    check('the line-up stands', 'are modelled' in log, (re.findall(r'\d+ of \d+ are modelled', log) or [log[-200:]])[-1])
+    film('models_all', [19.6, 1.9, 40], [22, 0.1, 40], 62)
+    for i, z in enumerate((41.4, 40, 38.6)): film(f'models_{i}', [20.3, 1.0, z], [22, 0.15, z], 50)
+    for ware in ['wc_rocket', 'wc_fountain', 'wc_battery'] + [w for w, _ in NEW]:
+        s1('run', 'clearinventory')
+        s1('run', f'give {ware} 1')
+        time.sleep(0.6)
+        wc('hold ' + ware)
+        time.sleep(0.8)
+        keep(s1('shot'), ware[3:] + '_held')
+    s1('time', '2230')
+    film('models_night', [19.6, 1.9, 40], [22, 0.1, 40], 62)
+
+if wants('shop'):
+    s1('time', '1200')
+    s1('run', 'clearinventory')
+    s1('run', 'changecash 9000')
+    s1('run', 'changebalance 9000')
+    out = wc('shelf')
+    check('both stores sell all 13 kinds', out.count('13 of 13') == 2, out)
+    for store in ('hank', 'dan'):
+        wc('shelf open ' + store)
+        time.sleep(1.5)
+        keep(s1('shot'), 'shop_' + store)
+        out = wc('shelf buy wc_' + ('cracker 5 hank' if store == 'hank' else 'komodo 1 dan'))
+        time.sleep(1)
+        wc('shelf close ' + store)
+        want = 'for 50' if store == 'hank' else 'for 3000'
+        check(store + ' takes the right price', want in out, out)
+    out = wc('bag')
+    check('what was bought is in the bag', 'wc_cracker x5' in out and 'wc_komodo x1' in out, out)
+    s1('run', 'clearinventory')
+
+if wants('new'):
+    # Second after lighting, then eye, target and angle of a camera. None is what the player sees. It lies at x 21.6, z 40.
+    near = ([19.9, 1.5, 38.7], [21.6, 0.3, 40], 60)
+    street = lambda far, up, look, fov=65: ([21.6 + far, up, 38], [21.6, look, 40], fov)
+    roofs = lambda look, fov=70: ([3.6, 8, -20], [22, look, 40], fov)
+    SHOTS = {
+        'wc_sparkler': [(1.5, None)],
+        'wc_cracker': [(0.8, near), (3.0, near), (4.4, near)],
+        'wc_spinner': [(3.4, near), (5.6, near), (7.6, near)],
+        'wc_candle': [(3.9, street(20, 2, 9)), (7.4, near), (9.6, street(20, 2, 9))],
+        'wc_desert': [(3.2, street(13, 2, 6)), (3.9, None), (4.4, street(13, 2, 3))],
+        'wc_m320': [(1.0, near), (4.55, street(24, 3, 3)), (5.6, near)],
+        'wc_orb': [(2.6, near), (4.15, street(34, 4, 9)), (4.9, street(34, 4, 9))],
+        'wc_dragon': [(5.2, roofs(34)), (6.6, roofs(26)), (8.0, ([21.6, 1.7, 40], [2, 12, 40], 70)), (9.4, ([21.6, 1.7, 40], [36, 10, 44], 70)), (11.0, roofs(24)), (13.0, roofs(42)), (15.6, roofs(48))],
+        'wc_crate': [(7.0, roofs(30)), (16.0, roofs(30)), (36.0, roofs(36)), (39.0, roofs(42))],
+        'wc_komodo': [(6.2, roofs(50)), (10.4, ([-150, 40, 0], [24, 70, 40], 75)), (11.8, None), (12.6, ([-150, 40, 0], [24, 70, 40], 75)), (15.5, ([-150, 40, 0], [24, 70, 40], 75)), (17.5, None), (23, None)],
+    }
+    LASTS = {'wc_sparkler': 28, 'wc_cracker': 12, 'wc_spinner': 12, 'wc_candle': 18, 'wc_desert': 14, 'wc_m320': 10, 'wc_orb': 12, 'wc_dragon': 24, 'wc_crate': 58, 'wc_komodo': 26}
+    s1('time', '2230')
+    for ware, _ in NEW:
+        name = ware[3:]
+        # A name among the arguments films only that firework.
+        if set(ONLY) & {w[3:] for w, _ in NEW} and name not in ONLY: continue
+        s1('tp', 20, 1.5, 40, '--yaw', 90)
+        s1('run', 'clearinventory')
+        s1('run', f'give {ware} 1')
+        time.sleep(0.6)
+        wc('hold ' + ware)
+        time.sleep(1)
+        keep(s1('shot'), name + '_held')
+        if name == 'komodo': wc('blind up')
+        lit = time.time()
+        out = wc('light')
+        check(f'{name}: is lit', 'lights ' + ware in out + s1('log', '-n', 40), out)
+        for at, view in SHOTS[ware]:
+            time.sleep(max(0, lit + at - time.time()))
+            picture = f'{name}_{at:04.1f}'
+            if view: film(picture, *view)
+            else:
+                s1('cam', 'release')
+                keep(s1('shot'), picture)
+        s1('cam', 'release')
+        for _ in range(60):
+            if 'burning 0, moving 0, planned 0' in (out := wc('show')): break
+            time.sleep(1)
+        check(f'{name}: burns out', 'burning 0, moving 0, planned 0' in out and time.time() - lit < LASTS[ware] + 40, f'{time.time() - lit:.0f} s ' + out)
+        if name == 'komodo':
+            out = wc('blind')
+            check('komodo: people saw it and some stumble', re.search(r'[1-9]\d* blinded', out), out)
+            wc('blind sober')
+            time.sleep(6)
+            out = wc('blind')
+            check('komodo: they wear dark glasses', re.search(r'[1-9]\d* wear glasses', out) and ' 0 stumble' in out, out)
+            s1('time', '1200')
+            time.sleep(1)
+            for kind in range(5):
+                # Asked anew for each picture: they keep walking.
+                at = re.findall(r'(\w+) ([-\d.]+) ([-\d.]+) ([-\d.]+) (\d+)(?= \||\s)', wc('blind kinds') + ' ')
+                if kind >= len(at): break
+                x, y, z, turn = map(float, at[kind][1:])
+                a = math.radians(turn)
+                film('komodo_glasses_' + at[kind][0], [x + math.sin(a) * 1.5, y + 1.75, z + math.cos(a) * 1.5], [x, y + 1.65, z], 40)
+            s1('cam', 'release')
+            s1('time', '2230')
+            wc('blind pass')
+            time.sleep(1.5)
+            out = wc('blind')
+            check('komodo: after two days all is as before', '0 blinded' in out, out)
+        check(f'{name}: is used up', ware not in wc('bag'), wc('bag'))
+    s1('time', '2230')
 
 if wants('bell'):
     s1('time', '1200')

@@ -16,7 +16,7 @@ def keys():
         text = file.read_text(encoding='utf8')
         found |= set(re.findall(r'L10n\.T\(\s*' + STRING, text))
         found |= {b for a in re.findall(r'\?\s*L10n\.T\(.*', text) for b in re.findall(r'L10n\.T\(' + STRING, a)}
-        if file.name in ('Reactions.cs', 'SantaNight.cs', 'NewYear.cs'):
+        if file.name in ('Reactions.cs', 'SantaNight.cs', 'NewYear.cs', 'Onlookers.cs'):
             for block in re.findall(r'(?:\[Mood\.\w+\] = new\[\] \{(.*?)\}|string\[\] \w+ =\s*(?:new\[\]\s*)?\{(.*?)\})', text, re.S):
                 found |= set(re.findall(STRING, ''.join(block)))
         if file.name == 'Friends.cs':

@@ -103,12 +103,14 @@ public sealed class Core : MelonMod
         Register("sniff", Sniff.Begin, Sniff.Tick, Sniff.LateTick, Sniff.End);
         Register("lights", Festive.Lights.Begin, Festive.Lights.Tick, null, Festive.Lights.End);
         Register("hats", Festive.Hats.Begin, Festive.Hats.Tick, null, Festive.Hats.End);
+        Register("shades", null, Fireworks.Shades.Tick, null, Fireworks.Shades.End);
         Register("breath", Festive.Breath.Begin, Festive.Breath.Tick, null, Festive.Breath.End);
         Register("bells", Festive.Bells.Begin, Festive.Bells.Tick, null, Festive.Bells.End);
         // Without a switch here: a machine that does not show Santa still hears the host.
         Register("santa", Santa.SantaNight.Begin, Santa.SantaNight.Tick, null, Santa.SantaNight.End);
         Register("bell", Santa.HandBell.Begin, null, null, null);
         Register("fireworks", Fireworks.Lighting.Begin, Fireworks.Lighting.Tick, null, Fireworks.Lighting.End);
+        Register("firework shop", Fireworks.Shelf.Begin, Fireworks.Shelf.Tick, null, Fireworks.Shelf.End, () => Options.Fireworks);
         Register("new year", Fireworks.NewYear.Begin, Fireworks.NewYear.Tick, null, Fireworks.NewYear.End);
         Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);

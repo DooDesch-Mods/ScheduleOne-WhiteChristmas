@@ -50,7 +50,11 @@ internal static class DevConsole
         });
         Add("item", "<ids> which of these items the game knows", a =>
         {
-            foreach (string id in a) Say($"{id}: {Gifts.GiftItems.Definition(id)?.Name ?? "unknown"}");
+            foreach (string id in a)
+            {
+                var item = Gifts.GiftItems.Definition(id);
+                Say(item == null ? $"{id}: unknown" : $"{id}: {item.Name}, {(item.UsableInFilters ? "a" : "no")} storage filter");
+            }
         });
         Add("cost", "what each part cost per frame since the last call", _ => Say("\n" + Core.Cost()));
         Add("old", "[on|off] the costly paths as in 1.1.0", a => { Snow.SnowField.Unthrottled = Arg(a, 0) != "off"; Say($"unthrottled: {Snow.SnowField.Unthrottled}"); });

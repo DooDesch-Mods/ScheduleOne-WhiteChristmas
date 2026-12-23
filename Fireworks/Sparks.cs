@@ -9,7 +9,7 @@ internal enum Look { Peony, Twin, Ring, Palm, Willow, Crackle, Strobe, Heart, Fl
 /// Draws everything that burns: shells, climbing rockets, fountains and fuses. Spark.shader moves the stars; this class
 /// only owns the meshes, the running effects, the light they throw on the snow and the bangs, which arrive late from afar.
 /// </summary>
-internal static class Sparks
+internal static partial class Sparks
 {
     private const float SoundSpeed = 343f, Far = 900f;
     private const int Lamps = 5, Tail = 8;
@@ -36,7 +36,7 @@ internal static class Sparks
     {
         internal GameObject Body = null!;
         internal Material Paint = null!;
-        internal float Born, Until;
+        internal float Born, Until, Rate = 1f;
     }
 
     private sealed class Lamp
@@ -60,8 +60,9 @@ internal static class Sparks
 
     // ---- what can burn ----
 
-    /// <summary>A shell that bursts now. The radius is in metres; flat shapes face the player.</summary>
-    internal static void Shell(Look look, Vector3 at, float radius, Color a, Color b, int year = 0)
+    /// <summary>A shell that bursts now. The radius is in metres; flat shapes face the player. Light is the share of its
+    /// usual light on the town.</summary>
+    internal static void Shell(Look look, Vector3 at, float radius, Color a, Color b, int year = 0, float light = 1f)
     {
         var s = Styles[look];
         var e = Add(Shape(look, year), s.Life + 0.1f, at, a, b, s);
@@ -78,7 +79,7 @@ internal static class Sparks
             inner.Paint.SetFloat("_Size", StarSize * s.Size * 0.8f);
             inner.Paint.SetVector("_Turn", Any());
         }
-        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * 1.6f, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
+        if (light > 0f) Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * 1.6f * light, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
         Smoke(at, radius);
         Bang(at, radius, look);
     }
@@ -194,12 +195,13 @@ internal static class Sparks
         paint.SetFloat("_Loop", 0f);
         paint.SetFloat("_Stop", 0f);
         paint.SetFloat("_Flash", 0f);
+        paint.SetFloat("_Stay", 0f);
         var e = new Effect { Body = body, Paint = paint, Born = Time.time, Until = Time.time + seconds };
         Live.Add(e);
         return e;
     }
 
-    private static void Shine(Vector3 at, Color colour, float strength, float fade, float range)
+    internal static void Shine(Vector3 at, Color colour, float strength, float fade, float range)
     {
         Lamp? lamp = null;
         foreach (var l in Lights) if (lamp == null || l.Born + l.Fade * 3f < lamp.Born + lamp.Fade * 3f) lamp = l;
@@ -410,7 +412,7 @@ internal static class Sparks
 #if DEBUG
             if (Hold is float age) { e.Paint.SetFloat("_Age", Mathf.Min(Time.time - e.Born, age)); continue; }
 #endif
-            if (Time.time < e.Until) { e.Paint.SetFloat("_Age", Time.time - e.Born); continue; }
+            if (Time.time < e.Until) { e.Paint.SetFloat("_Age", (Time.time - e.Born) * e.Rate); continue; }
             Object.Destroy(e.Body);
             Spare.Add(e.Paint);
             Live.RemoveAt(i);

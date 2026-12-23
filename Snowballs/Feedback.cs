@@ -21,10 +21,14 @@ internal static class Feedback
 
     private static GameObject? _root;
     private static TextMeshProUGUI? _call, _big;
+    private static Image? _white;
+    private static float _whiteBorn = -100f, _whiteSeconds = 1f, _whiteMost;
     private static float _callBorn = -10f, _bigBorn = -10f, _bigSeconds = 1f, _lastHit = -100f;
     private static int _streak;
     private static readonly List<Flake> Lens = new();
-    private static Sprite? _blot;
+    private static Sprite? _blot, _burst;
+    private static Image? _spot;
+    private static float _spotBorn, _spotSeconds = 1f;
 
     internal static void Begin()
     {
@@ -36,6 +40,14 @@ internal static class Feedback
         rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         rect.SetAsFirstSibling();
+
+        var white = new GameObject("white").AddComponent<RectTransform>();
+        white.SetParent(rect, false);
+        white.anchorMin = Vector2.zero; white.anchorMax = Vector2.one;
+        white.offsetMin = white.offsetMax = Vector2.zero;
+        _white = white.gameObject.AddComponent<Image>();
+        _white.raycastTarget = false;
+        _white.enabled = false;
 
         _call = Label("call", rect, new Vector2(0, 92), 34);
         _big = Label("big", rect, new Vector2(0, 230), 110);
@@ -65,6 +77,81 @@ internal static class Feedback
         _big.color = colour;
         _bigBorn = Time.time;
         _bigSeconds = seconds;
+    }
+
+    /// <summary>A flash in the eyes: the view turns white at once and comes back within that many seconds.</summary>
+    internal static void Flash(float most, float seconds)
+    {
+        _whiteBorn = Time.time;
+        _whiteMost = Mathf.Clamp01(most) * (Options.Bright ? 1f : 0.2f);
+        _whiteSeconds = seconds;
+    }
+
+    /// <summary>What stays in the eye after a flash: a spot that moves with the view, changes its colour and fades.</summary>
+    internal static void Afterimage(Vector2 at, float seconds)
+    {
+        if (_root == null) return;
+        if (_spot == null)
+        {
+            var r = new GameObject("afterimage").AddComponent<RectTransform>();
+            r.SetParent(_root.transform, false);
+            r.SetAsFirstSibling();
+            r.sizeDelta = new Vector2(900f, 900f);
+            _spot = r.gameObject.AddComponent<Image>();
+            _spot.sprite = _burst != null ? _burst : _burst = Burst();
+            _spot.raycastTarget = false;
+        }
+        _spot.rectTransform.anchorMin = _spot.rectTransform.anchorMax = at;
+        _spotBorn = Time.time;
+        _spotSeconds = seconds;
+    }
+
+    private static readonly Color[] Burnt = { new(0.8f, 1f, 0.4f), new(0.25f, 0.95f, 0.75f), new(0.85f, 0.2f, 0.75f), new(0.3f, 0.12f, 0.55f), new(0.08f, 0.06f, 0.25f) };
+
+    private static void FadeSpot()
+    {
+        if (_spot == null) return;
+        float t = (Time.time - _spotBorn) / _spotSeconds;
+        bool on = t < 1f;
+        if (_spot.enabled != on) _spot.enabled = on;
+        if (!on) return;
+        float f = t * (Burnt.Length - 1);
+        var colour = Color.Lerp(Burnt[(int)f], Burnt[Mathf.Min((int)f + 1, Burnt.Length - 1)], f - (int)f);
+        // It comes and goes a little, as with every blink.
+        colour.a = (Options.Bright ? 0.7f : 0.25f) * Mathf.Pow(1f - t, 1.2f) * (0.85f + 0.15f * Mathf.Sin(Time.time * 2.3f));
+        _spot.color = colour;
+        _spot.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.8f, t);
+    }
+
+    // A ball with soft rays, the shape of the shell that burnt itself in.
+    private static Sprite Burst()
+    {
+        const int n = 192;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Il2CppStructArray<Color32>(n * n);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2 - 1, v = (y + 0.5f) / n * 2 - 1;
+                float d = MathF.Sqrt(u * u + v * v), way = MathF.Atan2(v, u);
+                // Fine rays of uneven length around a burnt middle, all of it out of focus.
+                float rays = 0.5f + 0.3f * MathF.Sin(way * 23f + 2f * MathF.Sin(way * 3f)) + 0.2f * MathF.Sin(way * 37f + 1f);
+                float a = 0.8f * MathF.Exp(-d * d * 11f) + 0.55f * rays * MathF.Exp(-d * d * 4.5f) * Math.Clamp(d * 5f, 0f, 1f);
+                pixels[y * n + x] = new Color(1f, 1f, 1f, Math.Clamp(a, 0f, 1f) * Math.Clamp((1f - d) * 3f, 0f, 1f));
+            }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, false);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
+    }
+
+    private static void Fade()
+    {
+        if (_white == null) return;
+        float left = 1f - (Time.time - _whiteBorn) / _whiteSeconds, a = left <= 0f ? 0f : _whiteMost * Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, left * 1.5f));
+        if (_white.enabled != a > 0f) _white.enabled = a > 0f;
+        if (a > 0f) _white.color = new Color(1f, 0.99f, 0.95f, a);
     }
 
     /// <summary>A ball of the local player hit a person; true for the face.</summary>
@@ -157,6 +244,8 @@ internal static class Feedback
 
     internal static void Tick()
     {
+        Fade();
+        FadeSpot();
         Pop(_call, _callBorn, 0.9f);
         Pop(_big, _bigBorn, _bigSeconds);
         for (int i = Lens.Count - 1; i >= 0; i--)
@@ -190,5 +279,7 @@ internal static class Feedback
         if (_root != null) Object.Destroy(_root);
         _root = null;
         _call = _big = null;
+        _white = _spot = null;
+        _whiteBorn = -100f;
     }
 }

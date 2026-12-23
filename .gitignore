@@ -24,3 +24,4 @@ unity/AssetBundlesOut/
 unity/*.log
 tests/*.log
 tests/shots/
+__pycache__/

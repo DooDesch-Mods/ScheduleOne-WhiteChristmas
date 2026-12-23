@@ -319,6 +319,93 @@ def looped(rng, seconds, low, high, spits):
     return s[:n]
 
 
+def snap(rng):
+    s = silence(0.12)
+    add(s, shaped(band(noise(rng, 0.1), 300, 5200), 0.0004, 0.014), 0, 2.0)
+    add(s, shaped(band(noise(rng, 0.05), 2500, 11000), 0.0002, 0.004), 0, 1.2)
+    return far(s, 0.45, 0.35)
+
+
+def whirr(rng, seconds):
+    """A wheel of sparks: hiss that throbs with the turns, and a hum on top. Loops, because every tone fits in whole."""
+    s = looped(rng, seconds, 500, 6000, 30)
+    turns = round(17 * seconds) / seconds
+    tones = [(round(f * seconds) / seconds, g) for f, g in ((410, 0.10), (822, 0.05), (1236, 0.03))]
+    for i in range(len(s)):
+        t = i / RATE
+        throb = 0.55 + 0.45 * math.sin(2 * math.pi * turns * t)
+        s[i] = s[i] * throb + sum(g * math.sin(2 * math.pi * f * t) for f, g in tones) * (0.5 + 0.5 * throb)
+    return s
+
+
+def kaboom(rng, pitch, seconds):
+    """A blast close by: the crack, a punch in the stomach, and thunder that rolls away over the hills."""
+    s = silence(1.4)
+    phase = 0.0
+    for i in range(len(s)):
+        t = i / RATE
+        phase += 2 * math.pi * pitch * (0.5 + 1.8 * math.exp(-t * 11)) / RATE
+        s[i] += math.tanh(2.4 * math.sin(phase)) * math.exp(-t * 3.4) * min(1.0, t * 1200)
+    add(s, shaped(band(noise(rng, 1.3), 35, 600), 0.001, 0.3), 0, 2.4)
+    add(s, shaped(band(noise(rng, 0.3), 500, 8000), 0.0003, 0.03), 0, 1.3)
+    out = far(s, seconds, 0.6)
+    roll = band(noise(rng, seconds), 30, 190)
+    for i, v in enumerate(roll):
+        t = i / RATE
+        roll[i] = v * 2.2 * min(1, t * 2) * math.exp(-t * 2.6 / seconds) * (0.6 + 0.4 * math.sin(t * 5.1) * math.sin(t * 2.3))
+    return add(out, roll, 0.1)
+
+
+def choir(rng, seconds):
+    """Four voices sing one long ah."""
+    n = int(seconds * RATE)
+    s = [0.0] * n
+    for pitch in (130.8, 196.0, 261.6, 329.6, 392.0):
+        for _ in range(3):
+            f0, sway, beat, phase = pitch * rng.uniform(0.994, 1.006), rng.uniform(4.6, 5.8), rng.uniform(0, 6), rng.random()
+            for i in range(n):
+                t = i / RATE
+                phase = (phase + f0 * (1 + 0.007 * math.sin(2 * math.pi * sway * t + beat)) / RATE) % 1.0
+                s[i] += ((phase / 0.6) ** 2 * (1 - phase / 0.6) * 6.75 if phase < 0.6 else 0.0) - 0.33
+    out = silence(seconds)
+    for freq, width, gain in ((740, 110, 1.0), (1180, 130, 0.7), (2700, 240, 0.25), (3500, 300, 0.12)):
+        add(out, resonate(s, freq, width), 0, gain)
+    for i in range(n):
+        t = i / n
+        out[i] *= min(1, t / 0.12) * min(1, (1 - t) / 0.06)
+    return hall(hall(out, 0.7), 0.7)
+
+
+def roar(rng):
+    """A throat the size of a barn: rough low voice through moving formants, with fire in the breath."""
+    seconds = 2.2
+    n = int(seconds * RATE)
+    s, phase, wobble = [], 0.0, 0.0
+    for i in range(n):
+        t = i / n
+        wobble += (rng.uniform(-1, 1) - wobble) * 0.02
+        f = (58 + 60 * math.sin(math.pi * min(1, t * 1.25)) ** 1.5) * (1 + 0.9 * wobble)
+        phase = (phase + f / RATE) % 1.0
+        growl = 0.6 + 0.4 * math.sin(2 * math.pi * 27 * i / RATE)
+        s.append(((phase * 2 - 1) * growl + rng.uniform(-1, 1) * 0.35) * min(1, t / 0.08) * (1 - t) ** 0.8)
+    out = silence(seconds)
+    for freq, width, gain in ((330, 120, 1.0), (640, 160, 0.9), (1500, 420, 0.35), (2600, 700, 0.18)):
+        add(out, resonate(s, freq, width), 0, gain)
+    top = max(abs(v) for v in out)
+    return far([math.tanh(2.2 * v / top) for v in out], 1.2, 0.3)
+
+
+def wing(rng):
+    n = 0.55
+    s = band(noise(rng, n), 70, 900)
+    return [v * math.sin(math.pi * i / len(s)) ** 2 * (1 + math.sin(2 * math.pi * 19 * i / RATE) * 0.3) for i, v in enumerate(s)]
+
+
+def ringing(seconds):
+    n = int(seconds * RATE)
+    return [(math.sin(2 * math.pi * 5200 * i / RATE) + 0.6 * math.sin(2 * math.pi * 5227 * i / RATE)) * min(1, i / RATE / 0.05) * (1 - i / n) ** 1.6 for i in range(n)]
+
+
 def save(name, samples, peak, loops=False):
     top = max(abs(v) for v in samples) or 1
     fade = int(0.01 * RATE)
@@ -365,6 +452,14 @@ def main():
     save("mortar", mortar(rng), 0.9)
     save("fountain", looped(rng, 1.8, 900, 6500, 40), 0.6, loops=True)
     save("fuse", looped(rng, 1.2, 2200, 8000, 60), 0.5, loops=True)
+    save("snap", snap(rng), 0.9)
+    save("whirr", whirr(rng, 1.5), 0.6, loops=True)
+    save("kaboom", kaboom(rng, 46, 2.6), 0.97)
+    save("komodo", kaboom(rng, 31, 6.0), 0.98)
+    save("choir", choir(rng, 2.2), 0.8)
+    save("roar", roar(rng), 0.95)
+    save("wing", wing(rng), 0.8)
+    save("ringing", ringing(3.2), 0.35)
 
 
 main()

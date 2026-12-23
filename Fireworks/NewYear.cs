@@ -331,7 +331,7 @@ internal static class NewYear
                 case "off": _now = null; Sparks.Clear(); break;
             }
             var save = WhiteChristmasGiftSave.Data;
-            Debugging.DevConsole.Say(FormattableString.Invariant($"show: clock {Now:yyyy-MM-ddTHH:mm:ss}, party day {PartyDay(Now)}, running {Running}, second {(_now == null ? 0f : Clock):0.0}, burning {Sparks.Count}, planned {Sparks.Waiting}, last night {save.ShowNight}, last year {save.ShowYear}, button {(_box != null ? "there" : "missing")}, wanted {Options.Fireworks}"));
+            Debugging.DevConsole.Say(FormattableString.Invariant($"show: clock {Now:yyyy-MM-ddTHH:mm:ss}, party day {PartyDay(Now)}, running {Running}, second {(_now == null ? 0f : Clock):0.0}, burning {Sparks.Count}, moving {Stunts.Count}, planned {Sparks.Waiting}, last night {save.ShowNight}, last year {save.ShowYear}, button {(_box != null ? "there" : "missing")}, wanted {Options.Fireworks}"));
         });
         Debugging.DevConsole.Add("shell", "<look> [radius] [metres ahead] [height] one shell | hold [age] stops every star at that age, without a number they go on", a =>
         {
@@ -342,6 +342,9 @@ internal static class NewYear
             Sparks.Shell(look, cam.position + Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized * Debugging.DevConsole.Number(a, 2, 70f) + Vector3.up * Debugging.DevConsole.Number(a, 3, 45f),
                 Debugging.DevConsole.Number(a, 1, 26f), one, two, ComingYear(Now));
         });
+        Debugging.DevConsole.Add("shelf", "[open | buy <item id> <count> | close] [hank | dan] the hardware stores; no word tells what they sell of the fireworks", a => Debugging.DevConsole.Say("shelf: " + Shelf.Try(a)));
+        Debugging.DevConsole.Add("blind", "[up | sober | kinds | pass] who saw the Komodo; looks up, ends the stumbling or lets the two days go by", a => Debugging.DevConsole.Say("blind: " + Shades.Try(Debugging.DevConsole.Arg(a, 0))));
+        Debugging.DevConsole.Add("lineup", "stands every firework unlit in front of the player", _ => Lighting.LineUp());
         Debugging.DevConsole.Add("light", "sets the firework in the hand down and lights it", _ => { Debugging.DevConsole.Say("in the hand: " + (Lighting.Held ?? "nothing")); Lighting.Use(); });
     }
 #endif

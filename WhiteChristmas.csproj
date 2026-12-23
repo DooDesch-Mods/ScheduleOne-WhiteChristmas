@@ -82,6 +82,8 @@
     <EmbeddedResource Include="Assets/santafx" LogicalName="WhiteChristmas.santafx" Condition="Exists('Assets/santafx')" />
     <!-- Santa, his sleigh and the reindeer, made by Assets/santa.py. -->
     <EmbeddedResource Include="Assets/santa.bin" LogicalName="WhiteChristmas.santa.bin" />
+    <!-- Modelled fireworks, one file per family, made by the scripts beside them with kit.py. -->
+    <EmbeddedResource Include="Assets/fireworks/*.bin" LogicalName="WhiteChristmas.fireworks.%(Filename)" />
     <!-- The reindeer with their texture and gallop, made by Assets/reindeer.py. -->
     <EmbeddedResource Include="Assets/reindeer.bin" LogicalName="WhiteChristmas.reindeer.bin" />
     <!-- The sled, the sack and the straps, made by Assets/sled.py. -->

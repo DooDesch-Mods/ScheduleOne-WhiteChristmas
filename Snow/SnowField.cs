@@ -51,6 +51,34 @@ internal static class SnowField
     /// <summary>0 right after winter starts, 1 when the snow has reached its depth.</summary>
     internal static float Amount => _ready ? _amount : 0f;
     internal static bool Ready => _ready;
+    /// <summary>Share of the full depth that lies right now.</summary>
+    internal static float Lying => Mathf.SmoothStep(0, 1, _amount) * Season.Depth;
+
+    internal enum Map { Ground, Edge }
+
+    /// <summary>One texel of a near map, or of one that says "open ground" where that map does not reach.</summary>
+    internal static Color Texel(Map map, Vector3 at)
+    {
+        var from = map == Map.Ground ? _near?.Texture : _cover?.Edge;
+        if (_near == null || from == null || !Inside(_near.Rect, at)) return map == Map.Ground ? Color.clear : new Color(1f, 0f, 1f);
+        return Texel(from, _near.Rect, at);
+    }
+
+    internal static bool Inside(Vector4 rect, Vector3 at) =>
+        at.x > rect.x + 0.1f && at.z > rect.y + 0.1f && at.x < rect.x + rect.z - 0.1f && at.z < rect.y + rect.z - 0.1f;
+
+    internal static Color Texel(RenderTexture from, Vector4 rect, Vector3 at)
+    {
+        var before = RenderTexture.active;
+        var tex = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
+        RenderTexture.active = from;
+        tex.ReadPixels(new Rect((int)((at.x - rect.x) * rect.w * from.width), (int)((at.z - rect.y) * rect.w * from.height), 1, 1), 0, 0, false);
+        tex.Apply(false, false);
+        RenderTexture.active = before;
+        var c = tex.GetPixel(0, 0);
+        Object.Destroy(tex);
+        return c;
+    }
 
     internal static void Begin()
     {
@@ -112,7 +140,7 @@ internal static class SnowField
         if (!_ready) return;
         // The town snows in within a few seconds instead of popping white.
         _amount = Mathf.MoveTowards(_amount, 1f, Time.deltaTime / 6f);
-        Shader.SetGlobalFloat("_WC_Amount", Mathf.SmoothStep(0, 1, _amount) * Season.Depth);
+        Shader.SetGlobalFloat("_WC_Amount", Lying);
         Shader.SetGlobalVector("_WC_Depth", new Vector4(GroundDepth, RoadDepth, RimHeight, 0));
     }
 
