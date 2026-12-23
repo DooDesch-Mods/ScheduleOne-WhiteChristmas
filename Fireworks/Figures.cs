@@ -25,6 +25,11 @@ internal static partial class Sparks
             _effect.Paint.SetVector("_Turn", new Vector4(turn.x, turn.y, turn.z, turn.w));
         }
 
+        internal void Brighten(float strength)
+        {
+            if (Burns) _effect.Paint.SetFloat("_Intensity", strength);
+        }
+
         internal void Stop()
         {
             if (Burns) _effect.Until = Time.time;
@@ -37,18 +42,19 @@ internal static partial class Sparks
         {
             Figure.Sparkler => new(7f, 2.5f, 0.3f, 0.5f, 0.05f, 0.0032f, Pop: 0.5f, Intensity: 6f),
             Figure.Wheel => new(3f, 1.5f, 0.42f, 0.4f, 0.09f, 0.022f, Intensity: 5f),
-            // The strong drag puts every star in its place at once, where it glows for a moment.
-            _ => new(70f, 5f, 0.55f, 0.4f, 0.03f, 0.1f, Mix: 1f, Twinkle: 0.5f, Intensity: 4f),
+            // Every star glows in its place on the figure and drifts off a little.
+            _ => new(1f, 1.2f, 1.1f, 0.5f, 0.1f, 0.075f, Mix: 1f, Twinkle: 0.7f, Intensity: 2.6f),
         };
         Mesh mesh = what switch
         {
             Figure.Sparkler => Loop("sparkler", 130, 3, _ => Random.onUnitSphere * Random.Range(0.35f, 1f)),
             Figure.Wheel => Loop("wheel", 150, 4, r => Quaternion.Euler(0f, Random.Range(0, 3) * 120f + r.x * 9f, 0f) * new Vector3(0.35f, 0.05f + 0.1f * r.y, 1f) * Random.Range(0.6f, 1f)),
-            Figure.DragonBody => Loop("dragon body", 520, 2, _ => BodyPoint()),
-            _ => Loop("dragon wing", 380, 2, _ => WingPoint()),
+            Figure.DragonBody => Loop("dragon body", 900, 2, _ => BodyPoint()),
+            _ => Loop("dragon wing", 620, 2, _ => WingPoint()),
         };
         var e = Add(mesh, seconds, at, a, b, s);
-        e.Paint.SetFloat("_Speed", what switch { Figure.Sparkler => 2.6f, Figure.Wheel => 4.6f, _ => size * s.Drag * 1.08f });
+        e.Paint.SetFloat("_Speed", what switch { Figure.Sparkler => 2.6f, Figure.Wheel => 4.6f, _ => 0.5f });
+        if (what is Figure.DragonBody or Figure.DragonWing) e.Paint.SetFloat("_Stay", size);
         e.Paint.SetFloat("_Stop", seconds);
         e.Paint.SetFloat("_Loop", 1f);
         return Flame.Of(e);
@@ -96,7 +102,7 @@ internal static partial class Sparks
     internal static void Trail(Vector3 at, Vector3 speed, float seconds, Color a, Color b, float size, float spread = 1.2f, float life = 1f)
     {
         var s = new Style(2.5f, 4f, life, 0.5f, 0.08f, size, Twinkle: 0.5f, Intensity: 3.5f);
-        var e = Add(Loop("trail", 300, 3, _ => Random.onUnitSphere * Random.Range(0.3f, 1f)), seconds + life, at, a, b, s);
+        var e = Add(Loop("trail", 520, 3, _ => Random.onUnitSphere * Random.Range(0.3f, 1f)), seconds + life, at, a, b, s);
         e.Paint.SetVector("_Vel", speed);
         e.Paint.SetFloat("_Speed", spread);
         e.Paint.SetFloat("_Stop", seconds);
@@ -115,14 +121,28 @@ internal static partial class Sparks
         if (sound != null) Hear(at, () => Sounds.Play(sound, at, volume, Random.Range(0.85f, 1.2f), range));
     }
 
-    /// <summary>A glow over the whole sky that fades within that many seconds.</summary>
+    /// <summary>A round glow that fades within that many seconds.</summary>
     internal static void Glow(Vector3 at, float radius, Color colour, float strength, float seconds)
     {
+        // The clock of a flash ends at 0.8 seconds.
+        Flare(at, radius, colour, strength, seconds).Rate = 0.8f / seconds;
+    }
+
+    /// <summary>A steady glow whose place and strength the caller sets.</summary>
+    internal static Flame Glow(Vector3 at, float radius, Color colour, float seconds)
+    {
+        var e = Flare(at, radius, colour, 0f, seconds);
+        e.Rate = 0f;
+        return Flame.Of(e);
+    }
+
+    // Only the flash of the mesh is wanted, so its stars die at once.
+    private static Effect Flare(Vector3 at, float radius, Color colour, float strength, float seconds)
+    {
         var e = Add(Shape(Look.Peony, 0), seconds, at, colour, colour, Styles[Look.Peony]);
-        // Only the flash of the mesh is wanted, and its clock ends at 0.8 seconds.
-        e.Rate = 0.8f / seconds;
         e.Paint.SetFloat("_Life", 0.0001f);
         e.Paint.SetFloat("_Flash", radius);
         e.Paint.SetFloat("_Intensity", strength);
+        return e;
     }
 }

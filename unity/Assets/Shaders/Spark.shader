@@ -33,6 +33,7 @@ Shader "WhiteChristmas/Spark"
             float _Intensity, _Age, _Speed, _Drag, _Gravity, _Life, _Vary, _Trail, _Size;
             float _Mix;      // 0 fades from one colour to the other, 1 gives every star one of them
             float _Twinkle, _Pop, _Loop, _Stop, _Flash;
+            float _Stay;     // metres of the shape that are there from the start, for a figure that does not burst
             CBUFFER_END
             struct A { float3 pos : POSITION; float2 uv : TEXCOORD0; float2 extra : TEXCOORD1; };
             struct V { float4 pos : SV_POSITION; half3 colour : COLOR; float3 uv : TEXCOORD0; };
@@ -75,7 +76,7 @@ Shader "WhiteChristmas/Spark"
                 }
                 if (age >= life) return o;
                 float q = age / life;
-                float3 start = _Centre.xyz + _Vel.xyz * birth + _Bend.xyz * birth * birth;
+                float3 start = _Centre.xyz + _Vel.xyz * birth + _Bend.xyz * birth * birth + Turned(v.pos) * _Stay;
                 float3 push = Turned(v.pos) * _Speed * (0.86 + 0.14 * r3);
                 float a = max(0, age - v.uv.y * _Trail);
                 float3 ws = Way(start, push, a);

@@ -60,8 +60,9 @@ internal static partial class Sparks
 
     // ---- what can burn ----
 
-    /// <summary>A shell that bursts now. The radius is in metres; flat shapes face the player.</summary>
-    internal static void Shell(Look look, Vector3 at, float radius, Color a, Color b, int year = 0)
+    /// <summary>A shell that bursts now. The radius is in metres; flat shapes face the player. Light is the share of its
+    /// usual light on the town.</summary>
+    internal static void Shell(Look look, Vector3 at, float radius, Color a, Color b, int year = 0, float light = 1f)
     {
         var s = Styles[look];
         var e = Add(Shape(look, year), s.Life + 0.1f, at, a, b, s);
@@ -78,7 +79,7 @@ internal static partial class Sparks
             inner.Paint.SetFloat("_Size", StarSize * s.Size * 0.8f);
             inner.Paint.SetVector("_Turn", Any());
         }
-        Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * 1.6f, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
+        if (light > 0f) Shine(at, Color.Lerp(a, Color.white, 0.25f), radius * radius * 1.6f * light, look == Look.Willow ? 1.1f : 0.45f, radius * 7f);
         Smoke(at, radius);
         Bang(at, radius, look);
     }
@@ -194,6 +195,7 @@ internal static partial class Sparks
         paint.SetFloat("_Loop", 0f);
         paint.SetFloat("_Stop", 0f);
         paint.SetFloat("_Flash", 0f);
+        paint.SetFloat("_Stay", 0f);
         var e = new Effect { Body = body, Paint = paint, Born = Time.time, Until = Time.time + seconds };
         Live.Add(e);
         return e;

@@ -82,19 +82,21 @@ if wants('shop'):
     s1('run', 'clearinventory')
 
 if wants('new'):
-    # Second after lighting, camera, target, angle. No camera means through the eyes of the player.
-    side = lambda far, up, look, fov=62: ([20 - far * 0.3, up, 40 - far], [24, look, 40], fov)
+    # Second after lighting, then eye, target and angle of a camera. None is what the player sees. It lies at x 21.6, z 40.
+    near = ([19.9, 1.5, 38.7], [21.6, 0.3, 40], 60)
+    street = lambda far, up, look, fov=65: ([21.6 + far, up, 38], [21.6, look, 40], fov)
+    roofs = lambda look, fov=70: ([3.6, 8, -20], [22, look, 40], fov)
     SHOTS = {
-        'wc_sparkler': [(1.5, None), (6, None)],
-        'wc_cracker': [(0.8, None), (3.4, None), (4.6, None)],
-        'wc_spinner': [(3.6, None), (6.2, None)],
-        'wc_candle': [(4.4, side(26, 4, 11)), (8.0, None)],
-        'wc_desert': [(3.4, side(16, 3, 9)), (4.8, None), (6.0, None)],
-        'wc_m320': [(1.0, None), (4.55, None), (4.75, side(24, 3, 3))],
-        'wc_orb': [(2.6, None), (4.1, None), (4.6, side(45, 5, 12))],
-        'wc_dragon': [(5.4, side(60, 8, 32, 70)), (8.2, None), (9.0, None), (11.5, side(60, 8, 30, 75)), (15.2, side(70, 8, 45, 75))],
-        'wc_crate': [(2.0, None), (7.0, side(70, 6, 30, 70)), (16.0, side(70, 6, 30, 70)), (24.5, side(70, 6, 30, 70)), (29.0, side(70, 6, 30, 70)), (39.0, side(80, 6, 36, 75)), (42.5, side(80, 6, 36, 75))],
-        'wc_komodo': [(1.0, None), (6.2, None), (9.75, None), (12.0, None), (12.8, side(75, 30, 20, 75)), (16.5, side(75, 6, 60, 80)), (19.0, None)],
+        'wc_sparkler': [(1.5, None)],
+        'wc_cracker': [(0.8, near), (3.0, near), (4.4, near)],
+        'wc_spinner': [(3.4, near), (5.6, near), (7.6, near)],
+        'wc_candle': [(3.9, street(20, 2, 9)), (7.4, near), (9.6, street(20, 2, 9))],
+        'wc_desert': [(3.2, street(13, 2, 6)), (3.9, None), (4.4, street(13, 2, 3))],
+        'wc_m320': [(1.0, near), (4.55, street(24, 3, 3)), (5.6, near)],
+        'wc_orb': [(2.6, near), (4.15, street(34, 4, 9)), (4.9, street(34, 4, 9))],
+        'wc_dragon': [(5.2, roofs(34)), (6.6, roofs(26)), (8.0, ([21.6, 1.7, 40], [2, 12, 40], 70)), (9.4, street(45, 3, 8)), (11.0, roofs(24)), (13.0, roofs(42)), (15.6, roofs(48))],
+        'wc_crate': [(7.0, roofs(30)), (16.0, roofs(30)), (36.0, roofs(36)), (39.0, roofs(42))],
+        'wc_komodo': [(6.2, roofs(50)), (10.4, ([-150, 40, 0], [24, 70, 40], 75)), (11.8, None), (12.6, ([-150, 40, 0], [24, 70, 40], 75)), (15.5, ([-150, 40, 0], [24, 70, 40], 75))],
     }
     LASTS = {'wc_sparkler': 28, 'wc_cracker': 12, 'wc_spinner': 12, 'wc_candle': 18, 'wc_desert': 14, 'wc_m320': 10, 'wc_orb': 12, 'wc_dragon': 24, 'wc_crate': 58, 'wc_komodo': 26}
     s1('time', '2230')

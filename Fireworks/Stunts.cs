@@ -149,7 +149,7 @@ internal static class Stunts
     {
         const int balls = 10;
         float t = fuse;
-        Sparks.Later(fuse, () => { Sparks.Fountain(from, 0.9f, balls * 1.15f, Palette.Gold, Palette.Gold, false); Sparks.Hiss("fuse", from, balls * 1.15f, 0.6f, 30f); });
+        Sparks.Later(fuse, () => { Sparks.Fountain(from, 0.25f, balls * 1.15f, Palette.Gold, Palette.Gold, false); Sparks.Hiss("fuse", from, balls * 1.15f, 0.6f, 30f); });
         for (int i = 0; i < balls; i++)
         {
             var (a, b) = Palette.Pair(r);
@@ -171,14 +171,14 @@ internal static class Stunts
     {
         float t = fuse;
         int tube = 0;
-        void Shot(float at, float side, float deep, float high, float size, Look look, Color a, Color b, bool whistle = false)
+        void Shot(float at, float side, float deep, float high, float size, Look look, Color a, Color b, bool whistle = false, float light = 1f)
         {
             Vector3 mouth = from + turn * new Vector3((tube % 10 - 4.5f) * 0.064f, 0f, (tube / 10 % 10 - 4.5f) * 0.064f);
             tube++;
             Vector3 to = from + turn * new Vector3(side, high, deep);
             float climb = 0.75f + high * 0.0085f;
             Sparks.Later(at, () => { Sparks.Climb(mouth, to, climb, Color.Lerp(b, Palette.Gold, 0.4f), whistle, 0.24f); Effects.Burst("StepPuff", mouth, Vector3.up, 1.7f); Shake(from, 0.1f, 0.08f, 14f); });
-            Sparks.Later(at + climb, () => Sparks.Shell(look, to, size, a, b));
+            Sparks.Later(at + climb, () => Sparks.Shell(look, to, size, a, b, 0, light));
         }
 
         // 1: a fan that sweeps from side to side, one colour per sweep.
@@ -216,7 +216,7 @@ internal static class Stunts
             Shot(t, Next(r, -24f, 24f), Next(r, -10f, 10f), Next(r, 34f, 62f), Next(r, 13f, 20f), Palette.Any(r), a, b, tube % 6 == 0);
             t += 0.12f;
         }
-        for (int i = 0; i < 5; i++) Shot(t + 0.5f, (i - 2) * 15f, 0f, 66f - Mathf.Abs(i - 2) * 5f, 28f, Look.Willow, Palette.Gold, i == 2 ? Palette.Silver : Palette.Gold);
+        for (int i = 0; i < 5; i++) Shot(t + 0.5f, (i - 2) * 15f, 0f, 66f - Mathf.Abs(i - 2) * 5f, 28f, Look.Willow, Palette.Gold, i == 2 ? Palette.Silver : Palette.Gold, false, 0.35f);
         for (float w = fuse + 2f; w < t + 3f; w += 3f) Sparks.Later(w, () => Onlookers.Awe(from, 2, 70f));
         return t + 8f;
     }
@@ -351,7 +351,7 @@ internal static class Stunts
     /// <summary>A shell that hatches a dragon, which dives over the head of whoever lit it.</summary>
     internal static float Dragon(GameObject body, Vector3 at, Quaternion turn, float fuse, System.Random r)
     {
-        const float climb = 1.7f, each = 1.05f, size = 7.5f;
+        const float climb = 1.7f, each = 1.05f, size = 10f;
         float flight = (Flight.Length - 1) * each;
         Vector3 Point(int i) => at + turn * Flight[Mathf.Clamp(i, 0, Flight.Length - 1)];
         Vector3 Way(float t)
@@ -395,8 +395,10 @@ internal static class Stunts
                 if (t < nextPiece) return;
                 nextPiece = t + 0.1f;
                 Vector3 speed = ahead / 0.12f;
-                Sparks.Trail(now - facing * Vector3.forward * size, speed, 0.11f, Palette.Gold, skin, 0.09f, 2.2f, 1.5f);
-                Sparks.Shine(now, skin, 60f, 0.16f, 45f);
+                Sparks.Trail(now - facing * Vector3.forward * (size * 1.1f), speed, 0.14f, Palette.Gold, skin, 0.08f, 1.6f, 1.6f);
+                foreach (float side in new[] { flap, 180f - flap })
+                    Sparks.Trail(now + facing * Quaternion.Euler(0f, 0f, side) * Vector3.right * size, speed, 0.14f, skin, Palette.Red, 0.05f, 0.7f, 0.9f);
+                Sparks.Shine(now, skin, 26f, 0.16f, 45f);
             });
             Sparks.Hiss("fountain", Point(5), flight, 0.35f, 90f);
         });
@@ -410,8 +412,8 @@ internal static class Stunts
         {
             Vector3 end = Way(flight);
             Sounds.Play("roar", end, 0.7f, 1.2f, 420f);
-            Sparks.Shell(Look.Willow, end, 36f, Palette.Gold, Palette.Red);
-            Sparks.Shell(Look.Twin, end, 24f, Palette.Red, Palette.Gold);
+            Sparks.Shell(Look.Willow, end, 36f, Palette.Gold, Palette.Red, 0, 0.35f);
+            Sparks.Shell(Look.Twin, end, 24f, Palette.Red, Palette.Gold, 0, 0.35f);
             Onlookers.Awe(at, 3, 70f);
         });
         return fuse + 0.6f;
@@ -448,10 +450,11 @@ internal static class Stunts
             Feedback.Flash(blinded ? 1f : open ? 0.8f : 0.35f, blinded ? 4.2f : 1.8f);
             if (blinded) Sounds.Play("ringing", null, 0.4f);
             Daylight(high, day);
-            Sparks.Glow(high, 520f, new Color(0.9f, 0.95f, 1f), 1.5f, day);
             Sparks.Glow(high, 90f, new Color(1f, 0.97f, 0.88f), 9f, day * 0.8f);
-            Sparks.Shell(Look.Willow, high, 125f, Palette.Gold, Palette.Silver);
-            Sparks.Shell(Look.Peony, high, 95f, Color.white, Palette.Gold);
+            Sparks.Shell(Look.Willow, high, 130f, Palette.Gold, Palette.Gold, 0, 0f);
+            Sparks.Shell(Look.Willow, high, 85f, Palette.Gold, Palette.Silver, 0, 0f);
+            Sparks.Shell(Look.Palm, high, 120f, Palette.Gold, Color.white, 0, 0f);
+            Sparks.Shell(Look.Twin, high, 100f, Color.white, Palette.Gold, 0, 0f);
             Sparks.Later(0.4f, () => { Sounds.Play("komodo", null, 1f); PlayerSingleton<PlayerCamera>.Instance.StartCameraShake(1.8f, 1.6f); });
             Onlookers.Stunned(Eyes);
         });
@@ -460,7 +463,7 @@ internal static class Stunts
         {
             Vector3 off = new(Next(r, -85f, 85f), Next(r, -55f, 25f), Next(r, -85f, 85f));
             float wait = Next(r, 2.2f, 6.5f), size = Next(r, 12f, 22f);
-            Sparks.Later(fuse + climb + hush + wait, () => Sparks.Shell(Look.Crackle, high + off, size, Palette.Gold, Palette.Silver));
+            Sparks.Later(fuse + climb + hush + wait, () => Sparks.Shell(Look.Crackle, high + off, size, Palette.Gold, Palette.Silver, 0, 0.3f));
         }
         return fuse + climb + hush + day + 4f;
     }
@@ -497,12 +500,21 @@ internal static class Stunts
             Run(seconds, t =>
             {
                 if (sun == null) return;
-                // Full for almost three seconds, then down with a flicker.
-                float left = t < 2.8f ? 1f : Mathf.Pow(1f - (t - 2.8f) / (seconds - 2.8f), 2f) * Random.Range(0.85f, 1.05f);
-                sun.intensity = Mathf.Pow(2.2f * share * left, 1f / 2.2f);
+                sun.intensity = Mathf.Pow(3f * share * Left(t), 1f / 2.2f);
             });
         }
         Sparks.Later(seconds, PutOut);
+        // The sky itself turns blue: a wide glow that stays behind the houses, wherever the player looks.
+        var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
+        var sky = Sparks.Glow(cam.position + cam.forward * 450f, 4500f, new Color(0.22f, 0.5f, 1f), seconds);
+        Run(seconds, t =>
+        {
+            sky.Move(cam.position + cam.forward * 450f, Quaternion.identity);
+            sky.Brighten(2.4f * Left(t));
+        });
+
+        // Full for more than three seconds, then down with a flicker.
+        float Left(float t) => t < 3.4f ? 1f : Mathf.Pow(1f - (t - 3.4f) / (seconds - 3.4f), 2f) * Random.Range(0.92f, 1.03f);
     }
 
     private static void PutOut()
