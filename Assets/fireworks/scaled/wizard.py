@@ -356,4 +356,22 @@ T = [(corner, 0), (tw - corner, 0), (tw, -120 / 768 * th), (tw, -th), (0, -th), 
 tagged = poly_part("tag", [(x - tw / 2, 0.0, y) for x, y in T], [[5, 4, 3, 2, 1, 0]], lambda v: (v[0], v[2]), tag, blank=(0.12, 0.5), thick=0.0008, smooth=20, weight=2.0)
 tagged.move(matrix((-0.006, -R - 0.003, LOW - 0.0135), (-5, 7, -12)))
 
-model = kit.Model(fw.collect((0, 0, UP)), detail=1.2, icon="dragon", view=(-8, 10, 14), fuse=(tip.x, tip.y, tip.z + UP), muzzle=(0, 0, LOW + UP))
+# ---- stickers ----
+def on_wing(u0, w0):
+    """place for a sticker on the front of the wing at the player's left. It lies on the paper and goes over the struts."""
+    def place(u, w):
+        x, z = u0 - u / 0.84, w0 + w / 0.84
+        deep = 0.0
+        for a, b in sectors:
+            s = np.linalg.solve(np.stack([a - W, b - W], axis=1), np.array((x, z)) - W)
+            if s.min() >= 0:
+                deep = 0.011 * math.sin(math.pi * s[1] / max(s.sum(), 1e-6)) * min(1.0, s.sum())
+        m = MIRROR @ wing_at
+        return m @ (sheet(x, z, 0.95 * deep) + Vector((0, -0.0026, 0))), (m.to_3x3() @ Vector((0, -1, 0))).normalized()
+    return place
+
+
+fw.sticker("logo", 0.056, on_wing(0.090, 0.041), tilt=9)
+fw.sticker("seal", 0.032, fw.on_tube(54, 0.1785, R), tilt=-14, shrink=2)
+
+model = kit.Model(fw.collect((0, 0, UP)), detail=1.3, icon="dragon", view=(-8, 10, 14), fuse=(tip.x, tip.y, tip.z + UP), muzzle=(0, 0, LOW + UP))

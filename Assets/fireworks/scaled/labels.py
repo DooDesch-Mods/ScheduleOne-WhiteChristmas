@@ -8,6 +8,8 @@ import random
 import subprocess
 import sys
 
+from PIL import Image
+
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
@@ -24,7 +26,8 @@ html, body {{ margin: 0; background: transparent; }}
 """
 
 
-def render(name, w, h, body, defs=""):
+def render(name, w, h, body, wide, defs=""):
+    """wide: pixels across in the file, about twice what the atlas has room for, so that nothing flickers when it is baked."""
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{defs}</defs>{body}</svg>'
     page = OUT / f"{name}.html"
     page.write_text(f"<!doctype html><meta charset=utf-8><style>{CSS}</style>{svg}", encoding="utf-8")
@@ -36,7 +39,9 @@ def render(name, w, h, body, defs=""):
     if not png.exists():
         sys.exit(f"FAIL {name}: Edge wrote no picture")
     page.unlink()
-    print(f"PASS {name}.png {w}x{h}")
+    picture = Image.open(png).convert("RGBA")
+    picture.resize((wide, round(h * wide / w)), Image.LANCZOS).save(png, optimize=True)
+    print(f"PASS {name}.png {wide}")
 
 
 def star(x, y, r, inner=0.42, n=5, turn=0.0, fill="#000", extra=""):
@@ -137,7 +142,7 @@ def dragon_label():
     # The back, over the seam.
     for x in (0, w):
         b += star(x, 400, 90, .45, 8, fill=gold, extra=f'stroke="{ink}" stroke-width="6"') + star(x, 400, 44, .5, 8, 22, fill=red)
-    render("dragon-label", w, h, b)
+    render("dragon-label", w, h, b, 1024)
 
 
 def dragon_scales():
@@ -161,7 +166,7 @@ def dragon_scales():
     head, tiles = parts[0], ["<path" + "<path".join(parts[1 + i:1 + i + 4]) for i in range(0, len(parts) - 1, 4)]
     per = n + 1 + 1
     lines = [tiles[i:i + per] for i in range(0, len(tiles), per)]
-    render("dragon-scales", w, h, head + "".join("".join(line) for line in reversed(lines)))
+    render("dragon-scales", w, h, head + "".join("".join(line) for line in reversed(lines)), 900)
 
 
 def dragon_tag():
@@ -170,7 +175,7 @@ def dragon_tag():
     b += '<circle cx="256" cy="92" r="44" fill="#a3161b"/><circle cx="256" cy="92" r="22" fill="#20140c"/>'
     t = lambda y, s, z, r=0: f'<text x="256" y="{y}" font-family="Ink Free" font-weight="700" font-size="{z}" fill="#2a1a10" stroke="#2a1a10" stroke-width="2.5" text-anchor="middle" transform="rotate({r} 256 {y})">{s}</text>'
     b += t(240, "For the big", 74, -4) + t(322, "birthday!", 84, -3) + t(470, "Do NOT", 100, 2) + t(570, "let the two", 70, -2) + t(650, "small ones", 70, 1) + t(724, "near it", 66, -2)
-    render("dragon-tag", w, h, b)
+    render("dragon-tag", w, h, b, 160)
 
 
 # ---- the desert rocket: the whole body, 2048 x 1960, its middle looks at the player ----
@@ -204,7 +209,7 @@ def desert_body():
     b += f'<rect x="{m - 200}" y="360" width="400" height="1256" rx="46" fill="{cream}" stroke="{ink}" stroke-width="16"/><rect x="{m - 172}" y="388" width="344" height="1200" rx="28" fill="none" stroke="{red}" stroke-width="8"/>'
     b += f'<g transform="translate({m},{988}) rotate(-90)" font-family="Impact" text-anchor="middle" stroke-linejoin="round">'
     b += f'<text x="0" y="4" font-size="178" letter-spacing="10" fill="{red}" stroke="{ink}" stroke-width="16" paint-order="stroke" textLength="1080" lengthAdjust="spacingAndGlyphs">DESERT</text>'
-    b += f'<text x="0" y="138" font-size="122" letter-spacing="26" textLength="1070" fill="{blue}" stroke="{ink}" stroke-width="10" paint-order="stroke">ROCKET</text></g>'
+    b += f'<text x="0" y="138" font-size="128" letter-spacing="6" textLength="1080" lengthAdjust="spacingAndGlyphs" fill="{blue}" stroke="{ink}" stroke-width="10" paint-order="stroke">ROCKET</text></g>'
     for y in (440, 1534):
         b += star(m + 118, y, 34, fill=sand, extra=f'stroke="{ink}" stroke-width="7"') if False else ""
     # Right: the maker's seal and the promise.
@@ -233,21 +238,21 @@ def desert_body():
     # Left, half under the saddle: a bull's eye for the customer.
     x = m - 480
     b += "".join(f'<circle cx="{x}" cy="1440" r="{r}" fill="{c}"/>' for r, c in ((130, ink), (120, cream), (88, red), (56, cream), (26, red)))
-    render("desert-body", w, h, b)
+    render("desert-body", w, h, b, 1100)
 
 
 def desert_sign():
     w, h = 512, 320
     b = f'<rect width="{w}" height="{h}" fill="#f3e3bd"/><rect x="12" y="12" width="{w - 24}" height="{h - 24}" fill="none" stroke="#1d1512" stroke-width="8"/>'
     b += f'<text x="256" y="208" font-family="Ink Free" font-weight="700" font-size="150" fill="#1d1512" stroke="#1d1512" stroke-width="7" text-anchor="middle" transform="rotate(-4 256 160)">Uh-oh.</text>'
-    render("desert-sign", w, h, b)
+    render("desert-sign", w, h, b, 240)
 
 
 def desert_fin():
-    w, h = 512, 512
+    w, h = 512, 1096
     b = f'<rect width="{w}" height="{h}" fill="#e8a63a"/>'
-    b += f'<g transform="translate(256,256) rotate(-90)" font-family="Impact" text-anchor="middle" fill="#1d1512"><text y="-10" font-size="150">No. 9</text><text y="92" font-size="66">9 LIVES NOT INCLUDED</text></g>'.replace("9 LIVES", "BRAKES")
-    render("desert-fin", w, h, b)
+    b += f'<g transform="translate(256,548) rotate(-90)" font-family="Impact" text-anchor="middle" fill="#1d1512"><text y="24" font-size="190" letter-spacing="8">No. 9</text><text y="92" font-size="52" letter-spacing="3">NO BRAKES</text></g>'
+    render("desert-fin", w, h, b, 240)
 
 
 if __name__ == "__main__":
