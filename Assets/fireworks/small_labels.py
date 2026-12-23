@@ -5,7 +5,7 @@ import math
 import pathlib
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 OUT = pathlib.Path(__file__).resolve().parent / "small"
 FONTS = pathlib.Path("C:/Windows/Fonts")
@@ -85,8 +85,8 @@ class Sheet:
             self.rect(at, y + 5, at + thick, y + h - 5, INK)
             at += thick + float(rng.choice([2, 3, 4.5]))
 
-    def save(self, name, wear=1.0, seed=1):
-        img = self.img.resize((self.w, self.h), Image.LANCZOS)
+    def save(self, name, wear=1.0, seed=1, roll=0):
+        img = ImageChops.offset(self.img.resize((self.w, self.h), Image.LANCZOS), roll, 0)
         a = np.asarray(img).astype("float32")
         a *= grain(self.w, self.h, seed, wear)[..., None]
         Image.fromarray(np.clip(a, 0, 255).astype("uint8")).save(OUT / f"{name}.png", optimize=True)
@@ -102,7 +102,7 @@ def grain(w, h, seed, wear):
     """Fibres and soft stains of cheap printed paper."""
     rng = np.random.default_rng(seed)
     g = 1 + (cloud(w, h, 5, rng) - 0.5) * 0.12 * wear + (cloud(w, h, 60, rng) - 0.5) * 0.06 * wear
-    return g + (rng.random((h, w)).astype("float32") - 0.5) * 0.05 * wear
+    return g + (rng.random((h, w)).astype("float32") - 0.5) * 0.015 * wear
 
 
 def mix(a, b, t):
@@ -149,8 +149,8 @@ def rocket():
     s.d.pieslice(((600 - 68) * S, 352 * S, (600 + 68) * S, 528 * S), 180, 360, fill=INK)
     s.rect(533, 418, 667, 437, RED)
     # The name, large enough to read from the ground.
-    s.text(600, 150, "ROOF", "impact.ttf", 190, CREAM, INK, 9, wide=440, drop=(DEEP, 9))
-    s.text(600, 295, "INSPECTOR", "impact.ttf", 112, YELLOW, INK, 8, wide=490, drop=(DEEP, 7))
+    s.text(600, 150, "ROOF", "impact.ttf", 190, CREAM, INK, 9, wide=350, drop=(DEEP, 9))
+    s.text(600, 295, "INSPECTOR", "impact.ttf", 112, YELLOW, INK, 8, wide=390, drop=(DEEP, 7))
     # Back: the small print.
     for base in (0, w):
         s.star(base, 170, 104, YELLOW, 14, 0.8, 0, INK, 5)
@@ -290,7 +290,7 @@ def candle():
             s.text(x + r * 0.78, y + r * 0.72, str(10 - i), "impact.ttf", 25, INK)
     for y in (0, h - 14):
         s.rect(0, y, w, y + 14, YELLOW)
-    s.save("candle", seed=6)
+    s.save("candle", seed=6, roll=155)
 
 
 # The bare paper below the planets, where the hand would go.
@@ -305,7 +305,7 @@ def candle_grip():
         s.text(cx, 128, "NOT LIKE THIS", "impact.ttf", 40, RED)
         for k in (-1, 0, 1):
             s.poly([(cx + k * 60 - 18, 170), (cx + k * 60 + 18, 170), (cx + k * 60, 206)], INK)
-    s.save("candle-grip", seed=7)
+    s.save("candle-grip", seed=7, roll=155)
 
 
 # ---- the ground spinner ----
@@ -388,10 +388,10 @@ def flag():
     w, h = 900, 420
     s = Sheet(w, h, (24, 28, 90))
     s.rays(110, 210, 1200, 26, (40, 50, 140), 0.1)
-    s.star(118, 200, 96, YELLOW, 8, 0.42, 0.1, INK, 7)
-    s.text(118, 200, "25", "impact.ttf", 82, INK)
-    s.text(530, 96, "SECONDS OF", "impact.ttf", 88, CREAM, INK, 6, wide=540)
-    s.text(530, 226, "FAME", "impact.ttf", 178, YELLOW, INK, 9, wide=560, drop=(RED, 8))
+    s.star(128, 206, 122, YELLOW, 14, 0.8, 0.1, INK, 8)
+    s.text(128, 206, "25", "impact.ttf", 138, RED, INK, 5)
+    s.text(555, 96, "SECONDS OF", "impact.ttf", 92, CREAM, INK, 6, wide=520)
+    s.text(555, 226, "FAME", "impact.ttf", 178, YELLOW, INK, 9, wide=520, drop=(RED, 8))
     s.text(500, 362, "Autographs afterwards", "Rubik-Bold.ttf", 42, CREAM)
     s.rect(0, 0, w, 12, YELLOW)
     s.rect(0, h - 12, w, h, YELLOW)
