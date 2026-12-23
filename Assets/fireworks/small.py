@@ -49,10 +49,6 @@ def surface(name, colour=(0.8, 0.8, 0.8), look="paper", image=None, rough=0.0, c
             bump.inputs["Distance"].default_value = rough
             tree.links.new(noise.outputs[0], bump.inputs["Height"])
             tree.links.new(bump.outputs[0], b.inputs["Normal"])
-    # The unwrapping takes the proportions of the active picture, so a square one that nothing uses is the active one.
-    square = tree.nodes.new("ShaderNodeTexImage")
-    square.image = bpy.data.images.get("square") or bpy.data.images.new("square", 8, 8)
-    tree.nodes.active = square
     return m
 
 
@@ -253,6 +249,7 @@ def fountain():
     parts = [
         lathe("foot", grass, [(0.098, 0.0), (0.100, 0.002), (0.100, 0.009), (0.097, 0.011)], 28),
         lathe("lawn", grass, [(0.097, 0.011), (0.079, 0.012)], 28),
+        disc("under", KRAFT, 0.098, 0.0, 28, down=True),
         lathe("mountain", slope, [(0.0815, 0.010), (0.0660, 0.060), (0.0510, 0.117), (0.0385, 0.173), (0.0305, 0.224)], 24),
         # The crater: a crown of foil, inside and out, around a plug that looks like lava.
         lathe("crown", GOLD, [(0.0312, 0.205), (0.0345, 0.234)], points * 2, spike=jag),
@@ -340,7 +337,7 @@ def cracker():
                 path.append((side * (reach + (z1 - z0) * 0.6 * math.sin(d * math.pi)), 0, z0 + (z1 - z0) * (1 - math.cos(d * math.pi)) / 2))
     parts = [sweep("cracker", paper, path, 0.0125, 8, high=half, repeat=16)]
     # The slip of paper around the bundle: front, top, back and bottom in one strip.
-    wide, deep, low, high = 0.0215, 0.0136, middle - 3 * pitch - 0.0062, middle + 3 * pitch + 0.0062
+    wide, deep, low, high = 0.0215, 0.0136, middle - 3 * pitch - 0.0070, middle + 3 * pitch + 0.0070
     for sign in (-1, 1):
         x0, x1 = (-wide, wide) if sign < 0 else (wide, -wide)
         parts.append(mesh("slip", [(x0, sign * deep, low), (x1, sign * deep, low), (x1, sign * deep, high), (x0, sign * deep, high)], [(0, 1, 2, 3)], [[(0, 0), (1, 0), (1, 1), (0, 1)]], slip, False))
