@@ -2,6 +2,10 @@ using System.Runtime.InteropServices;
 using Il2CppScheduleOne.Vehicles;
 using UnityEngine.Rendering;
 
+#if SNITCH
+using Snitch.Api;
+#endif
+
 namespace WhiteChristmas.Snow;
 
 /// <summary>
@@ -12,7 +16,7 @@ namespace WhiteChristmas.Snow;
 internal static class Coats
 {
     private const float SlabDistance = 45f, Slack = 6f, SmallDistance = 60f, MiddleDistance = 130f;
-    private const int PerFrame = 500, DressedPerFrame = 25, SkySize = 1024;
+    private const int PerFrame = 500, PerStillFrame = 100, DressedPerFrame = 25, SkySize = 1024;
 
     private enum Look : byte { None, Far, Slab }
 
@@ -29,6 +33,7 @@ internal static class Coats
         internal Look Now;
         internal CarSnow? Car;
         internal Level? Level;
+        internal float NextShape;
     }
 
     // A stand-in is drawn while its group is smaller on the screen than Below and at least AtLeast.
@@ -43,6 +48,10 @@ internal static class Coats
     private static readonly Material[] Slabs = new Material[4];
     private static Material? _far;
     private static int _next, _covered, _failed;
+    // The last round that was started because the view changed: where from, and how many models it still has to see.
+    private static Vector3 _seenFrom;
+    private static float _seenZoom;
+    private static int _seenCount, _due;
     private static Transform? _world;
     private static System.Reflection.MethodInfo? _setBatch;
 
@@ -59,6 +68,9 @@ internal static class Coats
             Slabs[i].SetFloat("_Depth", Depths[i]);
             if (i == 3) Slabs[i].SetFloat("_Flat", 0.72f); // the doors of a car stay clean
         }
+        OwnMaterials.Clear();
+        foreach (var mine in Slabs) OwnMaterials.Add(mine.GetInstanceID());
+        OwnMaterials.Add(_far.GetInstanceID());
         _covered = _failed = 0;
         _world = new GameObject("WhiteChristmas Batch Space").transform;
         _setBatch = HarmonyLib.AccessTools.Method(typeof(Renderer), "SetStaticBatchInfo");
@@ -114,10 +126,21 @@ internal static class Coats
 
     private const string CoatName = "WhiteChristmas coat";
 
+    // The snow renderers this class made itself, and the materials it draws them with.
+    private static readonly HashSet<int> Own = new(), OwnMaterials = new();
+
     /// <summary>
     /// Mods that copy a building copy the snow below it as well. That copy hangs in the air, because the corners of a
     /// batched model stay where the first one stands, and nobody looks after it.
     /// </summary>
+    internal static bool IsCopy(MeshRenderer r)
+    {
+        var mat = r.sharedMaterial;
+        return mat != null && OwnMaterials.Contains(mat.GetInstanceID()) && !Own.Contains(r.GetInstanceID());
+    }
+
+#if DEBUG
+    /// <summary>The search over the whole scene that 1.1.0 ran on every change.</summary>
     internal static void DropCopies()
     {
         var own = new HashSet<int>(All.Where(c => c.Snow != null).Select(c => c.Snow!.GetInstanceID()));
@@ -130,6 +153,7 @@ internal static class Coats
         }
         if (dropped > 0) Core.Log.Msg($"snow: {dropped} copies of snow on copied buildings are hidden");
     }
+#endif
 
     // Reach of a model that is a part of a building and no prop.
     private const float Building = 2.8f;
@@ -215,7 +239,7 @@ internal static class Coats
 
     // Metres a thing has to move, and degrees it has to turn, until all of its snow is off.
     private const float ShakenMetres = 0.6f, ShakenDegrees = 50f;
-    private const int LoosePerFrame = 120;
+    private const int LoosePerFrame = 60;
 
     // The snow always lies on top, so on a thing that rolls it would seem to hang in the air. It falls off instead.
     private static void Shake(Vector3 cam)
@@ -223,29 +247,34 @@ internal static class Coats
 #if DEBUG
         if (!Shakes) return;
 #endif
+        float now = Time.time;
         for (int i = 0; i < LoosePerFrame && i < Loose.Count; i++)
         {
             _nextLoose = (_nextLoose + 1) % Loose.Count;
             var c = Loose[_nextLoose];
             if (c.Body == null) { Loose.RemoveAt(_nextLoose); continue; }
-            float dt = Time.time - c.Seen;
-            c.Seen = Time.time;
-            Vector3 at = c.Body.position, way = at - c.Was;
+            float dt = now - c.Seen;
+            c.Seen = now;
+            Vector3 at = c.Body.position;
             var turned = c.Body.rotation;
-            float far = way.magnitude, angle = Quaternion.Angle(turned, c.Turned);
+            var was = c.Turned;
+            float far = Distance(at, c.Was);
+            float dot = MathF.Min(1f, MathF.Abs(turned.x * was.x + turned.y * was.y + turned.z * was.z + turned.w * was.w));
+            float angle = dot > 0.99999f ? 0f : 2f * MathF.Acos(dot) * (180f / MathF.PI);
             if (far < 0.01f && angle < 1f)
             {
-                if (c.Shed > 0f) c.Shed = Mathf.Max(0f, c.Shed - dt / SnowedIn);
+                if (c.Shed > 0f) c.Shed = MathF.Max(0f, c.Shed - dt / SnowedIn);
             }
             else
             {
+                Vector3 way = new(at.x - c.Was.x, at.y - c.Was.y, at.z - c.Was.z);
                 c.Was = at;
                 c.Turned = turned;
                 if (far > 5f) continue; // the game put it somewhere else
                 if (c.Shed < 1f)
                 {
-                    c.Shed = Mathf.Min(1f, c.Shed + far / ShakenMetres + angle / ShakenDegrees);
-                    Powder(c, far > 0.001f ? way / far : Vector3.down, cam);
+                    c.Shed = MathF.Min(1f, c.Shed + far / ShakenMetres + angle / ShakenDegrees);
+                    Powder(c, far > 0.001f ? new Vector3(way.x / far, way.y / far, way.z / far) : Vector3.down, cam);
                 }
             }
             Draw(c);
@@ -378,12 +407,41 @@ internal static class Coats
     // The simpler stand-ins of models with levels of detail; snow lies on the finest one only.
     internal static HashSet<int> Coarse()
     {
-        HashSet<int> fine = new(), coarse = new();
+        ReadGroups.Clear();
+        ReadFine.Clear();
+        ReadCoarse.Clear();
+        ReadLevels.Clear();
+        foreach (var group in Object.FindObjectsOfType<LODGroup>()) ReadGroup(group);
+        return TakeLevels();
+    }
+
+    private static readonly HashSet<int> ReadGroups = new(), ReadFine = new(), ReadCoarse = new();
+    private static readonly Dictionary<int, Level> ReadLevels = new();
+
+    private static void ReadGroup(LODGroup group)
+    {
+        if (group != null && ReadGroups.Add(group.GetInstanceID())) SplitLevels(group, ReadFine, ReadCoarse, ReadLevels);
+    }
+
+    private static HashSet<int> TakeLevels()
+    {
         Levels.Clear();
-        foreach (var group in Object.FindObjectsOfType<LODGroup>()) SplitLevels(group, fine, coarse, Levels);
-        coarse.ExceptWith(fine);
-        _coarse = coarse;
-        return coarse;
+        foreach (var (id, level) in ReadLevels) Levels[id] = level;
+        var coarse = new HashSet<int>(ReadCoarse);
+        coarse.ExceptWith(ReadFine);
+        return _coarse = coarse;
+    }
+
+    /// <summary>Like <see cref="Coarse"/> over several frames, for a look through the map while the game is played.</summary>
+    internal static System.Collections.IEnumerator CoarseSlowly(HashSet<int> into)
+    {
+        var groups = Object.FindObjectsOfType<LODGroup>();
+        for (int i = 0; i < groups.Length; i++)
+        {
+            if (i % 100 == 0) yield return null;
+            ReadGroup(groups[i]);
+        }
+        into.UnionWith(TakeLevels());
     }
 
     private static void SplitLevels(LODGroup group, HashSet<int> fine, HashSet<int> coarse, Dictionary<int, Level>? shown = null)
@@ -449,14 +507,28 @@ internal static class Coats
     {
         FindCars();
         Blow(cam);
+#if SNITCH
+        using (Profiler.Sample("wc-shake.tick"))
+#endif
         Shake(cam);
         if (All.Count == 0) return;
         int dressed = 0;
         bool apart = Worlds.Apart;
         float zoom = QualitySettings.lodBias * 0.5f / Mathf.Tan(PlayerSingleton<PlayerCamera>.Instance.Camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
-        for (int i = 0; i < PerFrame && i < All.Count; i++)
+        if (Distance(cam, _seenFrom) > 2f || MathF.Abs(zoom - _seenZoom) > zoom * 0.05f || All.Count != _seenCount)
         {
+            (_seenFrom, _seenZoom, _seenCount) = (cam, zoom, All.Count);
+            _due = All.Count;
+        }
+        int budget = _due > 0 ? PerFrame : PerStillFrame;
+#if DEBUG
+        if (SnowField.Unthrottled) budget = PerFrame;
+#endif
+        for (int i = 0; i < budget && i < All.Count; i++)
+        {
+            if (_due > 0) _due--;
             _next = (_next + 1) % All.Count;
+            if (_next == 0) _round++;
             var c = All[_next];
             if (c.Renderer == null)
             {
@@ -470,8 +542,9 @@ internal static class Coats
 #if DEBUG
                 SnowField.Follows &&
 #endif
-                c.Now != Look.None && c.Snow != null && c.Filter != null && (c.Filter.sharedMesh?.Pointer ?? IntPtr.Zero) != c.Mesh)
+                c.Now != Look.None && c.Snow != null && c.Filter != null && ShapeDue(c) && (c.Filter.sharedMesh?.Pointer ?? IntPtr.Zero) != c.Mesh)
             {
+                c.NextShape = Time.unscaledTime + 1f;
                 // Someone cut the model or gave it another shape, its snow still has the old one.
                 Object.Destroy(c.Snow.gameObject);
                 c.Snow = null;
@@ -479,11 +552,11 @@ internal static class Coats
                 if (c.Moves == null && c.Reach >= Building) SnowField.Changed(c.Renderer.name + " with a new shape");
             }
             Vector3 at = c.Moves != null ? c.Moves.position : c.At;
-            float d = Mathf.Max(0, (at - cam).magnitude - c.Reach);
+            float d = MathF.Max(0f, Distance(at, cam) - c.Reach);
             var want = d > (c.Reach < 1.1f ? SmallDistance : c.Reach < 3.1f ? MiddleDistance : 9999f) ? Look.None : d < SlabDistance + (c.Now == Look.Slab ? Slack : 0) ? Look.Slab : Look.Far;
             if (c.Level is { } level)
             {
-                float high = level.Size * zoom / Mathf.Max(0.1f, (level.At - cam).magnitude);
+                float high = level.Size * zoom / MathF.Max(0.1f, Distance(level.At, cam));
                 // A little early, because the models take turns.
                 want = high < level.Below * 1.04f && high >= level.AtLeast ? Look.Far : Look.None;
             }
@@ -492,6 +565,23 @@ internal static class Coats
             Dress(c, want);
             if (++dressed == DressedPerFrame) return;
         }
+    }
+
+    private static float Distance(Vector3 a, Vector3 b)
+    {
+        float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+        return MathF.Sqrt(x * x + y * y + z * z);
+    }
+
+    private static int _round;
+
+    // A shape changes rarely, so each model is asked every fourth round; one that keeps changing gets a new coat once a second.
+    private static bool ShapeDue(Coat c)
+    {
+#if DEBUG
+        if (SnowField.Unthrottled) return true;
+#endif
+        return ((_next + _round) & 3) == 0 && Time.unscaledTime >= c.NextShape;
     }
 
     private static void Dress(Coat c, Look look)
@@ -529,6 +619,7 @@ internal static class Coats
         go.transform.SetParent(from.transform, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = go.AddComponent<MeshRenderer>();
+        Own.Add(r.GetInstanceID());
         r.shadowCastingMode = ShadowCastingMode.Off;
         r.reflectionProbeUsage = ReflectionProbeUsage.Off;
         r.lightProbeUsage = LightProbeUsage.Off;
@@ -564,6 +655,8 @@ internal static class Coats
     {
         foreach (var c in All) if (c.Snow != null) Object.Destroy(c.Snow.gameObject);
         All.Clear();
+        Own.Clear();
+        _seenCount = _due = 0;
         Later.Clear();
         Moving.Clear();
         Bodies.Clear();
