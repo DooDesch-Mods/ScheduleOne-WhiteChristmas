@@ -66,7 +66,7 @@ if wants('bell'):
     wc('giftmorning')
     out = wc('gifts')
     check('only one a day', out.count('from Santa') == 1, out.count('from Santa'))
-    at = re.findall(r'from Santa at \(([-\d.]+), ([-\d.]+), ([-\d.]+)\)', wc('parcels'))
+    at = re.findall(r'from Santa at \(([-\d.]+), ([-\d.]+), ([-\d.]+)\)', wc('tree'))
     if at:
         x, y, z = map(float, at[0])
         film('golden', [x + 1.6, y + 1.5, z + 1.6], [x, y + 0.3, z], 50)
