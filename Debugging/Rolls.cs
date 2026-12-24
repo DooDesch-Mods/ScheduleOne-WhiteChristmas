@@ -48,6 +48,27 @@ internal static class Rolls
             Push.Lowest = DevConsole.Number(a, 1, Push.Lowest);
             DevConsole.Say(FormattableString.Invariant($"hands {Push.Spread} apart, down to {Push.Lowest}"));
         });
+        DevConsole.Add("bowl", "[radius] [m/s] rolls a ball into the nearest NPC", a => DevConsole.Nearest(n =>
+        {
+            float r = DevConsole.Number(a, 0, 0.6f);
+            Vector3 way = n.transform.forward;
+            int id = Known.Set(0, n.transform.position - way * (r + 1.6f) + Vector3.up * (r + 0.1f), way * DevConsole.Number(a, 1, 5f), r, true);
+            DevConsole.Say($"ball {id}");
+        }));
+        DevConsole.Add("roadblock", "[radius] lays a ball in the way of the closest car that drives", a =>
+        {
+            float r = DevConsole.Number(a, 0, 0.6f);
+            Vector3 eye = PlayerSingleton<PlayerCamera>.Instance.transform.position;
+            Il2CppScheduleOne.Vehicles.LandVehicle? best = null;
+            var all = NetworkSingleton<Il2CppScheduleOne.Vehicles.VehicleManager>.Instance.AllVehicles;
+            for (int i = 0; i < all.Count; i++)
+                if (all[i] != null && all[i].VelocityCalculator.Velocity.magnitude > 4f && (best == null || (all[i].transform.position - eye).sqrMagnitude < (best.transform.position - eye).sqrMagnitude)) best = all[i];
+            if (best == null) { DevConsole.Say("no car drives"); return; }
+            Vector3 way = best.VelocityCalculator.Velocity;
+            Vector3 at = best.transform.position + way.normalized * (r + 3.5f + way.magnitude * 0.5f);
+            int id = Known.Set(0, at + Vector3.up * r, Vector3.zero, r, true);
+            DevConsole.Say(FormattableString.Invariant($"ball {id}, {best.name} comes with {way.magnitude * 3.6f:0} km/h, {(best.transform.position - eye).magnitude:0} m away"));
+        });
         DevConsole.Add("clearballs", "takes all balls and snowmen away", _ =>
         {
             foreach (var r in Known.Known.Values.ToList())

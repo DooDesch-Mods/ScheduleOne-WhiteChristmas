@@ -63,7 +63,7 @@ internal static class Push
             {
                 // Feet go through a small ball; it flies off instead of being climbed.
                 Through(r);
-                if (far < touch + 0.04f && Vector3.Dot(wish, way) > 0.7f) Kick(r, way, wish.magnitude);
+                if (far < touch + 0.1f && Vector3.Dot(wish, way) > 0.7f) Kick(r, Ahead(r, feet, wish.normalized), wish.magnitude);
                 continue;
             }
             Solid(r);
@@ -87,13 +87,21 @@ internal static class Push
         return Mathf.Sqrt(Mathf.Max(0.0004f, r.Radius * r.Radius - up * up)) + Body;
     }
 
+    // A foot sends the ball to a spot in front of the walker, so that it stays in the way however it was hit.
+    private static Vector3 Ahead(Roll r, Vector3 feet, Vector3 dir)
+    {
+        Vector3 way = feet + dir * 3f - r.At;
+        way.y = 0f;
+        return way.normalized;
+    }
+
     private static void Kick(Roll r, Vector3 way, float speed)
     {
         if (Time.time < _kicked + 0.3f) return;
         _kicked = Time.time;
         float light = Mathf.InverseLerp(Rolls.Hands, 0.06f, r.Radius), hard = Mathf.Clamp(speed, 1f, 7f);
         Vector3 push = way * (hard * Mathf.Lerp(1.05f, 1.35f, light) + 1f) + Vector3.up * (0.7f + hard * 0.16f) * Mathf.Lerp(0.5f, 1f, light);
-        push += new Vector3(way.z, 0f, -way.x) * Random.Range(-0.35f, 0.35f);
+        push += new Vector3(way.z, 0f, -way.x) * Random.Range(-0.15f, 0.15f);
         if (!Rolls.Take(r, push)) return;
         r.Velocity = push;
         r.Awake = r.Handled = true;

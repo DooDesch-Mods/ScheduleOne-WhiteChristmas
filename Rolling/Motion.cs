@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppScheduleOne.NPCs;
 using Il2CppScheduleOne.Vehicles;
@@ -58,6 +59,7 @@ internal static class Motion
             var npc = Balls.Find(b.Npc);
             if (npc == null || npc.Movement == null || npc.Avatar == null || npc.Avatar.Ragdolled || npc.IsInVehicle) return;
             npc.Movement.ActivateRagdoll_Server(new Vector3(b.X, b.Y, b.Z), new Vector3(b.Dx, 0.35f, b.Dz).normalized, b.Force);
+            Core.Log.Msg("rolling: ball bowls " + GameCompat.NpcFullName(npc) + " over");
         });
     }
 
@@ -378,8 +380,7 @@ internal static class Motion
         s.loop = true;
         s.volume = 0f;
         s.spatialBlend = 1f;
-        s.minDistance = 2.5f;
-        s.maxDistance = HearRange;
+        Sounds.Reach(s, HearRange, 2.5f);
         return s;
     }
 
@@ -446,7 +447,7 @@ internal static class Motion
                 if (off.magnitude > reach || Vector3.Dot(speed, r.At - car.transform.position) < 0f || Time.time < r.SquashAt + 0.5f) continue;
                 r.SquashAt = Time.time;
                 Vector3 at = r.At - speed / fast * r.Radius;
-                Rolls.Damage(r, r.Radius < 1.5f ? 99999f : Rolls.Strength(r.Radius) * Mathf.Clamp(fast * 0.05f, 0.2f, 0.6f), at, speed / fast);
+                Rolls.Damage(r, r.Radius < 1.5f ? 99999f : Rolls.Strength(r.Radius) * Mathf.Clamp(fast * 0.05f, 0.2f, 0.6f), at, speed / fast, "car " + car.name);
                 return;
             }
         }

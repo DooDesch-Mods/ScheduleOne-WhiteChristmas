@@ -62,7 +62,7 @@ internal static class Rolls
     private sealed class Start { public float X, Y, Z, Vx, Vy, Vz, R; }
     private sealed class Claim { public int Id, Peer; }
     private sealed class Help { public int Id; public float X, Z; }
-    internal sealed class Blow { public int Id; public float Damage, X, Y, Z, Dx, Dy, Dz, R; }
+    internal sealed class Blow { public int Id; public float Damage, X, Y, Z, Dx, Dy, Dz, R; public string By; }
     private sealed class Moves { public int Peer; public List<BallState> Balls = new(); public int Held = -1; }
     internal sealed class Everything { public int Peer = -1; public List<BallState> Balls = new(); public List<Snowman.ManState> Men = new(); }
 
@@ -283,14 +283,14 @@ internal static class Rolls
         try
         {
             float damage = impact.ImpactDamage * (impact.ImpactType == EImpactType.Explosion ? 6f : impact.ImpactType == EImpactType.Bullet ? 1.2f : 1f);
-            Damage(r, damage, impact.HitPoint, impact.ImpactForceDirection);
+            Damage(r, damage, impact.HitPoint, impact.ImpactForceDirection, impact.ImpactType.ToString());
         }
         catch (Exception e) { Core.Log.Error("rolling: a hit on a ball failed: " + e); }
     }
 
-    internal static void Damage(Roll r, float damage, Vector3 at, Vector3 way) => Bus.ToHost(Hit, new Blow
+    internal static void Damage(Roll r, float damage, Vector3 at, Vector3 way, string by) => Bus.ToHost(Hit, new Blow
     {
-        Id = r.Id, Damage = damage, X = at.x, Y = at.y, Z = at.z, Dx = way.x, Dy = way.y, Dz = way.z,
+        Id = r.Id, By = by, Damage = damage, X = at.x, Y = at.y, Z = at.z, Dx = way.x, Dy = way.y, Dz = way.z,
     });
 
     /// <summary>What a ball takes before it breaks; a punch does 20 to 60.</summary>
@@ -307,6 +307,7 @@ internal static class Rolls
             Bus.ToEveryone(Chip, b);
             return;
         }
+        Core.Log.Msg($"rolling: ball {r.Id} of radius {r.Radius:0.00} at {r.At} breaks, last blow: {b.By} with {b.Damage:0}");
         Snowman.BeforeBreak(r, new Vector3(b.Dx, b.Dy, b.Dz));
         Bus.ToEveryone(Broken, b);
     }

@@ -18,6 +18,7 @@ LOG = ROOT.parent.parent / f'_{SLOT.replace("mptest", "MPTest")}' / 'Schedule I'
 # An open stretch: start, and the point that is walked to.
 START, GOAL = (float(v) for v in os.environ.get('ROLL_START', '45,51').split(',')), (float(v) for v in os.environ.get('ROLL_GOAL', '95,51').split(','))
 START, GOAL = tuple(START), tuple(GOAL)
+PARK = (38.0, 22.0)  # no cars
 STEPS = os.environ.get('ROLL_STEPS', '').split()
 failed = 0
 (ROOT / 'shots').mkdir(exist_ok=True)
@@ -129,7 +130,7 @@ def _():
     time.sleep(3)
     picture('push2')
     print(wc('pushing'))
-    time.sleep(6)
+    time.sleep(12)
     b = balls()
     r0, r1 = next(iter(a.values()))['r'], next(iter(b[0].values()))['r']
     moved = math.dist(next(iter(a.values()))['at'], next(iter(b[0].values()))['at'])
@@ -138,20 +139,22 @@ def _():
     check('the hands let go when the player stands', 'pushing nothing' in out, out)
     # Back over the bare strip
     wc('clearballs')
-    stand(along(20), START, -14)
+    stand(along(15), START, -14)
     wc('roll 0.3 1.2')
     time.sleep(0.4)
-    home = along(8)
+    home = along(3)
     wc(f'walk {home[0]:.2f} {home[1]:.2f} 3')
     time.sleep(6)
     c = balls()
     r2 = next(iter(c[0].values()))['r']
     picture('strip')
-    check('it grows less on a strip that is bare already', r2 - 0.3 < 0.6 * (r1 - r0), f'radius 0.3 to {r2}')
+    check('it grows less on a strip that is bare already', r2 - 0.3 < 0.35 * (r1 - r0), f'radius 0.3 to {r2}')
 
 
 @step('snowman')
 def _():
+    global START, GOAL
+    street, (START, GOAL) = (START, GOAL), (PARK, (80.0, 22.0))
     stand(START, GOAL, -14)
     wc('roll 0.55 6')
     wc('roll 0.4 1.3')
@@ -193,6 +196,7 @@ def _():
     end = balls()
     picture('ruin')
     check('blows bring it down', end[1][1] == 0 and len(end[0]) == 2, end[2])
+    START, GOAL = street
 
 
 @step('large')
@@ -230,6 +234,56 @@ def _():
     picture('many')
     b = balls()
     check('balls lie side by side at rest', len(b[0]) == 8 and '(0 moving)' in b[2], b[2][:200])
+
+
+@step('people')
+def _():
+    stand(START, GOAL)
+    for r, falls in ((0.2, False), (0.7, True)):
+        out = wc(f'bowl {r} 6')
+        time.sleep(1.2)
+        got = LOG.read_text(encoding='utf8', errors='replace')
+        fell = 'rolling: ball bowls' in got
+        check(f'a ball of radius {r} ' + ('bowls somebody over' if falls else 'leaves people standing'), fell == falls, out)
+        time.sleep(1)
+
+
+@step('car')
+def _():
+    for i in range(60):
+        out = wc('roadblock 0.6')
+        if 'comes with' in out: break
+        time.sleep(1.5)
+    time.sleep(3)
+    b = balls()
+    check('a car breaks a ball on the road', 'comes with' in out and not b[0], out + b[2])
+
+
+@step('save')
+def _():
+    # The second half runs after a restart with session.ps1 -KeepSlot and ROLL_STEPS=load.
+    stand(PARK, (80, 22))
+    wc('man 0.5 4 -2 cowboyhat')
+    wc('roll 0.8 5 0 2.5')
+    wc('roll 0.1 3 0 0.5')
+    time.sleep(6)
+    b = balls()
+    print(s1('run', 'save'))
+    time.sleep(4)
+    kept = [dict(r=v['r'], at=v['at']) for v in b[0].values()]
+    (ROOT / 'shots' / 'saved.json').write_text(json.dumps(kept))
+    check('balls and a snowman are there to be saved', len(kept) == 5 and b[1] == (1, 1), b[2])
+
+
+if 'load' in STEPS:
+    print('-- load')
+    b = balls()
+    kept = [k for k in json.loads((ROOT / 'shots' / 'saved.json').read_text()) if k['r'] >= 0.25]
+    same = sum(any(abs(k['r'] - v['r']) < 0.02 and math.dist(k['at'], v['at']) < 0.4 for v in b[0].values()) for k in kept)
+    stand(PARK, (80, 22))
+    time.sleep(1)
+    picture('loaded')
+    check('large balls and the snowman come back, the small ball is gone', same == len(kept) == len(b[0]) == 4 and b[1] == (1, 1), b[2])
 
 
 log = LOG.read_text(encoding='utf8', errors='replace')

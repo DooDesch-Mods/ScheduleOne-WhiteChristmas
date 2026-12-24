@@ -111,7 +111,7 @@ internal static class DevConsole
         i < a.Length && float.TryParse(a[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : otherwise;
     internal static void Say(string text) => Core.Log.Msg("[wc] " + text);
 
-    private static void Nearest(Action<Il2CppScheduleOne.NPCs.NPC> then, bool officer = false)
+    internal static void Nearest(Action<Il2CppScheduleOne.NPCs.NPC> then, bool officer = false)
     {
         Il2CppScheduleOne.NPCs.NPC? best = null;
         float near = float.MaxValue;
