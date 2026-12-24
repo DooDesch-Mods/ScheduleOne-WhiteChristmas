@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using Il2CppScheduleOne.NPCs;
 using Il2CppScheduleOne.Vehicles;
 using UnityEngine.Rendering;
@@ -219,9 +220,12 @@ internal static class Tracks
                 if (!Cars.TryGetValue(id, out var car))
                 {
                     car = new Car { Vehicle = v };
-                    for (int k = 0; k < v.wheels.Count; k++)
+                    // The list is wheels on 0.4.7 and Wheels on 0.4.8.
+                    var wheels = GameCompat.Get<Il2CppSystem.Collections.Generic.List<Wheel>>(v, "Wheels", "wheels");
+                    if (wheels == null) Core.Log.Warning($"tracks: {v.name} has no wheel list and leaves no tyre tracks");
+                    for (int k = 0; wheels != null && k < wheels.Count; k++)
                     {
-                        var wheel = v.wheels[k];
+                        var wheel = wheels[k];
                         if (wheel == null) continue;
                         car.Tyres.Add(new Tyre { At = wheel.wheelModel != null ? wheel.wheelModel : wheel.transform });
                     }
