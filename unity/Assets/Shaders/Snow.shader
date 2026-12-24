@@ -29,8 +29,8 @@ Shader "WhiteChristmas/Snow"
             FragmentOutput Frag(Varyings i)
             {
                 float thick;
-                FragmentOutput o = Shade(i, thick);
-                clip(thick - WC_SOLID);
+                FragmentOutput o;
+                if (!Shade(i, WC_SOLID, 1e3, thick, o)) discard;
                 return o;
             }
             ENDHLSL

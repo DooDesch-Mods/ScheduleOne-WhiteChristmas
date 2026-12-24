@@ -157,9 +157,9 @@ if wants('season'):
     stock('season', 'auto', 13)
 
 if wants('new'):
-    # Second after lighting, then eye, target and angle of a camera. None is what the player sees. It lies at x 21.6, z 40.
-    near = ([19.9, 1.5, 38.7], [21.6, 0.3, 40], 60)
-    street = lambda far, up, look, fov=65: ([21.6 + far, up, 38], [21.6, look, 40], fov)
+    # Second after lighting, then eye, target and angle of a camera. None is what the player sees. It lies at x 23.4, z 40.
+    near = ([19.9, 1.5, 38.7], [23.4, 0.3, 40], 60)
+    street = lambda far, up, look, fov=65: ([23.4 + far, up, 38], [23.4, look, 40], fov)
     roofs = lambda look, fov=70: ([3.6, 8, -20], [22, look, 40], fov)
     SHOTS = {
         'wc_sparkler': [(1.5, None)],
@@ -169,7 +169,7 @@ if wants('new'):
         'wc_desert': [(3.2, street(13, 2, 6)), (3.9, None), (4.4, street(13, 2, 3))],
         'wc_m320': [(1.0, near), (4.55, street(24, 3, 3)), (5.6, near)],
         'wc_orb': [(2.6, near), (4.15, street(34, 4, 9)), (4.9, street(34, 4, 9))],
-        'wc_dragon': [(5.2, roofs(34)), (6.6, roofs(26)), (8.0, ([21.6, 1.7, 40], [2, 12, 40], 70)), (9.4, ([21.6, 1.7, 40], [36, 10, 44], 70)), (11.0, roofs(24)), (13.0, roofs(42)), (15.6, roofs(48))],
+        'wc_dragon': [(5.2, roofs(34)), (6.6, roofs(26)), (8.0, ([23.4, 1.7, 40], [2, 12, 40], 70)), (9.4, ([23.4, 1.7, 40], [36, 10, 44], 70)), (11.0, roofs(24)), (13.0, roofs(42)), (15.6, roofs(48))],
         'wc_crate': [(7.0, roofs(30)), (16.0, roofs(30)), (36.0, roofs(36)), (39.0, roofs(42))],
         'wc_komodo': [(6.2, roofs(50)), (10.4, ([-150, 40, 0], [24, 70, 40], 75)), (11.8, None), (12.6, ([-150, 40, 0], [24, 70, 40], 75)), (15.5, ([-150, 40, 0], [24, 70, 40], 75)), (17.5, None), (23, None)],
     }
@@ -208,7 +208,7 @@ if wants('new'):
             wc('blind sober')
             time.sleep(6)
             out = wc('blind')
-            check('komodo: they wear dark glasses', re.search(r'[1-9]\d* wear glasses', out) and ' 0 stumble' in out, out)
+            check('komodo: some wear dark glasses', re.search(r'[1-9]\d* wear glasses', out) and ' 0 stumble' in out, out)
             s1('time', '1200')
             time.sleep(1)
             for kind in range(5):

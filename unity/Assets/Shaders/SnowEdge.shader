@@ -34,9 +34,8 @@ Shader "WhiteChristmas/SnowEdge"
             void Frag(Varyings i, out float4 o0 : SV_Target0, out float4 o1 : SV_Target1, out float4 o2 : SV_Target2, out float4 o3 : SV_Target3)
             {
                 float thick;
-                FragmentOutput s = Shade(i, thick);
-                clip(thick - 0.0005);
-                clip(WC_SOLID - thick);
+                FragmentOutput s;
+                if (!Shade(i, 0.0005, WC_SOLID, thick, s)) discard;
                 float a = smoothstep(0, 1, saturate(thick / WC_SOLID));
                 o0 = float4(s.GBuffer0.rgb, a);
                 o1 = 0;

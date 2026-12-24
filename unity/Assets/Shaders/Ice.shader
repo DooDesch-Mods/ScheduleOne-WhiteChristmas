@@ -28,6 +28,8 @@ Shader "WhiteChristmas/Ice"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/UnityGBuffer.hlsl"
+            // It takes its normals from small differences, and there is little ice.
+            #define WC_NOISE_COUNTED
             #include "Noise.hlsl"
 
             CBUFFER_START(UnityPerMaterial)

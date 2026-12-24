@@ -143,6 +143,8 @@ internal static class Hands
         Vector3 look = PlayerSingleton<PlayerCamera>.Instance.transform.forward;
         Vector3 spot = feet + new Vector3(look.x, 0, look.z).normalized * 0.65f;
         _scoopYellow = YellowSnow.Near(spot) || YellowSnow.Near(feet);
+        // Holding the key asks every frame; the log needs it once per press.
+        if (Input.GetKeyDown(_key.Value) && !SnowItems.Known(_scoopYellow)) return;
         if (!SnowItems.Fits(_scoopYellow))
         {
             if (Input.GetKeyDown(_key.Value)) Feedback.Say(L10n.T("Your inventory is full."));

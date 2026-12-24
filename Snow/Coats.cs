@@ -496,7 +496,8 @@ internal static class Coats
         int x0 = Spot(s.Min.x - rect.x), x1 = Spot(s.Max.x - rect.x), z0 = Spot(s.Min.z - rect.y), z1 = Spot(s.Max.z - rect.y);
         for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
-                if (sky[z * SkySize + x] < s.Max.y + 0.3f) return false;
+                // Girders lie less than a hand below the road they carry.
+                if (sky[z * SkySize + x] < s.Max.y + 0.12f) return false;
         return true;
 
         int Spot(float m) => Mathf.Clamp((int)(m * rect.w * SkySize), 0, SkySize - 1);

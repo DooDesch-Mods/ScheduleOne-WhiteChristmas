@@ -35,7 +35,7 @@ internal static class Bells
             newHour = _hour >= 0 && hour == (_hour + 1) % 24;
             _hour = hour;
         }
-        if (!_music!.Value) return;
+        if (!_music!.Value || !Options.Christmas) return;
 
         Vector3 cam = PlayerSingleton<PlayerCamera>.Instance.transform.position;
         float toTree = (cam - Tree).sqrMagnitude;

@@ -4,6 +4,8 @@ Shader "Hidden/WhiteChristmas/Capture"
     HLSLINCLUDE
     #pragma target 4.5
     #include "UnityCG.cginc"
+    #define WC_NOISE_COUNTED
+    #include "Noise.hlsl"
 
     float4 _WC_CapRect;   // originX, originZ, size, 1/size
     float4 _WC_CapY;      // lowest, highest height
@@ -145,6 +147,18 @@ Shader "Hidden/WhiteChristmas/Capture"
                 }
                 return float4(y, c.yzw);
             }
+            ENDHLSL
+        }
+
+        Pass // 5: the noise all shaders read
+        {
+            Name "Noise"
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex FullVert
+            #pragma fragment frag
+            float4 frag(FullOut i) : SV_Target { return WC_NoiseExact(i.uv * WC_NOISE_CELLS); }
             ENDHLSL
         }
     }

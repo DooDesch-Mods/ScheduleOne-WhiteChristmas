@@ -2,7 +2,11 @@
 // same: soft ones are torn clouds that fray out with age, hard ones are splinters.
 Shader "WhiteChristmas/Puff"
 {
-    Properties { _Hard ("0 = cloud, above = splinter", Range(0, 0.95)) = 0 }
+    Properties
+    {
+        _Hard ("0 = cloud, above = splinter", Range(0, 0.95)) = 0
+        _Lift ("Light it always gets, so that it shows at night", Range(0, 1)) = 0
+    }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent+40" }
@@ -20,7 +24,7 @@ Shader "WhiteChristmas/Puff"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Noise.hlsl"
             CBUFFER_START(UnityPerMaterial)
-            float _Hard;
+            float _Hard, _Lift;
             CBUFFER_END
             // The particle system sends a random pair and the age (0..1) behind the uv.
             struct A { float3 pos : POSITION; half4 colour : COLOR; float4 uv : TEXCOORD0; float age : TEXCOORD1; };
@@ -30,7 +34,7 @@ Shader "WhiteChristmas/Puff"
                 V o;
                 o.pos = TransformWorldToHClip(TransformObjectToWorld(v.pos));
                 half3 light = SampleSH(half3(0, 1, 0)) + _MainLightColor.rgb * 0.35;
-                o.colour = half4(v.colour.rgb * (light * 1.35 + 0.02), v.colour.a);
+                o.colour = half4(v.colour.rgb * (light * 1.35 + 0.02 + _Lift), v.colour.a);
                 o.uv = float4(v.uv.xy * 2 - 1, v.uv.zw * 61.0);
                 o.age = saturate(v.age);
                 return o;

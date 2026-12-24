@@ -71,8 +71,7 @@ internal static class Sleigh
         _bells.clip = Sounds.Clip("sleigh");
         _bells.loop = true;
         _bells.spatialBlend = 1f;
-        _bells.minDistance = 8f;
-        _bells.maxDistance = BellRange;
+        Sounds.Reach(_bells, BellRange);
         _bells.dopplerLevel = 0.4f;
         _bells.volume = 0f;
         _bells.Play();
@@ -193,7 +192,7 @@ internal static class Sleigh
     {
         if (_bells == null) return;
         _bells.transform.position = _sleigh.position;
-        _bells.volume = 0.75f * Mathf.Clamp01(t / 4f) * Sounds.GameVolume();
+        _bells.volume = Sounds.Beyond(_sleigh.position, BellRange) ? 0f : 0.75f * Mathf.Clamp01(t / 4f) * Sounds.GameVolume();
         if (t < _nextLaugh || Ripped) return;
         _nextLaugh = t + 17f;
         if (t > _hitAt + 5f) Sounds.PlayAny("hoho", 2, Mouth, 1f, 1f, 170f);
