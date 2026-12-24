@@ -10,6 +10,8 @@ internal static class Arms
     {
         internal Transform Upper = null!, Fore = null!, Hand = null!;
         internal readonly List<Transform> Fingers = new();
+        /// <summary>From the chest down to the waist.</summary>
+        internal readonly List<Transform> Spine = new();
         internal int Side;
         internal float Length => (Fore.position - Upper.position).magnitude + (Hand.position - Fore.position).magnitude;
     }
@@ -31,8 +33,40 @@ internal static class Arms
         }
         arm = new Arm { Hand = hand, Fore = hand.parent, Upper = hand.parent.parent, Side = side };
         foreach (var t in hand.GetComponentsInChildren<Transform>(true)) if (t != hand && t.name.Contains("mixamorig") && !t.name.Contains("Thumb") && !t.name.EndsWith("4")) arm.Fingers.Add(t);
+        for (var t = arm.Upper.parent; t != null && t != body; t = t.parent) if (t.name.Contains("Spine")) arm.Spine.Add(t);
         return Known[key] = arm;
     }
+
+    /// <summary>Bends the back forwards and brings the body closer, only as far as the arms need to reach a place.</summary>
+    internal static void Bow(Arm left, Arm right, Vector3 at, Vector3 forward, float share)
+    {
+        if (share <= 0f || right.Spine.Count == 0) return;
+        var axis = Vector3.Cross(Vector3.up, forward);
+        var spine = right.Spine;
+        for (int i = 0; i < spine.Count; i++) Straight[i] = spine[i].rotation;
+        float Far() => ((left.Upper.position + right.Upper.position) * 0.5f - at).magnitude;
+        // Every joint takes its part, the lowest one first, so the back is round.
+        void Turned(float angle)
+        {
+            for (int i = spine.Count - 1; i >= 0; i--) spine[i].rotation = Quaternion.AngleAxis(angle * (spine.Count - i) / spine.Count, axis) * Straight[i];
+        }
+        float reach = right.Length * 0.9f, best = Far(), bow = 0f;
+        for (float a = 6f; best > reach && a <= 108f; a += 6f)
+        {
+            Turned(a);
+            float far = Far();
+            if (far < best) { best = far; bow = a; }
+        }
+        Turned(bow * share);
+        // Still too far away: the whole body comes closer. Its feet are in the snow, so it may also go down a little.
+        var hips = spine[^1].parent;
+        if (best <= reach || hips == null) return;
+        Vector3 closer = (at - (left.Upper.position + right.Upper.position) * 0.5f).normalized * Mathf.Min(best - reach, 0.35f);
+        closer.y = Mathf.Max(closer.y, -0.12f);
+        hips.position += closer * share;
+    }
+
+    private static readonly Quaternion[] Straight = new Quaternion[8];
 
     /// <summary>Lays the hand at a place with its palm towards <paramref name="palm"/>; the elbow points to <paramref name="elbow"/>.</summary>
     internal static void Reach(Arm arm, Vector3 at, Vector3 elbow, Vector3 palm, float share)

@@ -24,8 +24,10 @@ internal sealed class Roll
     internal bool Handled;
     /// <summary>When its owner last had the hands on it.</summary>
     internal float Held = -10f, Helped = -10f;
-    /// <summary>PlayerCode of whoever pushes it on another machine. A client does not know the connections of the others.</summary>
-    internal string HeldBy = "";
+    /// <summary>Network object of whoever pushes it on another machine. A client does not know the connections of the others.</summary>
+    internal int HeldBy = -1;
+    /// <summary>How far the body of whoever pushes it has gone into the pushing pose, 0 to 1.</summary>
+    internal float Grip;
     /// <summary>Metres since the last stamp, look at the sky and puff.</summary>
     internal float SinceStamp, SinceSky = 9f, Rested;
     internal Vector3 Stamped, Lay = Vector3.up;
@@ -65,7 +67,7 @@ internal static class Rolls
     private sealed class Claim { public int Id, Peer; }
     private sealed class Help { public int Id; public float X, Z; }
     internal sealed class Blow { public int Id; public float Damage, X, Y, Z, Dx, Dy, Dz, R; public string By; }
-    private sealed class Moves { public int Peer; public List<BallState> Balls = new(); public int Held = -1; public string Who = ""; }
+    private sealed class Moves { public int Peer; public List<BallState> Balls = new(); public int Held = -1; public int Who = -1; }
     internal sealed class Everything { public int Peer = -1; public List<BallState> Balls = new(); public List<Snowman.ManState> Men = new(); }
 
     private const string New = "roll.new", Ball = "roll.ball", Move = "roll.move", Ask = "roll.claim", Given = "roll.owner", Helping = "roll.help",
@@ -257,7 +259,7 @@ internal static class Rolls
         foreach (var r in Known.Values)
         {
             if (!r.Mine || !r.Awake || r.Man != null) continue;
-            m ??= new Moves { Held = Push.Ball?.Id ?? -1, Who = Player.Local.PlayerCode };
+            m ??= new Moves { Held = Push.Ball?.Id ?? -1, Who = Player.Local.ObjectId };
             m.Balls.Add(State(r));
         }
         // Alone there is nobody to tell.
@@ -437,7 +439,7 @@ internal static class Rolls
 
     internal static string Describe() => $"{Known.Count} balls ({Known.Values.Count(r => r.Awake)} moving), {Snowman.Men.Count} snowmen ({Snowman.Men.Values.Count(m => m.Done)} done)"
         + string.Concat(Known.Values.OrderByDescending(r => r.Radius).Take(8).Select(r => FormattableString.Invariant(
-            $"\n#{r.Id} r {r.Radius:0.000} at {r.At.x:0.00} {r.At.y:0.00} {r.At.z:0.00} v {r.Velocity.magnitude:0.00} owner {r.Owner}{(r.Awake ? " moving" : "")}{(r.OnSnow ? " snow" : "")}{(r.Man != null ? " in snowman " + r.Man.Id : "")} hurt {r.Hurt:0}/{Strength(r.Radius):0}")));
+            $"\n#{r.Id} r {r.Radius:0.000} at {r.At.x:0.00} {r.At.y:0.00} {r.At.z:0.00} v {r.Velocity.magnitude:0.00} owner {r.Owner}{(r.Awake ? " moving" : "")}{(r.OnSnow ? " snow" : "")}{(r.Man != null ? " in snowman " + r.Man.Id : "")}{Push.HandsOn(r)} hurt {r.Hurt:0}/{Strength(r.Radius):0}")));
 
     internal static void End()
     {

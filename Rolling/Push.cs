@@ -243,28 +243,46 @@ internal static class Push
         foreach (var r in Rolls.Known.Values)
         {
             if (r.Man != null || r.Radius < Rolls.Hands) continue;
-            bool mine = r == Ball;
-            if (mine ? !_bodyShown : r.Mine || Time.time - r.Held > 0.35f) continue;
+            bool mine = r.Mine;
+            bool on = mine ? r == Ball && _bodyShown : Time.time - r.Held <= 0.35f;
+            r.Grip = mine && !_bodyShown ? 0f : Mathf.MoveTowards(r.Grip, on ? 1f : 0f, Time.deltaTime * 4f);
+            if (r.Grip <= 0f) continue;
             var who = mine ? Player.Local : Pusher(r);
             if (who == null || who.Avatar == null) continue;
-            Vector3 feet = who.Avatar.transform.position;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                var upper = Arms.Of(who.Avatar.transform, side);
-                if (upper != null) Arms.Reach(upper, HandAt(r, feet, side, out Vector3 inwards), feet + Vector3.up * 0.4f, inwards, 1f);
-            }
+            var body = who.Avatar.transform;
+            var left = Arms.Of(body, -1);
+            var right = Arms.Of(body, 1);
+            if (left == null || right == null) continue;
+            float share = Mathf.SmoothStep(0f, 1f, r.Grip);
+            Vector3 feet = body.position, a = HandAt(r, feet, -1, out Vector3 leftPalm, 0.88f), b = HandAt(r, feet, 1, out Vector3 rightPalm, 0.88f);
+            Vector3 forward = r.At - feet;
+            forward.y = 0f;
+            Arms.Bow(left, right, (a + b) * 0.5f, forward.normalized, share);
+            Arms.Reach(left, a, feet + Vector3.up * 0.4f, leftPalm, share);
+            Arms.Reach(right, b, feet + Vector3.up * 0.4f, rightPalm, share);
         }
     }
 
-    private static Player? Pusher(Roll r)
+    /// <summary>For the console: how far the hands of another player are from the surface of the ball that player pushes.</summary>
+    internal static string HandsOn(Roll r)
+    {
+        bool mine = r == Ball && _bodyShown;
+        if (!mine && (r.Mine || Time.time - r.Held > 0.35f)) return "";
+        var who = mine ? Player.Local : Pusher(r);
+        if (who == null) return " hands of nobody";
+        var arm = Arms.Of(who.Avatar.transform, 1);
+        return arm == null ? " hands without bones" : FormattableString.Invariant($" hands {(arm.Hand.position - r.At).magnitude - r.Radius:0.00}");
+    }
+
+    internal static Player? Pusher(Roll r)
     {
         var all = Player.PlayerList;
-        for (int i = 0; i < all.Count; i++) if (all[i] != null && all[i].PlayerCode == r.HeldBy) return all[i];
+        for (int i = 0; i < all.Count; i++) if (all[i] != null && all[i].ObjectId == r.HeldBy) return all[i];
         return null;
     }
 
     /// <summary>Where a hand lies on the ball, for somebody who stands behind it.</summary>
-    private static Vector3 HandAt(Roll r, Vector3 feet, int side, out Vector3 inwards)
+    private static Vector3 HandAt(Roll r, Vector3 feet, int side, out Vector3 inwards, float top = 0.62f)
     {
         Vector3 to = r.At - feet;
         float height = to.y;
@@ -272,7 +290,7 @@ internal static class Push
         Vector3 back = -to.normalized, right = Vector3.Cross(Vector3.up, -back);
         // The hands take turns by a little, as if they went on around the ball.
         float turn = Mathf.Sin(_phase * 3.4f + (side > 0 ? 0f : Mathf.PI)) * 0.07f;
-        float up = Mathf.Clamp((1.1f - height + turn) / r.Radius, -0.35f, 0.62f), wide = Mathf.Clamp(0.21f / r.Radius, 0.05f, 0.62f);
+        float up = Mathf.Clamp((1.1f - height + turn) / r.Radius, -0.35f, top), wide = Mathf.Clamp(0.21f / r.Radius, 0.05f, 0.62f);
         Vector3 d = (back * Mathf.Sqrt(Mathf.Max(0.05f, 1f - up * up - wide * wide)) + Vector3.up * up + right * side * wide).normalized;
         inwards = -d;
         return r.At + d * r.Radius * 1.02f;

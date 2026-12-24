@@ -43,6 +43,12 @@ def watch(slot, name, x, z):
     else: print('no picture', name)
 
 
+def hands(slot, who):
+    text = wc(slot, 'balls')
+    far = re.search(r'hands (-?[\d.]+)', text)
+    check(f'the hands of the {who} lie on the ball for the other one', far is not None and abs(float(far[1])) < 0.12, text)
+
+
 def balls(slot):
     text = wc(slot, 'balls')
     found = {int(m[1]): (float(m[2]), tuple(float(m[i]) for i in (3, 4, 5)), int(m[6])) for m in
@@ -72,6 +78,7 @@ def lay(*rolls):
     s1(HOST, 'tp', 38, 1.5, 22)
     time.sleep(1.5)
     wc(HOST, 'face 90 -14')
+    time.sleep(0.7)
     for r, ahead in rolls: wc(HOST, f'roll {r} {ahead}')
     s1(HOST, 'tp', 40, 1.5, 17)
     time.sleep(1)
@@ -112,6 +119,7 @@ wc(CLIENT, 'face 90 -14')
 before = balls(HOST)
 wc(CLIENT, 'walk 45 22 1')
 time.sleep(3)
+hands(HOST, 'client')
 watch(HOST, 'client_pushes', 42, 22)
 time.sleep(6)
 a, b = same('a ball pushed by the client is the same size and place for both', 1)
@@ -130,6 +138,7 @@ wc(HOST, 'face 90 -14')
 wc(HOST, 'roll 0.4 1.5')
 wc(HOST, 'walk 52 53 1')
 time.sleep(3)
+hands(CLIENT, 'host')
 watch(CLIENT, 'host_pushes', 49, 53)
 time.sleep(6)
 same('a ball pushed by the host is the same size and place for both', 1)
