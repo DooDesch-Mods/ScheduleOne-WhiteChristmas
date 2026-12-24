@@ -2,6 +2,16 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.0] - 2026-12-24
+
+### Added
+
+- Snowballs you throw into the snow stay there. Kick one along and it grows, then your hands start pushing it.
+- There is no largest size. The snow you roll up is gone until it snows over again.
+- Roll one ball close to another and the smaller one jumps on top. The third one makes a snowman, with one of six hats.
+- Break balls and snowmen with fists, weapons, explosions or a car. A large ball knocks people over, and nobody gets hurt.
+- Snowmen and large balls stay in your save. `RollingSnowballs` turns all of this off.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

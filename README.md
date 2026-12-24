@@ -6,7 +6,7 @@
 
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
-![Version](https://img.shields.io/badge/version-1.3.0-blue)
+![Version](https://img.shields.io/badge/version-1.4.0-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
@@ -30,6 +30,8 @@
 - You can also sniff it. Leave the yellow snow alone. Or don't.
 
 ## Snowmen
+
+![Three snowmen on the street](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/snowman.jpg)
 
 - Throw a snowball into the snow and it stays there. Walk into it to kick it along, and it grows.
 - Once it reaches your knees, your hands go to it by themselves. Walk, and you push it.
@@ -129,6 +131,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | ![Santa over the town](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/santa.jpg) | ![The New Year show](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/fireworks.jpg) |
 | ![Hyland Point under snow](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/town.jpg) | ![Gifts under the tree](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/gifts.jpg) |
 | ![A snowball in the hand](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/snowball.jpg) | ![The frozen pond by the campfire](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/pond.jpg) |
+| ![Three snowmen on the street](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/snowman.jpg) | ![A giant snowball](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/main/docs/img/giantball.jpg) |
 
 ## Requirements
 
