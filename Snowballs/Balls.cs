@@ -170,6 +170,20 @@ internal static class Balls
                 }
                 return true;
             }
+            var rolled = Rolling.Rolls.On ? Rolling.Rolls.Of(hit.collider) : null;
+            if (rolled != null)
+            {
+                // Snow on snow: it sticks for a moment and gives the ball a push.
+                Burst(point, normal, b.Size, null, b.Yellow);
+                Rolling.Motion.Squeeze(rolled, 0.06f);
+                if (b.Mine) Rolling.Rolls.Nudge(rolled, new Vector3(dir.x, 0f, dir.z) * Mathf.Clamp(0.05f * b.Size / (rolled.Radius * rolled.Radius), 0f, 3f));
+                return true;
+            }
+            if (Stays(b, point, normal))
+            {
+                Lands(b, point, dir);
+                return true;
+            }
             Burst(point, normal, b.Size, hit.collider, b.Yellow);
             return true;
         }
@@ -177,6 +191,22 @@ internal static class Balls
         b.Body.position = b.At;
         b.Body.Rotate(new Vector3(620f, 210f, 90f) * Time.deltaTime, Space.Self);
         return false;
+    }
+
+    // A white ball that a player threw stays whole where it lands in open snow.
+    private static bool Stays(Ball b, Vector3 at, Vector3 normal) =>
+        Rolling.Rolls.On && b.Npc < 0 && !b.Yellow && !b.Coal && normal.y > 0.6f && SnowField.Amount >= 0.3f && Tracks.UnderOpenSky(at);
+
+    private static void Lands(Ball b, Vector3 at, Vector3 dir)
+    {
+        float r = Radius * b.Size;
+        Tracks.Dent(at, 0.12f * b.Size, 0.6f, 0.9f);
+        Effects.Burst("Scoop", at + Vector3.up * 0.05f, Vector3.up + dir * 0.5f, 0.6f);
+        Crumbs.Scatter(at, Vector3.up, 0.5f, false, 0.6f);
+        Sounds.PlayAny("splat", 3, at, 0.5f, 1.3f, 30f);
+        if (!b.Mine) return;
+        var roll = Vector3.ClampMagnitude(new Vector3(b.Velocity.x, 0f, b.Velocity.z) * 0.35f, 5.5f);
+        Rolling.Rolls.Land(at + Vector3.up * r * 1.2f, roll + Vector3.up * Mathf.Clamp(-b.Velocity.y * 0.16f, 0.4f, 1.6f), r);
     }
 
     internal static bool IsHead(NPC npc, Vector3 point)

@@ -99,6 +99,30 @@ for phase in PHASES:
         run('wc hide =WhiteChristmas coat'); time.sleep(3); measure('winter without coats'); run('wc hide =WhiteChristmas coat show')
     elif phase == 'walk':
         walk()
+    elif phase == 'balls':
+        # Same spot and view each time: nothing, balls at rest, a snowman, and a giant ball in the hands.
+        run('wc face 90 -8'); time.sleep(2)
+        for turn in range(2):
+            s1('lean', 'off')
+            run('wc clearballs'); time.sleep(4)
+            measure(f'turn {turn}, no ball', 10)
+            for i in range(20):
+                run(f'wc roll {0.08 + i * 0.03:.2f} {4 + i % 5 * 1.6} 0 {(i // 5 - 1.5) * 2.2}')
+            time.sleep(4)
+            measure(f'turn {turn}, 20 balls at rest', 10)
+            run('wc clearballs'); time.sleep(4)
+            for r, m in ((0.55, 5), (0.4, 6.2)):
+                run(f'wc roll {r} {m}')
+            time.sleep(2.5); run('wc roll 0.29 4'); time.sleep(6)
+            measure(f'turn {turn}, a snowman', 10)
+            run('wc clearballs'); time.sleep(4)
+            run('wc roll 3 4'); time.sleep(1)
+            run('wc walk 110 22 1.6'); time.sleep(2)
+            fresh()
+            say(f'== turn {turn}, pushing a ball of 6 m: frames ' + ' '.join(s1('frames', 7).split()))
+            for command in ('wc cost', 'snitch sections', 'snitch garbage', 'wc balls'):
+                say(run(command))
+            run('wc walk off'); run('wc clearballs'); s1('tp', *SPOT); time.sleep(3); run('wc face 90 -8')
     else:
         say(f'unknown phase {phase}')
 say(run('wc snow'))

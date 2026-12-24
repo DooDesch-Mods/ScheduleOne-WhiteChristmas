@@ -93,6 +93,8 @@
     <EmbeddedResource Include="Assets/sled.bin" LogicalName="WhiteChristmas.sled.bin" />
     <!-- Rendered from the SVG beside it with resvg, 256 px wide. -->
     <EmbeddedResource Include="Assets/sticker-discord.png" LogicalName="WhiteChristmas.sticker-discord.png" />
+    <!-- Rolled snow and what a snowman wears, made by Assets/rolling.py. -->
+    <EmbeddedResource Include="Assets/rolling/*" LogicalName="WhiteChristmas.rolling.%(Filename)" />
     <!-- Sounds, made by Assets/sounds.py; the steps by Assets/steps.py. -->
     <EmbeddedResource Include="Assets/sounds/*.wav" LogicalName="WhiteChristmas.sounds.%(Filename)" />
   </ItemGroup>

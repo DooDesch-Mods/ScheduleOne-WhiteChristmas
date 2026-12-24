@@ -29,6 +29,15 @@
 - Throw one at somebody. Some laugh, some throw back, some run. It does no damage and gives no wanted level.
 - You can also sniff it. Leave the yellow snow alone. Or don't.
 
+## Snowmen
+
+- Throw a snowball into the snow and it stays there. Walk into it to kick it along, and it grows.
+- Once it reaches your knees, your hands go to it by themselves. Walk, and you push it.
+- There is no largest size. The snow you roll up is gone until it snows over again.
+- Roll one ball close to another and the smaller one jumps on top. The third one makes a snowman.
+- Fists, weapons, explosions and cars break balls and snowmen.
+- Large balls and snowmen stay in your save. In co-op everybody sees the same ones, and two people push faster.
+
 ## Christmas
 
 - A huge tree stands in the town centre. Your customers and dealers leave gifts under it overnight.
@@ -104,6 +113,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | `Quests` | `true` | The winter quests. The tree quest needs the gifts |
 | `Ice` | `true` | Frozen water you can walk on |
 | `ShortDays` | `true` | Late sunrise and early sunset |
+| `RollingSnowballs` | `true` | Snowballs stay in the snow and can be rolled. Off: they burst. In co-op everybody sets the same |
 | `YellowSnow` | `true` | You know what it is |
 | `Santa` | `true` | Santa's flights and the bell that calls him. In co-op the host decides |
 | `Fireworks` | `true` | The fireworks in the stores and the New Year show. In co-op the host decides when the show starts |

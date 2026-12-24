@@ -142,6 +142,12 @@ internal static class Tracks
         if (SnowField.Ready) Quad(at, Vector3.forward, radius * 1.4f, radius * 1.4f, Kind.Dent, depth, rim, 0, 0);
     }
 
+    /// <summary>A bare strip, for something wide that rolls; the ends of two strips may overlap.</summary>
+    internal static void Path(Vector3 at, Vector3 dir, float halfWidth, float halfLength, float depth)
+    {
+        if (SnowField.Ready) Quad(at, dir, halfWidth, halfLength, Kind.Tyre, depth, 0.8f, 0f, 0f);
+    }
+
     /// <summary>What the tracks say about a spot: red is pressed down, green the rim around it, both 0..1.</summary>
     internal static Color Pressed(Vector3 at)
     {
