@@ -173,10 +173,11 @@ float WC_Yellow(float2 xz)
 }
 
 // Snow thickness above a layer's surface. It runs out to nothing at every edge, so the sheet is closed there.
-float WC_Thickness(float2 xz, float road, float3 pressed, float layer)
+// drift is WC_Drift at the same spot.
+float WC_Thickness(float2 xz, float road, float3 pressed, float layer, float drift)
 {
     float3 e = WC_Edge(xz);
-    float depth = lerp(_WC_Depth.x, _WC_Depth.y, saturate(road)) * (0.6 + 0.8 * WC_Drift(xz));
+    float depth = lerp(_WC_Depth.x, _WC_Depth.y, saturate(road)) * (0.6 + 0.8 * drift);
     float carried = 0, covered = WC_Covered(xz, layer);
     if (layer < 0.5)
     {
@@ -203,5 +204,7 @@ float WC_Thickness(float2 xz, float road, float3 pressed, float layer)
     float melted = saturate(e.y * 1.25 + WC_Noise(xz * 2.7) * 0.35 * e.y);
     return t * WC_Round(1 - melted) * _WC_Amount;
 }
+
+float WC_Thickness(float2 xz, float road, float3 pressed, float layer) { return WC_Thickness(xz, road, pressed, layer, WC_Drift(xz)); }
 
 #endif

@@ -30,6 +30,11 @@ internal static partial class Sparks
             if (Burns) _effect.Paint.SetFloat("_Intensity", strength);
         }
 
+        internal void Show(int layer)
+        {
+            if (_effect.Body != null) _effect.Body.layer = layer;
+        }
+
         internal void Stop()
         {
             if (Burns) _effect.Until = Time.time;
@@ -40,20 +45,20 @@ internal static partial class Sparks
     {
         Style s = what switch
         {
-            Figure.Sparkler => new(7f, 2.5f, 0.3f, 0.5f, 0.05f, 0.0032f, Pop: 0.5f, Intensity: 6f),
-            Figure.Wheel => new(3f, 1.5f, 0.42f, 0.4f, 0.09f, 0.022f, Intensity: 5f),
+            Figure.Sparkler => new(7f, 2.5f, 0.3f, 0.5f, 0.05f, 0.0032f, Pop: 0.5f, Intensity: 5f),
+            Figure.Wheel => new(2.6f, 3f, 0.55f, 0.4f, 0.12f, 0.028f, Twinkle: 0.3f, Intensity: 5.5f),
             // Every star glows in its place on the figure and drifts off a little.
             _ => new(1f, 1.2f, 1.1f, 0.5f, 0.1f, 0.105f, Mix: 1f, Twinkle: 0.6f, Intensity: 3f),
         };
         Mesh mesh = what switch
         {
-            Figure.Sparkler => Loop("sparkler", 130, 3, _ => Random.onUnitSphere * Random.Range(0.35f, 1f)),
-            Figure.Wheel => Loop("wheel", 150, 4, r => Quaternion.Euler(0f, Random.Range(0, 3) * 120f + r.x * 9f, 0f) * new Vector3(0.35f, 0.05f + 0.1f * r.y, 1f) * Random.Range(0.6f, 1f)),
+            Figure.Sparkler => Loop("sparkler", 240, 3, _ => Random.onUnitSphere * Random.Range(0.35f, 1f)),
+            Figure.Wheel => Loop("wheel", 420, 4, r => Quaternion.Euler(0f, Random.Range(0, 3) * 120f + r.x * 9f, 0f) * new Vector3(0.35f, 0.08f + 0.35f * r.y, 1f) * Random.Range(0.6f, 1f)),
             Figure.DragonBody => Loop("dragon body", 1300, 2, _ => BodyPoint()),
             _ => Loop("dragon wing", 1100, 2, _ => WingPoint()),
         };
         var e = Add(mesh, seconds, at, a, b, s);
-        e.Paint.SetFloat("_Speed", what switch { Figure.Sparkler => 2.6f, Figure.Wheel => 4.6f, _ => 0.5f });
+        e.Paint.SetFloat("_Speed", what switch { Figure.Sparkler => 2.6f, Figure.Wheel => 7.5f, _ => 0.5f });
         if (what is Figure.DragonBody or Figure.DragonWing) e.Paint.SetFloat("_Stay", size);
         e.Paint.SetFloat("_Stop", seconds);
         e.Paint.SetFloat("_Loop", 1f);
@@ -112,10 +117,11 @@ internal static partial class Sparks
     /// <summary>A small burst close by, such as a cracker or a coloured ball. It bangs with the given sound.</summary>
     internal static void Pop(Vector3 at, float radius, Color a, Color b, string? sound, float volume, float range)
     {
-        var s = new Style(3.2f, 5f, 0.8f, 0.4f, 0.12f, 0.012f + 0.012f * radius, Intensity: 6f);
-        var e = Add(Shape(Look.Strobe, 0), s.Life + 0.1f, at, a, b, s);
+        var s = new Style(3.2f, 5f, 0.8f, 0.4f, 0.12f, 0.007f + 0.007f * radius, Intensity: 5f, Ember: 0.45f);
+        var e = Add(Shape(Look.Strobe, 0), s.Life + 0.6f, at, a, b, s);
         e.Paint.SetFloat("_Speed", radius * s.Drag);
-        e.Paint.SetFloat("_Flash", radius * 0.7f);
+        e.Paint.SetFloat("_Flash", radius * 0.9f);
+        e.Paint.SetFloat("_Rays", 1f);
         Shine(at, Color.Lerp(a, Color.white, 0.4f), radius * radius * 2.5f, 0.09f, 10f + radius * 7f);
         Effects.Burst("StepPuff", at, Vector3.up, 0.6f + radius * 0.5f);
         if (sound != null) Hear(at, () => Sounds.Play(sound, at, volume, Random.Range(0.85f, 1.2f), range));
@@ -136,11 +142,9 @@ internal static partial class Sparks
         return Flame.Of(e);
     }
 
-    // Only the flash of the mesh is wanted, so its stars die at once.
     private static Effect Flare(Vector3 at, float radius, Color colour, float strength, float seconds)
     {
-        var e = Add(Shape(Look.Peony, 0), seconds, at, colour, colour, Styles[Look.Peony]);
-        e.Paint.SetFloat("_Life", 0.0001f);
+        var e = Add(Clouds("flare", 0), seconds, at, colour, colour, Styles[Look.Peony]);
         e.Paint.SetFloat("_Flash", radius);
         e.Paint.SetFloat("_Intensity", strength);
         return e;

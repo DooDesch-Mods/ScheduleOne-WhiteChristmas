@@ -1,4 +1,4 @@
-"""Synthesises every sound of the mod into Assets/sounds/*.wav (mono, 16 bit, 32 kHz). Same seed, same files.
+"""Synthesises the sounds of the mod into Assets/sounds/*.wav, except the steps and the voice of Santa (mono, 16 bit, 32 kHz). Same seed, same files.
 usage: python -I Assets/sounds.py"""
 import math
 import pathlib
@@ -184,41 +184,12 @@ def resonate(samples, freq, width):
     return out
 
 
-def ho(rng, seconds, pitch, fall, rough=0.0):
-    """One deep "ho": a breath, then a chest voice with the vowel o."""
-    n = int(seconds * RATE)
-    source, phase = [], 0.0
-    for i in range(n):
-        t = i / n
-        f = pitch * (1 + 0.1 * math.sin(math.pi * min(1, t * 3)) - fall * t) * (1 + rough * rng.uniform(-1, 1))
-        phase = (phase + f / RATE) % 1.0
-        # Air flow through the vocal folds: opens slowly, shuts at once.
-        flow = (phase / 0.6) ** 2 * (1 - phase / 0.6) * 6.75 if phase < 0.6 else 0.0
-        voiced = min(1, max(0, (t - 0.1) / 0.1)) * max(0, 1 - max(0, t - 0.55) / 0.45) ** 1.3
-        breath = math.exp(-((t - 0.07) / 0.07) ** 2) * 0.35 + 0.02 * voiced
-        source.append((flow - 0.33) * voiced + rng.uniform(-1, 1) * breath)
-    out = silence(seconds)
-    for freq, width, gain in ((430, 70, 1.0), (790, 90, 0.75), (2350, 160, 0.16), (3100, 220, 0.08)):
-        add(out, resonate(source, freq, width), 0, gain)
-    add(out, band(source, 60, 260), 0, 0.12)
-    return out
-
-
 def hall(samples, seconds=0.9):
     """Echo off the houses."""
     out = samples + silence(seconds)
     for at, gain in ((0.083, 0.3), (0.137, 0.22), (0.211, 0.17), (0.34, 0.11), (0.52, 0.07)):
         add(out, band(samples, 120, 2200), at, gain)
     return out
-
-
-def laugh(rng, beats, pitch, rough=0.0):
-    s = silence(sum(b[0] for b in beats) + 0.3)
-    t = 0.0
-    for step, length, tone, loud in beats:
-        add(s, ho(rng, length, pitch * tone, 0.16, rough), t, loud)
-        t += step
-    return hall(s)
 
 
 def gallop(rng, seconds, beats):
@@ -317,6 +288,50 @@ def looped(rng, seconds, low, high, spits):
     for i in range(k):
         s[i] = s[i] * (i / k) + s[n + i] * (1 - i / k)
     return s[:n]
+
+
+def burning(rng, seconds, low, high, spits):
+    """A long loop that never burns evenly: it swells, sags and spits in bursts, so nobody hears where it starts again."""
+    s = looped(rng, seconds, low, high, spits)
+    waves = [(rng.randint(2, int(seconds * 3)), rng.uniform(0, 6.28), rng.uniform(0.05, 0.12)) for _ in range(9)]
+    for i in range(len(s)):
+        u = 2 * math.pi * i / len(s)
+        s[i] *= 1 + sum(g * math.sin(k * u + p) for k, p, g in waves)
+    return s
+
+
+def lighter(rng):
+    """The wheel of a lighter, then the flame catches the fuse."""
+    s = silence(0.42)
+    for at, gain in ((0.0, 1.0), (0.035, 0.7), (0.06, 0.5)):
+        add(s, shaped(band(noise(rng, 0.03), 2500, 9000), 0.0003, 0.005), at, gain * 1.6)
+    whoosh_ = band(noise(rng, 0.33), 300, 5200)
+    for i, v in enumerate(whoosh_):
+        t = i / RATE
+        whoosh_[i] = v * min(1, t / 0.03) * math.exp(-t * 9) * 1.5
+    return add(s, whoosh_, 0.09)
+
+
+def thud(rng):
+    """Something lands in the snow: a dull knock and the crunch under it."""
+    s = shaped(band(noise(rng, 0.3), 50, 420), 0.001, 0.05)
+    for i in range(len(s)):
+        t = i / RATE
+        s[i] = s[i] * 2.2 + math.sin(2 * math.pi * 74 * t * (1 - 0.7 * t)) * math.exp(-t * 26)
+    return add(s, shaped(band(noise(rng, 0.2), 700, 3600), 0.002, 0.04), 0.012, 0.8)
+
+
+def launch(rng):
+    """A rocket leaves: a punch, then a jet that tears away upwards."""
+    seconds = 1.9
+    s = shaped(band(noise(rng, seconds), 40, 500), 0.001, 0.12)
+    jet, y = noise(rng, seconds), 0.0
+    for i in range(len(s)):
+        t = i / RATE
+        k = 1 - math.exp(-2 * math.pi * (5200 * math.exp(-t * 1.5) + 500) / RATE)
+        y += k * (jet[i] - y)
+        s[i] = s[i] * 3 + math.sin(2 * math.pi * 62 * t * (1 - 0.3 * t)) * math.exp(-t * 13) * 1.4 + y * 1.1 * min(1, t / 0.02) * math.exp(-t * 2.1)
+    return far(s, 0.5, 0.25)
 
 
 def snap(rng):
@@ -436,10 +451,6 @@ def main():
     save("rustle", rustle(rng), 0.6)
     save("ding", bell(1568, 1.3, CHIME), 0.6)
     save("carol", carol(), 0.6)
-    save("hoho1", laugh(rng, [(0.36, 0.34, 1.12, 0.9), (0.36, 0.34, 1.05, 1.0), (0.6, 0.55, 0.92, 1.0)], 104), 0.9)
-    save("hoho2", laugh(rng, [(0.3, 0.29, 1.0, 0.9), (0.3, 0.29, 1.1, 1.0), (0.3, 0.29, 1.04, 1.0), (0.62, 0.58, 0.88, 0.95)], 98), 0.9)
-    save("oof1", laugh(rng, [(0.34, 0.3, 1.5, 1.0), (0.5, 0.42, 1.18, 0.8)], 118, 0.06), 0.9)
-    save("oof2", laugh(rng, [(0.6, 0.5, 1.62, 1.0)], 112, 0.09), 0.9)
     save("sleigh", gallop(rng, 2.1, 4), 0.6, loops=True)
     save("rip", rip(rng), 0.9)
     for i, pitch in enumerate((62, 54, 70), 1):
@@ -450,8 +461,14 @@ def main():
     save("rocket", rocket(rng), 0.8)
     save("handbell", handbell(rng), 0.7)
     save("mortar", mortar(rng), 0.9)
-    save("fountain", looped(rng, 1.8, 900, 6500, 40), 0.6, loops=True)
-    save("fuse", looped(rng, 1.2, 2200, 8000, 60), 0.5, loops=True)
+    looped(rng, 1.8, 900, 6500, 40)
+    looped(rng, 1.2, 2200, 8000, 60)
+    save("fountain", burning(random.Random(1), 7.0, 900, 6500, 40), 0.6, loops=True)
+    save("fuse", burning(random.Random(2), 5.0, 2200, 8000, 60), 0.5, loops=True)
+    save("sparkler", burning(random.Random(3), 9.0, 2600, 9500, 85), 0.5, loops=True)
+    save("lighter", lighter(random.Random(4)), 0.8)
+    save("thud", thud(random.Random(5)), 0.9)
+    save("launch", launch(random.Random(6)), 0.95)
     save("snap", snap(rng), 0.9)
     save("whirr", whirr(rng, 1.5), 0.6, loops=True)
     save("kaboom", kaboom(rng, 46, 2.6), 0.97)

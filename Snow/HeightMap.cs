@@ -312,7 +312,8 @@ internal sealed class HeightMap
     private static bool IsGround(string name, bool byMaterial, bool road, Vector3 min, Vector3 max, List<(Terrain Terrain, Vector3 At, Vector3 Size)> terrains)
     {
         float y = max.y - min.y, wide = Mathf.Max(max.x - min.x, max.z - min.z);
-        if (road && y < Mathf.Max(1f, wide * 0.35f)) return true;
+        // Steeper than any ramp is a house whose walls are painted like its parking deck.
+        if (road && y < Mathf.Max(1f, wide * 0.3f)) return true;
         string n = name.ToLowerInvariant();
         bool named = byMaterial || GroundWords.Any(n.Contains);
         // Pavements and yards also lie on quays and decks, where the terrain is far below.

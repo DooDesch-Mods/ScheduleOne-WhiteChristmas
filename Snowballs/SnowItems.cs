@@ -71,6 +71,18 @@ internal static class SnowItems
 
     private static ItemInstance? One(bool yellow) => Registry.Instance._GetItem(yellow ? Yellow : White, false)?.GetDefaultInstance(1);
 
+    /// <summary>False when the game does not know the snowball, which has nothing to do with a full inventory.</summary>
+    internal static bool Known(bool yellow)
+    {
+        if (One(yellow) != null) return true;
+        Core.Log.Warning("items: the game does not know the snowball any more, it is registered again");
+        try { Register(); }
+        catch (Exception e) { Core.Log.Error("items: the snowball cannot be registered: " + e); }
+        if (One(yellow) != null) return true;
+        Core.Log.Error("items: no snow can be picked up, the snowball is not registered");
+        return false;
+    }
+
     internal static bool Fits(bool yellow) => One(yellow) is { } ball && Bag.CanItemFitInInventory(ball, 1);
 
     /// <summary>Puts one more ball into the bar and takes that slot into the hand.</summary>

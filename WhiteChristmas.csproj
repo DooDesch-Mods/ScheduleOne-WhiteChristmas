@@ -70,6 +70,8 @@
     <Reference Include="$(Game)/UnityEngine.UI.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.UIModule.dll" Private="false" />
     <Reference Include="$(Game)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.RenderPipelines.Universal.Runtime.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.RenderPipelines.Core.Runtime.dll" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

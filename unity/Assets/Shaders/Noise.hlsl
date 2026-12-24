@@ -17,8 +17,10 @@ float WC_Hash(float2 cell)
 
 float2 WC_Hash2(float2 cell) { return float2(WC_Hash(cell), WC_Hash(cell + float2(4711, 917))); }
 
-// Gradient noise, about -0.7..0.7, without the grid look of value noise.
-float WC_Noise(float2 p)
+// Gradient noise, about -0.7..0.7, without the grid look of value noise. It repeats after WC_NOISE_CELLS cells, which
+// Capture.shader needs to draw it into a texture once. Bed.cs counts the same on the processor.
+#define WC_NOISE_CELLS 128
+float WC_NoiseExact(float2 p)
 {
     float2 i = floor(p), f = p - i;
     float2 u = f * f * f * (f * (f * 6 - 15) + 10);
@@ -26,11 +28,23 @@ float WC_Noise(float2 p)
     [unroll] for (int k = 0; k < 4; k++)
     {
         float2 c = float2(k & 1, k >> 1);
-        float a = WC_Hash(i + c) * 6.2831853;
+        float2 at = i + c;
+        at -= floor(at / WC_NOISE_CELLS) * WC_NOISE_CELLS;
+        float a = WC_Hash(at) * 6.2831853;
         v[k] = dot(float2(cos(a), sin(a)), f - c);
     }
     return lerp(lerp(v[0], v[1], u.x), lerp(v[2], v[3], u.x), u.y);
 }
+
+// The same out of the texture, which is many times cheaper: the snow asks for dozens of values per pixel.
+// Differences over less than a texel (1/16 cell) are too coarse for a normal.
+#ifdef WC_NOISE_COUNTED
+float WC_Noise(float2 p) { return WC_NoiseExact(p); }
+#else
+Texture2D<float> _WC_NoiseMap;
+SamplerState sampler_linear_repeat_wc;
+float WC_Noise(float2 p) { return _WC_NoiseMap.SampleLevel(sampler_linear_repeat_wc, p / WC_NOISE_CELLS, 0); }
+#endif
 
 // What the wind leaves on a car once it has blown off a share (0..1) of the snow: below 0 the spot is bare.
 float WC_Left(float2 p, float share)

@@ -89,6 +89,7 @@ public sealed class Core : MelonMod
         Register("gifts", Gifts.GiftService.Begin, Gifts.GiftService.Tick, null, Gifts.GiftService.End, () => Options.Gifts);
         Register("snow", SnowField.Begin, SnowField.Tick, SnowField.LateTick, SnowField.End);
         Register("days", WinterDays.Begin, null, null, WinterDays.End, () => Options.Days);
+        Register("fog", Mist.Begin, null, Mist.LateTick, Mist.End, () => Options.Fog);
         Register("glare", null, Glare.Tick, null, Glare.End);
         Register("ice", Ice.Begin, null, null, Ice.End, () => Options.Ice);
         Register("firs", Firs.Begin, Firs.Tick, null, Firs.End);
@@ -113,7 +114,7 @@ public sealed class Core : MelonMod
         Register("santa", Santa.SantaNight.Begin, Santa.SantaNight.Tick, null, Santa.SantaNight.End);
         Register("bell", Santa.HandBell.Begin, null, null, null);
         Register("sparks", null, Fireworks.Sparks.Tick, null, Fireworks.Sparks.End, allYear: true);
-        Register("fireworks", Fireworks.Lighting.Begin, Fireworks.Lighting.Tick, null, Fireworks.Lighting.End, allYear: true);
+        Register("fireworks", Fireworks.Lighting.Begin, Fireworks.Lighting.Tick, Fireworks.Lighting.LateTick, Fireworks.Lighting.End, allYear: true);
         Register("firework shop", Fireworks.Shelf.Begin, Fireworks.Shelf.Tick, null, Fireworks.Shelf.End, () => Options.Shop, allYear: true);
         Register("new year", Fireworks.NewYear.Begin, Fireworks.NewYear.Tick, null, Fireworks.NewYear.End);
         Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);

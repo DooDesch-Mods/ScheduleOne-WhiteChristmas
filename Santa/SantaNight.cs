@@ -20,7 +20,7 @@ internal static class SantaNight
         DropNotice = "santa.drop", OpenRequest = "santa.open", Give = "santa.give", Got = "santa.got", OpenedNotice = "santa.opened", Over = "santa.over";
     private const int StartTime = 2200, MorningFrom = 500;
     private const float RoundSeconds = 285f, FirstDrop = 32f, BetweenDrops = 43f, DropRange = 34f, AnswerSeconds = 20f;
-    private const float PassHigh = 12f, Clearance = 7f, SlowSpeed = 11.5f, FastSpeed = 21f;
+    private const float PassHigh = 7.5f, Clearance = 4.5f, SlowSpeed = 11.5f, PassSpeed = 7.5f, FastSpeed = 21f;
     private const int ChuteDrops = 6, TornDrops = 12;
     private const float MostCash = 3000f;
 
@@ -298,13 +298,33 @@ internal static class SantaNight
     private static float Top(Vector3 at) =>
         Physics.SphereCast(new Vector3(at.x, 190f, at.z), 2.5f, Vector3.down, out RaycastHit hit, 260f, LayerMask.GetMask("Default", "Terrain"), QueryTriggerInteraction.Ignore) ? hit.point.y : float.MinValue;
 
-    // Past the player, not over the head: that is the angle at which he can be hit.
+    // Past the player, not over the head: that is the angle at which he can be hit. Roofs on the way lift him out of reach,
+    // so of several directions he takes the one that brings him lowest and into sight.
     private static void Pass(List<Route.Stop> stops, Vector3 at, Vector3 ahead)
     {
-        Vector3 aside = Vector3.Cross(Vector3.up, ahead) * (Random.Range(8f, 14f) * _turn);
-        Then(stops, at - ahead * 45f + aside * 1.3f + Vector3.up * (PassHigh + 6f), FastSpeed);
-        Then(stops, at + aside + Vector3.up * PassHigh, SlowSpeed * 1.25f);
-        Then(stops, at + ahead * 40f + aside * 1.2f + Vector3.up * (PassHigh + 5f), SlowSpeed);
+        float beside = Random.Range(8f, 11f), best = float.MaxValue;
+        List<Route.Stop> way = new();
+        int walls = LayerMask.GetMask("Default", "Terrain");
+        for (int k = 0; k < 14; k++)
+        {
+            float side = k % 2 == 0 ? _turn : -_turn, off = (k / 2 + 1) / 2 * 25f * (k / 2 % 2 == 0 ? 1f : -1f);
+            Vector3 along = Quaternion.Euler(0f, off, 0f) * ahead, aside = Vector3.Cross(Vector3.up, along) * (beside * side);
+            var trial = new List<Route.Stop> { stops[^1] };
+            Then(trial, at - along * 48f + aside * 1.3f + Vector3.up * (PassHigh + 9f), FastSpeed);
+            float cost = Mathf.Abs(off) * 0.03f;
+            foreach (float along1 in new[] { -17f, 0f, 17f })
+            {
+                Then(trial, at + along * along1 + aside + Vector3.up * PassHigh, along1 < 0f ? SlowSpeed * 1.3f : PassSpeed);
+                cost += trial[^1].Y - at.y - PassHigh;
+                if (Physics.Linecast(at + Vector3.up * 1.6f, trial[^1].At, walls, QueryTriggerInteraction.Ignore)) cost += 8f;
+            }
+            Then(trial, at + along * 48f + aside * 1.2f + Vector3.up * (PassHigh + 6f), SlowSpeed);
+            if (cost >= best) continue;
+            best = cost;
+            way = trial;
+        }
+        stops.AddRange(way.Skip(1));
+        Core.Log.Msg(FormattableString.Invariant($"santa: passes {way[3].Y - at.y:0.0} m up and {Vector3.ProjectOnPlane(way[3].At - at, Vector3.up).magnitude:0.0} m to the side"));
     }
 
     private static (Vector3 At, int Peer) Target()

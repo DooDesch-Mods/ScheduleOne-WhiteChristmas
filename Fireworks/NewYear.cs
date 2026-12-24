@@ -187,7 +187,7 @@ internal static class NewYear
             shells++;
             if (at < gone) return;
             if (at - climb >= gone) Sparks.Later(at - climb - gone, () => Sparks.Climb(from, to, climb, Color.Lerp(b, Palette.Gold, 0.5f), whistle, 0.42f));
-            Sparks.Later(at - gone, () => Sparks.Shell(look, to, size, a, b, s.Year));
+            Sparks.Later(at - gone, () => Sparks.Shell(look, to, look == Look.Year ? size : size * 1.2f, a, b, s.Year));
         }
         Vector3 Sky(float wide, float low, float high) => new(Next(r, -wide, wide), Next(r, low, high), Next(r, -wide, wide));
         (Color, Color) Pair() => Palette.Pair(r);
@@ -312,6 +312,17 @@ internal static class NewYear
 #if DEBUG
     internal static void Commands()
     {
+        Debugging.DevConsole.Add("look", "[Peony | Palm | ...] every firework bursts in that shape; without a word any shape", a =>
+        {
+            Palette.Forced = Enum.TryParse<Look>(Debugging.DevConsole.Arg(a, 0), true, out var look) ? look : null;
+            Debugging.DevConsole.Say("shape: " + (Palette.Forced?.ToString() ?? "any"));
+        });
+        Debugging.DevConsole.Add("outside", "shows or hides the own figure as others see it", a =>
+        {
+            HandSparkler.Outside = !HandSparkler.Outside;
+            Player.Local.SetThirdPersonMeshesVisibility(HandSparkler.Outside);
+            Debugging.DevConsole.Say("outside: " + HandSparkler.Outside);
+        });
         Debugging.DevConsole.Add("show", "[now | party | press | clock <yyyy-MM-ddTHH:mm:ss> | off] the big fireworks; no word tells the state", a =>
         {
             switch (Debugging.DevConsole.Arg(a, 0))
@@ -339,7 +350,7 @@ internal static class NewYear
                 Debugging.DevConsole.Number(a, 1, 26f), one, two, ComingYear(Now));
         });
         Debugging.DevConsole.Add("shelf", "[open | buy <item id> <count> | close] [hank | dan] the hardware stores; no word tells what they sell of the fireworks", a => Debugging.DevConsole.Say("shelf: " + Shelf.Try(a)));
-        Debugging.DevConsole.Add("blind", "[up | sober | kinds | pass] who saw the Komodo; looks up, ends the stumbling or lets the two days go by", a => Debugging.DevConsole.Say("blind: " + Shades.Try(Debugging.DevConsole.Arg(a, 0))));
+        Debugging.DevConsole.Add("blind", "[up | sober | kinds | eyes | pass] who saw the Komodo; looks up, ends the stumbling or lets the two days go by", a => Debugging.DevConsole.Say("blind: " + Shades.Try(Debugging.DevConsole.Arg(a, 0))));
         Debugging.DevConsole.Add("lineup", "stands every firework unlit in front of the player", _ => Lighting.LineUp());
         Debugging.DevConsole.Add("light", "sets the firework in the hand down and lights it", _ => { Debugging.DevConsole.Say("in the hand: " + (Lighting.Held ?? "nothing")); Lighting.Use(); });
     }

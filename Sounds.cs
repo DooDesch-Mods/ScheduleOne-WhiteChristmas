@@ -13,22 +13,36 @@ internal static class Sounds
     private static int _next;
 
     /// <summary>Plays one of the numbered variants of a sound at a point; null plays it in the player's head.</summary>
-    internal static void PlayAny(string name, int variants, Vector3? at, float volume = 1f, float pitch = 1f, float range = 28f) =>
-        Play(name + Random.Range(1, variants + 1), at, volume, pitch * Random.Range(0.92f, 1.08f), range);
+    internal static void PlayAny(string name, int variants, Vector3? at, float volume = 1f, float pitch = 1f, float range = 28f, float near = 0f) =>
+        Play(name + Random.Range(1, variants + 1), at, volume, pitch * Random.Range(0.92f, 1.08f), range, near);
 
-    internal static void Play(string name, Vector3? at, float volume = 1f, float pitch = 1f, float range = 28f)
+    /// <summary>Full loudness up to <paramref name="near"/> metres, half of it at twice as far, as the sounds of the game do.
+    /// Beyond the range nothing is played.</summary>
+    internal static void Play(string name, Vector3? at, float volume = 1f, float pitch = 1f, float range = 28f, float near = 0f)
     {
+        if (at is Vector3 there && Beyond(there, range)) return;
         var clip = Clip(name);
         if (clip == null) return;
         var source = Voice();
         source.transform.position = at ?? Vector3.zero;
         source.spatialBlend = at.HasValue ? 1f : 0f;
-        source.maxDistance = range;
+        Reach(source, range, near);
         source.pitch = pitch;
         source.volume = volume * GameVolume();
         source.clip = clip;
         source.Play();
     }
+
+    /// <summary>How a source gets quieter with distance; without a near distance it follows from the range.</summary>
+    internal static void Reach(AudioSource source, float range, float near = 0f)
+    {
+        source.rolloffMode = AudioRolloffMode.Logarithmic;
+        source.minDistance = near > 0f ? near : Mathf.Clamp(range * 0.12f, 2f, 30f);
+        source.maxDistance = range;
+    }
+
+    internal static bool Beyond(Vector3 at, float range) =>
+        PlayerSingleton<PlayerCamera>.InstanceExists && Vector3.Distance(at, PlayerSingleton<PlayerCamera>.Instance.transform.position) > range;
 
     internal static float GameVolume() =>
         Singleton<AudioManager>.InstanceExists ? Singleton<AudioManager>.Instance.GetVolume(EAudioType.FX, true) : 1f;
@@ -44,8 +58,13 @@ internal static class Sounds
         if (Pool.Count >= Voices) { _next = (_next + 1) % Pool.Count; return Pool[_next]; }
         var made = Source("WhiteChristmas voice " + Pool.Count);
         Pool.Add(made);
+        _next = Pool.Count - 1;
         return made;
     }
+
+#if DEBUG
+    internal static AudioSource? Latest => _next < Pool.Count ? Pool[_next] : null;
+#endif
 
     internal static AudioSource Source(string name)
     {
@@ -53,8 +72,7 @@ internal static class Sounds
         var source = go.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.dopplerLevel = 0f;
-        source.rolloffMode = AudioRolloffMode.Linear;
-        source.minDistance = 1.5f;
+        Reach(source, 28f);
         if (Singleton<AudioManager>.InstanceExists) source.outputAudioMixerGroup = Singleton<AudioManager>.Instance.MainGameMixer;
         return source;
     }

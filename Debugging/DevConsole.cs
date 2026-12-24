@@ -58,6 +58,21 @@ internal static class DevConsole
             }
         });
         Add("cost", "what each part cost per frame since the last call", _ => Say("\n" + Core.Cost()));
+        Add("draw", "[shader] [on|off] leaves out what one of the shaders of the mod draws; all means every one", a => Say(Draw(Arg(a, 0), Arg(a, 1) != "off")));
+        Add("bench", "[width] [rounds] draws the view again and again with and without each shader; the fastest round counts", a =>
+            MelonLoader.MelonCoroutines.Start(Bench((int)Number(a, 0, 2560f), (int)Number(a, 1, 25f))));
+        Add("hear", "[seconds] [sound] [metres] [range] [near] how loud the game is, second by second; with a sound only that one, played that far ahead. crunch is a step of somebody else",
+            a => MelonLoader.MelonCoroutines.Start(Hear((int)Number(a, 0, 5f), Arg(a, 1), Number(a, 2, 2f), Number(a, 3, 28f), Number(a, 4, 0f))));
+        Add("steps", "<0..1> loudness of the snow steps", a => Say(Season.SetSteps(Number(a, 0, 1f))));
+        Add("breathe", "everybody around breathes out at once", _ => Say(Festive.Breath.Now()));
+        Add("scale", "<0.5..2> render scale without a frame limit, to load the graphics card", a =>
+        {
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.Cast<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>();
+            urp.renderScale = Number(a, 0, 1f);
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            Say($"render scale {urp.renderScale:0.00} of {Screen.width} x {Screen.height}");
+        });
         Add("old", "[on|off] the costly paths as in 1.1.0", a => { Snow.SnowField.Unthrottled = Arg(a, 0) != "off"; Say($"unthrottled: {Snow.SnowField.Unthrottled}"); });
         Add("storm", "<s> reports a changed building twice a second, as a mod that keeps building does", a =>
             MelonLoader.MelonCoroutines.Start(Storm(Number(a, 0, 10f))));
@@ -111,6 +126,93 @@ internal static class DevConsole
         if (best == null) { Say("no NPC around"); return; }
         Say($"{GameCompat.NpcFullName(best)}, {Mathf.Sqrt(near):0.0} m away at {best.transform.position}");
         then(best);
+    }
+
+    // Read at the listener, so neither the volume of the program nor a recorder has a say in it.
+    private static System.Collections.IEnumerator Hear(int seconds, string sound, float metres, float range, float near)
+    {
+        var muted = new List<AudioSource>();
+        if (sound.Length > 0)
+        {
+            foreach (var source in Object.FindObjectsOfType<AudioSource>(true))
+                if (!source.mute) { source.mute = true; muted.Add(source); }
+            var eye = PlayerSingleton<PlayerCamera>.Instance.transform;
+            Vector3 at = eye.position + eye.forward * metres;
+            var before = Sounds.Latest;
+            if (sound == "crunch") Festive.Steps.Crunch(at, false);
+            else Sounds.Play(sound, at, 1f, 1f, range, near);
+            if (Sounds.Latest != null && (Sounds.Latest != before || Season.StepVolume > 0f)) Sounds.Latest.mute = false;
+        }
+        var heard = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<float>(1024);
+        var said = new List<string>();
+        for (int s = 0; s < seconds; s++)
+        {
+            double sum = 0;
+            int count = 0;
+            for (float end = Time.unscaledTime + 1f; Time.unscaledTime < end;)
+            {
+                AudioListener.GetOutputData(heard, 0);
+                foreach (float v in heard) sum += v * v;
+                count += heard.Length;
+                yield return null;
+            }
+            said.Add(Math.Sqrt(sum / Math.Max(1, count)).ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        foreach (var source in muted) if (source != null) source.mute = false;
+        Say($"heard {seconds}: {string.Join(" ", said)} | listener volume {AudioListener.volume:0.00}, paused {AudioListener.pause}, game volume {Sounds.GameVolume():0.00}");
+    }
+
+    // Other programs on the machine only ever make a round slower, so the fastest one is what the picture costs.
+    private static System.Collections.IEnumerator Bench(int wide, int rounds)
+    {
+        var parts = new[] { "none", "Snow", "SnowEdge", "Coat", "CoatFar", "Fir", "Plant", "Glow", "Flakes", "all" };
+        var best = parts.ToDictionary(p => p, _ => double.MaxValue);
+        var target = new RenderTexture(wide, wide * 9 / 16, 32, RenderTextureFormat.DefaultHDR);
+        var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
+        var cam = PlayerSingleton<PlayerCamera>.Instance.Camera;
+        for (int round = 0; round < rounds; round++)
+        {
+            foreach (string part in parts)
+            {
+                if (part != "none") Draw(part, false);
+                var before = cam.targetTexture;
+                cam.targetTexture = target;
+                try
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var watch = System.Diagnostics.Stopwatch.StartNew();
+                        cam.Render();
+                        // Reading a pixel back waits until the graphics card is done.
+                        RenderTexture.active = target;
+                        pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0, false);
+                        RenderTexture.active = null;
+                        // The first picture also waits for what the game itself had drawn.
+                        if (i > 0) best[part] = Math.Min(best[part], watch.Elapsed.TotalMilliseconds);
+                    }
+                }
+                finally { cam.targetTexture = before; if (part != "none") Draw(part, true); }
+                yield return null;
+            }
+        }
+        Object.Destroy(target);
+        Object.Destroy(pixel);
+        Say($"bench {wide}: {best["none"]:0.00} ms; costs " + string.Join(", ", parts.Skip(1).Select(p => $"{p} {best["none"] - best[p]:0.00}")));
+    }
+
+    private static string Draw(string shader, bool on)
+    {
+        var seen = new Dictionary<string, int>();
+        foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
+        {
+            string name = m.shader == null ? "" : m.shader.name;
+            if (!name.StartsWith("WhiteChristmas/")) continue;
+            name = name["WhiteChristmas/".Length..];
+            seen[name] = seen.GetValueOrDefault(name) + 1;
+            if (shader != "all" && shader != name) continue;
+            foreach (string pass in new[] { "UniversalGBuffer", "UniversalForward", "SRPDefaultUnlit", "ShadowCaster" }) m.SetShaderPassEnabled(pass, on);
+        }
+        return string.Join(", ", seen.Select(p => $"{p.Key} {p.Value}")) + $" | {shader} {(on ? "drawn" : "left out")}";
     }
 
     private static void Help()

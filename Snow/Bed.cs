@@ -56,7 +56,8 @@ internal static class Bed
         float x = Mathf.Floor(p.x), y = Mathf.Floor(p.y), fx = p.x - x, fy = p.y - y;
         float Corner(int i, int j)
         {
-            float a = Hash(x + i, y + j) * 6.2831853f;
+            // The noise of the shaders repeats after 128 cells.
+            float a = Hash((int)(x + i) & 127, (int)(y + j) & 127) * 6.2831853f;
             return Mathf.Cos(a) * (fx - i) + Mathf.Sin(a) * (fy - j);
         }
         static float Ease(float f) => f * f * f * (f * (f * 6f - 15f) + 10f);

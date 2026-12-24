@@ -34,10 +34,16 @@ internal static class Steps
         try
         {
             if (CameraDistance(at) > HearRange * HearRange || !Tracks.UnderOpenSky(at)) return;
-            Sounds.PlayAny("crunch", 8, at, local ? 0.35f : 0.5f, 1f, HearRange);
+            Crunch(at, local);
             Puffs.Play(at + Vector3.up * 0.03f, Vector3.up, local ? 0.55f : 0.7f);
         }
         catch (Exception e) { Fail("step", e); }
+    }
+
+    internal static void Crunch(Vector3 at, bool local)
+    {
+        float loud = Season.StepVolume;
+        if (loud > 0f) Sounds.PlayAny("crunch", 8, at, (local ? 0.35f : 0.2f) * loud, 1f, HearRange, near: 2f);
     }
 
     // Called for every tyre in every frame, so sprays are spaced out by place and time.

@@ -77,9 +77,14 @@ public static partial class BuildChristmasBundle
                 // A thin tail of powder shows the way the ball took.
                 Along(Burst(Child(root), soft, 0, 0.25f, 0.55f, 0f, 0.15f, 0.09f, 0.17f, A(snow, 0.42f), 0.02f, Ball(0.015f), 1.8f), 9f);
             }));
-            // One breath in the cold.
+            // One breath in the cold: blown out for half a second, then it swells and drifts up.
+            var mist = Mat("PuffBreath", "WhiteChristmas/Puff", m => { m.SetFloat("_Hard", 0f); m.SetFloat("_Lift", 0.2f); });
             assets.Add(Prefab("Breath", root =>
-                Burst(root, soft, 5, 0.7f, 1.3f, 0.25f, 0.55f, 0.04f, 0.09f, A(snow, 0.22f), -0.03f, Cone(10f, 0.01f), 4f)));
+            {
+                var ps = Burst(root, mist, 0, 1f, 1.9f, 0.55f, 1.15f, 0.16f, 0.34f, A(snow, 0.42f), -0.02f, Cone(9f, 0.01f), 4.5f);
+                var e = ps.emission; e.rateOverTime = 26;
+                var m = ps.main; m.duration = 0.55f; m.playOnAwake = true;
+            }));
             // A gift being opened.
             assets.Add(Prefab("GiftBurst", root =>
             {

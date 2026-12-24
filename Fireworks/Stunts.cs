@@ -30,7 +30,7 @@ internal static class Stunts
         }
     }
 
-    private static void Run(float seconds, Action<float> eachFrame)
+    internal static void Run(float seconds, Action<float> eachFrame)
     {
         float born = Time.time;
         Acts.Add(() =>
@@ -54,31 +54,34 @@ internal static class Stunts
         if (near > 0f) PlayerSingleton<PlayerCamera>.Instance.StartCameraShake(most * near, seconds);
     }
 
-    // ---- small ones ----
-
-    /// <summary>Burns in the hand of whoever lit it; the local player holds a model whose tip is known.</summary>
-    internal static void Sparkler(bool mine, Player? by, float seconds, Func<float, Vector3?> tip)
+    /// <summary>The case is pushed into the snow by a shot and springs back.</summary>
+    internal static void Kick(GameObject body, float deep)
     {
-        Vector3 At(float t)
+        if (body == null) return;
+        var parts = new List<(Transform Part, Vector3 Home)>();
+        // The parts move and not the body, so that kicks that overlap do not add up.
+        foreach (var part in body.GetComponentsInChildren<MeshRenderer>())
+            if (part.transform != body.transform && !part.name.EndsWith("-ground")) parts.Add((part.transform, Rest(part.transform)));
+        const float seconds = 0.2f;
+        Run(seconds + 0.05f, t =>
         {
-            if (mine && tip(t / seconds) is Vector3 seen) return seen;
-            if (by == null) return Vector3.down * 500f;
-            var body = by.transform;
-            return by.PlayerBasePosition + Vector3.up * 1.4f + body.forward * 0.5f + body.right * 0.3f;
-        }
-        var flame = Sparks.Burning(Figure.Sparkler, At(0f), seconds, new Color(1f, 0.86f, 0.55f), Palette.Gold);
-        float nextLight = 0f, nextHiss = 0f;
-        Run(seconds, t =>
-        {
-            // Put away before it burnt down.
-            if (mine && tip(0f) == null) { flame.Move(Vector3.down * 500f, Quaternion.identity); return; }
-            Vector3 at = At(t);
-            flame.Move(at, Quaternion.identity);
-            if (t >= nextLight) { nextLight = t + 0.07f; Sparks.Shine(at, Palette.Gold, Random.Range(0.35f, 0.7f), 0.12f, 9f); }
-            if (t >= nextHiss) { nextHiss = t + 1.1f; Sounds.Play("fuse", mine ? null : at, 0.35f, 1.25f, 14f); }
+            float q = Mathf.Clamp01(t / seconds), down = deep * Mathf.Sin(q * Mathf.PI) * (1f - q);
+            foreach (var (part, rest) in parts) if (part != null) part.position = part.parent.TransformPoint(rest) + Vector3.down * down;
         });
-        if (by != null) for (float t = 3f; t < seconds; t += 8f) Sparks.Later(t, () => { if (by != null) Onlookers.Awe(by.PlayerBasePosition, 1, 12f); });
+        Sparks.Later(seconds + 0.06f, () => { foreach (var (part, rest) in parts) if (part != null) part.localPosition = rest; });
     }
+
+    private static readonly Dictionary<int, Vector3> Rests = new();
+
+    // Where a part belongs, also while it still springs back from the shot before.
+    private static Vector3 Rest(Transform part)
+    {
+        int id = part.GetInstanceID();
+        if (!Rests.TryGetValue(id, out var rest)) Rests[id] = rest = part.localPosition;
+        return rest;
+    }
+
+    // ---- small ones ----
 
     internal static float Cracker(GameObject body, Vector3 at, bool road, float fuse, System.Random r)
     {
@@ -93,7 +96,7 @@ internal static class Stunts
             bool last = i == bangs - 1;
             Sparks.Later(t, () =>
             {
-                Sparks.Pop(start + Vector3.up * 0.1f, last ? 1.6f : 0.8f, one, two, "snap", last ? 1f : 0.75f, 90f);
+                Sparks.Pop(start + Vector3.up * 0.1f, last ? 2.6f : 1.2f, one, two, "snap", last ? 1f : 0.75f, 90f);
                 Tracks.Dent(start, 0.09f, 0.7f, 0.3f);
                 Shake(start, 0.12f, 0.08f, 8f);
                 if (last) Hide(body);
@@ -121,7 +124,7 @@ internal static class Stunts
         {
             var first = Sparks.Burning(Figure.Wheel, at, seconds * 0.5f, Color.Lerp(a, Color.white, 0.2f), b);
             Sparks.Flame? second = null;
-            float nextLight = 0f;
+            float nextLight = 0f, nextPop = 0.9f;
             Vector3 now = at;
             Run(seconds, t =>
             {
@@ -133,19 +136,26 @@ internal static class Stunts
                 (second ?? first).Move(now, spin);
                 if (second != null) first.Stop();
                 if (body != null) body.transform.SetPositionAndRotation(now, spin);
+                if (t >= nextPop)
+                {
+                    // It spits out little stars, faster and faster.
+                    nextPop = t + Mathf.Lerp(0.8f, 0.22f, q);
+                    Vector3 off = Random.insideUnitSphere * 0.7f;
+                    Sparks.Pop(now + new Vector3(off.x, 0.7f + Mathf.Abs(off.y), off.z), 1.3f, second != null ? c : a, second != null ? d : b, "bang1", 0.16f, 60f);
+                }
                 if (t < nextLight) return;
                 nextLight = t + 0.08f;
                 Sparks.Shine(now + Vector3.up * 0.4f, second != null ? c : a, Random.Range(0.7f, 1.3f), 0.12f, 13f);
                 Tracks.Dent(now, 0.1f, 0.5f, 0.2f);
             });
             Sparks.Hiss("whirr", at, seconds, 0.8f, 45f);
-            Sparks.Later(seconds, () => { Hide(body); Sparks.Pop(now + Vector3.up * 0.1f, 2f, d, c, "snap", 0.9f, 90f); });
+            Sparks.Later(seconds, () => { Hide(body); Sparks.Blast(now, 0.6f, d); Sparks.Shell(Look.Crackle, now + Vector3.up * 3f, 6f, d, c); });
             Sparks.Later(2f, () => Onlookers.Awe(at, 1, 20f));
         });
         return fuse + seconds + 0.5f;
     }
 
-    internal static float Candle(Vector3 from, float fuse, System.Random r)
+    internal static float Candle(GameObject body, Vector3 from, float fuse, System.Random r)
     {
         const int balls = 10;
         float t = fuse;
@@ -156,8 +166,8 @@ internal static class Stunts
             bool last = i == balls - 1;
             Vector3 to = from + new Vector3(Next(r, -2.5f, 2.5f), Next(r, 17f, 23f) + (last ? 6f : 0f), Next(r, -2.5f, 2.5f));
             float climb = Next(r, 0.75f, 0.95f);
-            Sparks.Later(t, () => { Sparks.Climb(from, to, climb, a, last, 0.24f); Sparks.Shine(from + Vector3.up, a, 3f, 0.15f, 16f); Effects.Burst("StepPuff", from, Vector3.up, 0.9f); });
-            Sparks.Later(t + climb, () => { if (last) Sparks.Shell(Look.Crackle, to, 11f, a, b); else Sparks.Pop(to, 3.6f, a, b, "bang1", 0.35f, 260f); });
+            Sparks.Later(t, () => { Sparks.Climb(from, to, climb, a, last, 0.24f); Sparks.Blast(from, last ? 0.5f : 0.2f, a); Kick(body, 0.05f); });
+            Sparks.Later(t + climb, () => { if (last) { Sparks.Shell(Look.Willow, to, 17f, Palette.Gold, Palette.Gold, 0, 0f, true); Sparks.Shell(Look.Crackle, to, 15f, a, b); } else Sparks.Pop(to, 8f, a, b, "bang1", 0.45f, 260f); });
             if (i % 4 == 2) Sparks.Later(t, () => Onlookers.Awe(from, 1));
             t += 1.15f;
         }
@@ -167,7 +177,7 @@ internal static class Stunts
     // ---- the big crate ----
 
     /// <summary>A hundred shots in five acts, one bigger than the other.</summary>
-    internal static float Crate(Vector3 from, Quaternion turn, float fuse, System.Random r)
+    internal static float Crate(GameObject body, Vector3 from, Quaternion turn, float fuse, System.Random r)
     {
         float t = fuse;
         int tube = 0;
@@ -175,9 +185,10 @@ internal static class Stunts
         {
             Vector3 mouth = from + turn * new Vector3((tube % 10 - 4.5f) * 0.064f, 0f, (tube / 10 % 10 - 4.5f) * 0.064f);
             tube++;
+            size *= 1.25f;
             Vector3 to = from + turn * new Vector3(side, high, deep);
             float climb = 0.75f + high * 0.0085f;
-            Sparks.Later(at, () => { Sparks.Climb(mouth, to, climb, Color.Lerp(b, Palette.Gold, 0.4f), whistle, 0.24f); Effects.Burst("StepPuff", mouth, Vector3.up, 1.7f); Shake(from, 0.1f, 0.08f, 14f); });
+            Sparks.Later(at, () => { Sparks.Climb(mouth, to, climb, Color.Lerp(b, Palette.Gold, 0.4f), whistle, 0.24f); Sparks.Blast(mouth, 0.28f, Color.Lerp(b, Palette.Gold, 0.5f)); Kick(body, 0.05f); });
             Sparks.Later(at + climb, () => Sparks.Shell(look, to, size, a, b, 0, light));
         }
 
@@ -234,8 +245,8 @@ internal static class Stunts
             Vector3 aside = Quaternion.Euler(0f, Next(r, 0f, 360f), 0f) * Vector3.forward;
             float nextPiece = 0f, last = 0f;
             bool over = false;
-            Effects.Burst("BallBurst", at, Vector3.up, 1.6f);
-            Sounds.Play("rocket", at, 0.8f, 0.8f, 200f);
+            Sparks.Blast(at, 0.9f, Palette.Gold);
+            Sounds.Play("launch", at, 0.9f, 0.9f, 200f);
             Run(top + chase + 0.1f, t =>
             {
                 if (over) return;
@@ -290,7 +301,7 @@ internal static class Stunts
             Sparks.Pop(mid, 4.5f, Color.white, Palette.Gold, "kaboom", 1f, 900f);
             Sparks.Shine(mid + Vector3.up * 2f, new Color(1f, 0.9f, 0.7f), 420f, 0.35f, 130f);
             Sparks.Glow(mid, 26f, new Color(1f, 0.8f, 0.5f), 5f, 0.6f);
-            Effects.Burst("BallBurst", at, Vector3.up, 4f);
+            Sparks.Blast(at, 5f, Palette.Gold);
             Effects.Burst("ShellSmoke", at + Vector3.up * 1.5f, Vector3.up, 0.6f, 7f);
             Tracks.Dent(at, 2.6f, 1f, 1f);
             Shake(at, 1.6f, 0.7f, 60f);
@@ -331,7 +342,7 @@ internal static class Stunts
             Sparks.Pop(mid, 5f, Color.white, Palette.Gold, "kaboom", 0.9f, 900f);
             Sparks.Shine(mid + Vector3.up * 3f, Palette.Gold, 520f, 0.8f, 150f);
             Sparks.Glow(mid, 40f, Palette.Gold, 4f, 1.4f);
-            Effects.Burst("BallBurst", at, Vector3.up, 4f);
+            Sparks.Blast(at, 5f, Palette.Gold);
             Tracks.Dent(at, 2.8f, 1f, 1f);
             Shake(at, 1.3f, 0.8f, 70f);
             if (Vector3.Distance(Eyes, at) < 25f) Feedback.Flash(0.6f, 0.9f);
@@ -365,14 +376,16 @@ internal static class Stunts
         Sparks.Later(fuse, () =>
         {
             Hide(body);
-            Effects.Burst("BallBurst", at, Vector3.up, 1.6f);
+            Sparks.Blast(at, 1.5f, Palette.Green);
+            Sounds.Play("launch", at, 1f, 0.85f, 260f);
             // Whoever stayed right next to it gets the soot.
             if (Vector3.Distance(Eyes, at) < 3.5f) Feedback.Soot(10, 0.5f);
             Sparks.Climb(at + Vector3.up * 0.3f, Point(0), climb, Palette.Green, true, 0.34f);
         });
         Sparks.Later(fuse + climb, () =>
         {
-            Sparks.Shell(Look.Peony, Point(0), 20f, Palette.Green, Palette.Gold);
+            Sparks.Shell(Look.Peony, Point(0), 30f, Palette.Green, Palette.Gold);
+            Sparks.Shell(Look.Willow, Point(0), 26f, Palette.Gold, Palette.Gold, 0, 0f, true);
             var trunk = Sparks.Burning(Figure.DragonBody, Point(0), flight, skin, belly, size);
             var right = Sparks.Burning(Figure.DragonWing, Point(0), flight, skin, Palette.Red, size);
             var left = Sparks.Burning(Figure.DragonWing, Point(0), flight, skin, Palette.Red, size);
@@ -414,8 +427,8 @@ internal static class Stunts
         {
             Vector3 end = Way(flight);
             Sounds.Play("roar", end, 0.7f, 1.2f, 420f);
-            Sparks.Shell(Look.Willow, end, 36f, Palette.Gold, Palette.Red, 0, 0.35f);
-            Sparks.Shell(Look.Twin, end, 24f, Palette.Red, Palette.Gold, 0, 0.35f);
+            Sparks.Shell(Look.Willow, end, 42f, Palette.Gold, Palette.Red, 0, 0.35f);
+            Sparks.Shell(Look.Twin, end, 32f, Palette.Red, Palette.Gold, 0, 0.35f);
             Onlookers.Awe(at, 3, 70f);
         });
         return fuse + 0.6f;
@@ -432,9 +445,7 @@ internal static class Stunts
         {
             Hide(body, "box", "barrel", "hoop", "sash", Wares.Komodo + "-ground");
             Sounds.Play("kaboom", mouth, 0.8f, 1.5f, 500f);
-            Effects.Burst("BallBurst", mouth, Vector3.up, 3.5f);
-            Effects.Burst("ShellSmoke", mouth + Vector3.up, Vector3.up, 0.5f, 7f);
-            Sparks.Shine(mouth + Vector3.up, Palette.Gold, 90f, 0.3f, 60f);
+            Sparks.Blast(mouth, 6f, Palette.Gold);
             Tracks.Dent(at, 1.4f, 0.9f, 1f);
             Shake(at, 1f, 0.4f, 40f);
             Sparks.Climb(mouth, high, climb, Palette.Gold, false, 0.7f);
@@ -449,13 +460,15 @@ internal static class Stunts
             float looks = Vector3.Angle(PlayerSingleton<PlayerCamera>.Instance.transform.forward, way);
             // Whoever looked at it sees nothing for a while.
             bool blinded = open && looks < 65f;
-            Feedback.Flash(blinded ? 1f : open ? 0.8f : 0.35f, blinded ? 4.2f : 1.8f);
+            // White for a blink only, so that the burst itself is seen; what it does to the eyes comes after.
+            Feedback.Flash(blinded ? 1f : open ? 0.7f : 0.3f, blinded ? 0.75f : 0.5f);
+            if (open) Trip.Start(blinded ? 1f : 0.55f, blinded ? 21f : 12f);
             if (blinded)
             {
                 Sounds.Play("ringing", null, 0.4f);
                 Vector3 spot = PlayerSingleton<PlayerCamera>.Instance.Camera.WorldToViewportPoint(high);
                 // Whoever looked past it has the spot at the edge of the view, not outside.
-                Feedback.Afterimage(new Vector2(Mathf.Clamp(spot.x, 0.12f, 0.88f), Mathf.Clamp(spot.y, 0.15f, 0.85f)), 20f);
+                Feedback.Afterimage(new Vector2(Mathf.Clamp(spot.x, 0.12f, 0.88f), Mathf.Clamp(spot.y, 0.15f, 0.85f)), 12f);
                 Sparks.Later(5f, () => Feedback.Say(L10n.T("Two days, according to the box"), Palette.Gold));
             }
             Daylight(high, day);
@@ -550,6 +563,7 @@ internal static class Stunts
     internal static void End()
     {
         Acts.Clear();
+        Rests.Clear();
         PutOut();
         Unhush();
     }

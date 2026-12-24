@@ -92,7 +92,10 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 | `Winter` | `Auto` | `On` is winter all year, `Off` is never |
 | `SnowDepth` | `1` | `0.5` is half as deep, `2` is the most |
 | `Snowfall` | `1` | Share of the falling flakes, `0` to `1` |
+| `StepVolume` | `1` | Loudness of the steps in the snow, yours and those of others, `0` is off |
 | `SnowballKey` | `G` | Key to pick up snow |
+| `Christmas` | `true` | Off: only the winter stays. Tree, gifts, fairy lights, Santa, hats and music are gone |
+| `WinterFog` | `false` | Fog over the town, sometimes thicker and sometimes thinner |
 | `ChristmasTree` | `true` | The big tree on the town square |
 | `Gifts` | `true` | Gifts under the tree, needs the tree. In co-op the host decides |
 | `FairyLights` | `true` | Strings of lights on poles and roofs |

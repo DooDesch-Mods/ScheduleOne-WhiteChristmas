@@ -49,7 +49,7 @@ internal static class Hats
 
     internal static void Tick()
     {
-        if (!_wanted!.Value)
+        if (!_wanted!.Value || !Options.Christmas)
         {
             if (All.Count > 0) Undress();
             return;

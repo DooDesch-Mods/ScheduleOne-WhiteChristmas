@@ -52,7 +52,26 @@ internal static class Bundle
         _tried = true;
         Load("WhiteChristmas.bundle");
         Load("WhiteChristmas.santafx");
+        try { DrawNoise(); }
+        catch (Exception e) { Core.Log.Error("bundle: the noise could not be drawn, snow and smoke stay flat: " + e); }
         Core.Log.Msg($"bundle: {Shaders.Count} shaders ({string.Join(", ", Shaders.Keys)}), {Prefabs.Count} effects ({string.Join(", ", Prefabs.Keys)})");
+    }
+
+    private static RenderTexture? _noise;
+
+    // The noise every shader of the mod reads, drawn once.
+    private static void DrawNoise()
+    {
+        _noise = Snow.HeightMap.Make("noise", 2048, 0, FilterMode.Bilinear, RenderTextureFormat.RHalf);
+        _noise.wrapMode = TextureWrapMode.Repeat;
+        var mat = Material("Hidden/WhiteChristmas/Capture");
+        Snow.HeightMap.Run("noise", cmd =>
+        {
+            cmd.SetRenderTarget(new UnityEngine.Rendering.RenderTargetIdentifier(_noise));
+            cmd.DrawMesh(Snow.Shapes.FullScreen, Matrix4x4.identity, mat, 0, 5);
+        });
+        Object.Destroy(mat);
+        UnityEngine.Shader.SetGlobalTexture("_WC_NoiseMap", _noise);
     }
 
     private static void Load(string resource)
