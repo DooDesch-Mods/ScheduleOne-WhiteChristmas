@@ -36,6 +36,13 @@ def picture(slot, name):
     else: print('no picture', name)
 
 
+def watch(slot, name, x, z):
+    """Six views around a pushing player, from the game of the other one."""
+    files = re.findall(r'[A-Z]:[^"\n]+?\.png', s1(slot, 'cam', 'rig', '--target', x, 1, z, '--radius', 3, '--hud', 'hide').replace('\\\\', '\\'))
+    if files: shutil.copy(files[-1], ROOT / 'shots' / f'coop_{name}.png')
+    else: print('no picture', name)
+
+
 def balls(slot):
     text = wc(slot, 'balls')
     found = {int(m[1]): (float(m[2]), tuple(float(m[i]) for i in (3, 4, 5)), int(m[6])) for m in
@@ -53,6 +60,25 @@ def same(name, count=None, men=None):
     return a, b
 
 
+def enter():
+    """Somebody who joins for the first time stands in the character creator, where hands and camera are not theirs."""
+    p = subprocess.run([sys.executable, str(S1.parent.parent / 'session' / 'skip-creator.py'), CLIENT, '30' if 'late' in sys.argv else '150'], capture_output=True, text=True, encoding='utf8', errors='replace')
+    print((p.stdout + p.stderr).strip().splitlines()[-1], flush=True)
+    time.sleep(3)
+
+
+def lay(*rolls):
+    """Only the host makes balls out of nothing: it lays them where the client is going to push, then steps aside."""
+    s1(HOST, 'tp', 38, 1.5, 22)
+    time.sleep(1.5)
+    wc(HOST, 'face 90 -14')
+    for r, ahead in rolls: wc(HOST, f'roll {r} {ahead}')
+    s1(HOST, 'tp', 40, 1.5, 17)
+    time.sleep(1)
+    wc(HOST, 'face 0 -8')
+
+
+enter()
 if 'late' in sys.argv:
     same('somebody who joins later gets the balls and the snowman', 4, (1, 1))
     s1(CLIENT, 'tp', 38, 1.5, 22)
@@ -65,8 +91,9 @@ if 'late' in sys.argv:
 for slot in (HOST, CLIENT): wc(slot, 'winter on')
 s1(HOST, 'time', 1200)
 s1(HOST, 'tp', 38, 1.5, 19)
-s1(CLIENT, 'tp', 38, 1.5, 22)
 time.sleep(25)
+s1(CLIENT, 'tp', 38, 1.5, 22)
+time.sleep(2)
 wc(HOST, 'clearballs')
 wc(CLIENT, 'face 90 -14')
 wc(HOST, 'face 45 -8')
@@ -78,19 +105,15 @@ wc(HOST, 'clearballs')
 time.sleep(1)
 
 # The client pushes a ball of the host; the host sees it roll and grow.
-s1(HOST, 'tp', 40, 1.5, 19)
-wc(HOST, 'face 0 -10')
+lay((0.4, 1.5))
 s1(CLIENT, 'tp', 38, 1.5, 22)
 time.sleep(1.5)
 wc(CLIENT, 'face 90 -14')
-wc(CLIENT, 'roll 0.4 1.3')
-time.sleep(1)
 before = balls(HOST)
-wc(CLIENT, 'walk 45 22 2')
-time.sleep(0.8)
-picture(HOST, 'client_pushes')
-picture(CLIENT, 'pushing')
-time.sleep(5)
+wc(CLIENT, 'walk 45 22 1')
+time.sleep(3)
+watch(HOST, 'client_pushes', 42, 22)
+time.sleep(6)
 a, b = same('a ball pushed by the client is the same size and place for both', 1)
 r0, r1 = (next(iter(x[0].values()), (0, 0, 0))[0] for x in (before, a))
 check('it grew for the host, too', r1 > r0 + 0.03, f'radius {r0} to {r1}')
@@ -99,19 +122,36 @@ wc(CLIENT, 'smash 9999')
 time.sleep(2)
 same('a blow by the client breaks it for both', 0)
 
+# The other way round, on a street, because the snow here is rolled up already.
+s1(HOST, 'tp', 45, 1.5, 53)
+s1(CLIENT, 'tp', 47, 1.5, 56.5)
+time.sleep(4)
+wc(HOST, 'face 90 -14')
+wc(HOST, 'roll 0.4 1.5')
+wc(HOST, 'walk 52 53 1')
+time.sleep(3)
+watch(CLIENT, 'host_pushes', 49, 53)
+time.sleep(6)
+same('a ball pushed by the host is the same size and place for both', 1)
+
 wc(HOST, 'clearballs')
+s1(CLIENT, 'tp', 38, 1.5, 24)
+lay((0.55, 6.4), (0.42, 1.5))
 s1(CLIENT, 'tp', 38, 1.5, 22)
 time.sleep(1.5)
 wc(CLIENT, 'face 90 -14')
-for r, m in ((0.5, 5.0), (0.38, 6.1)): wc(CLIENT, f'roll {r} {m}')
-time.sleep(4)
-wc(CLIENT, 'roll 0.27 4')
-wc(CLIENT, 'walk 40 22 2')
+wc(CLIENT, 'walk 42.2 22 2.4')
+time.sleep(5)
+same('the client pushes one ball onto the other', 2, (1, 0))
+# The third one comes from the host, thrown between the client and the pair.
+s1(CLIENT, 'tp', 38, 1.5, 22)
+lay((0.3, 2.0))
+wc(CLIENT, 'walk 43 22 2')
 time.sleep(9)
 same('three balls of the client make a snowman for both', 3, (1, 1))
 picture(CLIENT, 'man_client')
 picture(HOST, 'man_host')
-wc(HOST, 'roll 0.6 3 0 -3')
+wc(HOST, 'roll 0.6 1.5')
 time.sleep(2)
 same('a snowman and a ball are there for the late join', 4, (1, 1))
 for slot in (HOST, CLIENT):

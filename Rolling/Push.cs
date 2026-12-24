@@ -245,7 +245,7 @@ internal static class Push
             if (r.Man != null || r.Radius < Rolls.Hands) continue;
             bool mine = r == Ball;
             if (mine ? !_bodyShown : r.Mine || Time.time - r.Held > 0.35f) continue;
-            var who = mine ? Player.Local : Balls.PlayerOf(r.Owner);
+            var who = mine ? Player.Local : Pusher(r);
             if (who == null || who.Avatar == null) continue;
             Vector3 feet = who.Avatar.transform.position;
             for (int side = -1; side <= 1; side += 2)
@@ -254,6 +254,13 @@ internal static class Push
                 if (upper != null) Arms.Reach(upper, HandAt(r, feet, side, out Vector3 inwards), feet + Vector3.up * 0.4f, inwards, 1f);
             }
         }
+    }
+
+    private static Player? Pusher(Roll r)
+    {
+        var all = Player.PlayerList;
+        for (int i = 0; i < all.Count; i++) if (all[i] != null && all[i].PlayerCode == r.HeldBy) return all[i];
+        return null;
     }
 
     /// <summary>Where a hand lies on the ball, for somebody who stands behind it.</summary>

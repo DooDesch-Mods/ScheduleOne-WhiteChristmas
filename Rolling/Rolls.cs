@@ -24,6 +24,8 @@ internal sealed class Roll
     internal bool Handled;
     /// <summary>When its owner last had the hands on it.</summary>
     internal float Held = -10f, Helped = -10f;
+    /// <summary>PlayerCode of whoever pushes it on another machine. A client does not know the connections of the others.</summary>
+    internal string HeldBy = "";
     /// <summary>Metres since the last stamp, look at the sky and puff.</summary>
     internal float SinceStamp, SinceSky = 9f, Rested;
     internal Vector3 Stamped, Lay = Vector3.up;
@@ -63,7 +65,7 @@ internal static class Rolls
     private sealed class Claim { public int Id, Peer; }
     private sealed class Help { public int Id; public float X, Z; }
     internal sealed class Blow { public int Id; public float Damage, X, Y, Z, Dx, Dy, Dz, R; public string By; }
-    private sealed class Moves { public int Peer; public List<BallState> Balls = new(); public int Held = -1; }
+    private sealed class Moves { public int Peer; public List<BallState> Balls = new(); public int Held = -1; public string Who = ""; }
     internal sealed class Everything { public int Peer = -1; public List<BallState> Balls = new(); public List<Snowman.ManState> Men = new(); }
 
     private const string New = "roll.new", Ball = "roll.ball", Move = "roll.move", Ask = "roll.claim", Given = "roll.owner", Helping = "roll.help",
@@ -243,7 +245,7 @@ internal static class Rolls
             r.Handled |= s.Handled;
             r.Awake = true;
             r.Rested = s.Rest ? 1f : 0f;
-            if (s.Id == m.Held) r.Held = Time.time;
+            if (s.Id == m.Held) { r.Held = Time.time; r.HeldBy = m.Who; }
         }
     }
 
@@ -255,7 +257,7 @@ internal static class Rolls
         foreach (var r in Known.Values)
         {
             if (!r.Mine || !r.Awake || r.Man != null) continue;
-            m ??= new Moves { Held = Push.Ball?.Id ?? -1 };
+            m ??= new Moves { Held = Push.Ball?.Id ?? -1, Who = Player.Local.PlayerCode };
             m.Balls.Add(State(r));
         }
         // Alone there is nobody to tell.

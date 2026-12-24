@@ -250,6 +250,7 @@ internal static class Motion
         if (r.SinceSky > 0.35f) { r.SinceSky = 0f; r.OnSnow = SnowField.Amount >= 0.3f && Open(r); }
         if (r.OnSnow && r.Grounded) Scrape(r);
         if (r.Rested <= 0f || off.sqrMagnitude > 0.0004f) return;
+        if (r.TargetRadius != r.Radius) Rolls.Resize(r, r.TargetRadius);
         r.At = r.Target;
         r.Awake = false;
         r.Body.position = r.At;
