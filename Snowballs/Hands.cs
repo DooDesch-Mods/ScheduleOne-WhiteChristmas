@@ -59,7 +59,7 @@ internal static class Hands
 
     internal static void Tick()
     {
-        bool can = CanUseHands();
+        bool can = CanUseHands() && !Rolling.Push.Engaged;
         if (!can) { LetGo(); Controls.Set(Controls.Show.Nothing, _key.Value); return; }
         _since += Time.deltaTime;
         var held = _putAway ? null : SnowItems.Held(out _yellow);
@@ -283,7 +283,25 @@ internal static class Hands
         if (PlayerSingleton<PlayerCamera>.InstanceExists) PlayerSingleton<PlayerCamera>.Instance.FoVChangeSmoother.RemoveOverride(SniffLabel);
     }
 
-    private static void ShowArms()
+    /// <summary>Both hands go to a ball on the ground and what they held is put away, or they come back.</summary>
+    internal static void Yield(bool away)
+    {
+        if (away)
+        {
+            LetGo();
+            PlayerSingleton<PlayerInventory>.Instance.SetEquippingEnabled(false);
+            _putAway = true;
+            // The arms hang in the container of the items, which the bar has just switched off.
+            PlayerSingleton<PlayerInventory>.Instance.equipContainer.gameObject.SetActive(true);
+            ShowArms();
+            return;
+        }
+        FreeBar(true);
+        if (!Singleton<ViewmodelAvatar>.InstanceExists || (PlayerSingleton<PlayerInventory>.InstanceExists && SnowItems.OthersUseArms)) return;
+        Singleton<ViewmodelAvatar>.Instance.SetVisibility(false);
+    }
+
+    internal static void ShowArms()
     {
         if (_punch == null) _punch = Object.FindObjectOfType<PunchController>();
         if (_punch == null) Core.Log.Warning("snowballs: the game's fists were not found; the arms stay hidden");
@@ -427,6 +445,6 @@ internal static class Hands
     [HarmonyPatch(typeof(PunchController), nameof(PunchController.Update))]
     private static class FistsRest
     {
-        private static bool Prefix() => !Busy;
+        private static bool Prefix() => !Busy && !Rolling.Push.Engaged;
     }
 }

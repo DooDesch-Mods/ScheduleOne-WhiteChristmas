@@ -29,6 +29,7 @@ internal static class DevConsole
         Add("throw", "[power 0..1] [size 1..1.8] throws a snowball where you look", a => Snowballs.Hands.ThrowNow(Number(a, 0, 0.6f), Number(a, 1, 1f)));
         Add("atme", "the nearest NPC throws at you", _ => Nearest(n => Snowballs.Reactions.ThrowAt(n, Player.Local)));
         Driver.Init();
+        Rolls.Init();
         Add("hit", "[times] [officer] hits the nearest NPC or officer with your snowballs", a => Nearest(n =>
         {
             for (int i = 0; i < (int)Number(a, 0, 1); i++)
@@ -110,7 +111,7 @@ internal static class DevConsole
         i < a.Length && float.TryParse(a[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : otherwise;
     internal static void Say(string text) => Core.Log.Msg("[wc] " + text);
 
-    private static void Nearest(Action<Il2CppScheduleOne.NPCs.NPC> then, bool officer = false)
+    internal static void Nearest(Action<Il2CppScheduleOne.NPCs.NPC> then, bool officer = false)
     {
         Il2CppScheduleOne.NPCs.NPC? best = null;
         float near = float.MaxValue;

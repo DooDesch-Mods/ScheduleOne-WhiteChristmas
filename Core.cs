@@ -98,6 +98,7 @@ public sealed class Core : MelonMod
         Register("effects", null, Effects.Tick, null, () => { Effects.End(); Sounds.End(); }, allYear: true);
         Register("tree", Tree.BigTree.Begin, Tree.BigTree.Tick, null, Tree.BigTree.End, () => Options.Tree);
         Register("snowballs", Balls.Begin, Balls.Tick, null, Balls.End);
+        Register("rolling", Rolling.Rolls.Begin, Rolling.Rolls.Tick, Rolling.Rolls.LateTick, Rolling.Rolls.End, () => Options.Rolling);
         Register("splats", null, Splats.Tick, null, Splats.End);
         Register("crumbs", null, Crumbs.Tick, null, Crumbs.End);
         Register("reactions", Reactions.Begin, Reactions.Tick, null, Reactions.End);

@@ -9,6 +9,8 @@ internal static class Crumbs
     {
         internal Transform Body = null!;
         internal MeshRenderer Look = null!;
+        internal MeshFilter Shape = null!;
+        internal Mesh Lump = null!;
         internal Vector3 Velocity, Spin;
         internal float Size, Until, Floor;
         internal bool Bounced, Live;
@@ -35,8 +37,36 @@ internal static class Crumbs
             c.Floor = floor;
             c.Bounced = false;
             c.Live = true;
+            c.Shape.sharedMesh = c.Lump;
             c.Look.sharedMaterial = yellow ? YellowSnow.Material : Effects.Snow;
             c.Body.position = at + normal * 0.03f + Random.insideUnitSphere * 0.04f;
+            c.Body.rotation = Random.rotation;
+            c.Body.localScale = Vector3.one * c.Size;
+            c.Body.gameObject.SetActive(true);
+        }
+    }
+
+    /// <summary>Lumps of a chosen size out of something large; <paramref name="within"/> is how far around the place they start.</summary>
+    internal static void Pieces(Vector3 at, Vector3 way, float size, int count, float force, float within = 0.05f)
+    {
+        float floor = Physics.Raycast(at + Vector3.up * 0.2f, Vector3.down, out var hit, 30f, LayerMask.GetMask("Default", "Terrain"), QueryTriggerInteraction.Ignore) ? hit.point.y + 0.05f : at.y - 4f;
+        for (int i = 0; i < count; i++)
+        {
+            var c = Next();
+            float big = Mathf.Pow(Random.value, 1.8f);
+            Vector3 out3 = Random.onUnitSphere;
+            c.Velocity = (Vector3.Slerp(way, out3, Random.Range(0.3f, 0.8f)) * Mathf.Lerp(4.8f, 1.8f, big) + Vector3.up * 1.1f) * force * Random.Range(0.6f, 1.2f);
+            c.Spin = Random.onUnitSphere * Mathf.Lerp(700f, 120f, big);
+            c.Size = Mathf.Lerp(0.25f, 1f, big) * size;
+            c.Until = Time.time + Random.Range(1.2f, 2.4f) + size * 3f;
+            c.Floor = floor + c.Size * 0.4f;
+            c.Bounced = false;
+            c.Live = true;
+            // Close up a large lump shows the same packed snow as the ball it came from.
+            bool large = c.Size > 0.07f;
+            c.Shape.sharedMesh = large ? Rolling.Looks.Shape("ball") : c.Lump;
+            c.Look.sharedMaterial = large ? Rolling.Looks.Snow : Effects.Snow;
+            c.Body.position = at + out3 * within * Random.value;
             c.Body.rotation = Random.rotation;
             c.Body.localScale = Vector3.one * c.Size;
             c.Body.gameObject.SetActive(true);
@@ -48,7 +78,8 @@ internal static class Crumbs
         if (All.Count < Most)
         {
             var body = Effects.Lump("snow crumb", 0);
-            All.Add(new Crumb { Body = body.transform, Look = body.GetComponent<MeshRenderer>() });
+            var shape = body.GetComponent<MeshFilter>();
+            All.Add(new Crumb { Body = body.transform, Look = body.GetComponent<MeshRenderer>(), Shape = shape, Lump = shape.sharedMesh });
             return All[^1];
         }
         _next = (_next + 1) % All.Count;
