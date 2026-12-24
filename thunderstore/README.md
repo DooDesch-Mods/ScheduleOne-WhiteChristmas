@@ -4,7 +4,7 @@
 
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
-![Version](https://img.shields.io/badge/version-1.2.1-blue)
+![Version](https://img.shields.io/badge/version-1.3.0-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
@@ -65,7 +65,7 @@ Both hardware stores sell them all winter. Take one in your hand, click, and sta
 | Hallowed Orb | $300 | Count to three |
 | Wizard's Dragon | $800 | Keep your head down |
 | Block Party | $1,200 | 100 shots |
-| Komodo 3000 | $3,000 | One shot. It gets very bright |
+| Komodo 3000 | $3,000 | One shot, very bright. People who see it have strange eyes for two in-game days |
 
 - They hurt nobody. People on the street cheer, or run if one goes off next to them.
 - Some of the presents from Santa hold rockets, fountains and batteries.

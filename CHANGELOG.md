@@ -2,6 +2,31 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.3.0] - 2026-12-24
+
+### Added
+
+- The Komodo 3000 is worth its $3,000 now: a flash, then a trip. People near it get strange eyes for two in-game days.
+- Only want the snow? Set `Christmas` to `false`: no tree, gifts, fairy lights, Santa, hats or music.
+- `WinterFog` puts fog over the town, sometimes thick and sometimes thin. It is off by default.
+- `StepVolume` turns the steps in the snow down, `0` is off. Steps of other people are quieter by default, too.
+- Fireworks show on the ground where they will stand before you light them.
+
+### Changed
+
+- All fireworks look and sound bigger, from the rocket to the crate with 100 shots.
+- Snow on the ground needs about a third of the graphics power it needed before, most of all in high resolutions.
+- Santa flies lower and closer, so you can hit him. He also got a proper ho ho ho.
+- You can see your own breath and that of others much better, at night too.
+- Fireworks get quieter the further away they are.
+
+### Fixed
+
+- The sparkler burns down now, does not repeat its sound all the time and shows in third person.
+- The parking garage has no strips of snow on its ramp any more, and you can drive through.
+- Lighting a firework no longer freezes the game for a moment.
+- If the game loses the snowball item, picking up snow no longer claims that your inventory is full.
+
 ## [1.2.1] - 2026-12-23
 
 ### Added
