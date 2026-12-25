@@ -11,6 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 S1 = ROOT.parents[1] / "Workspace" / "tools" / "bridge" / "s1.py"
 SLOT = sys.argv[1] if len(sys.argv) > 1 else os.environ["S1_SLOT"]
 failed = 0
+ONLY_CAR = "PR048_CAR" in os.environ
 
 
 def run(*args):
@@ -27,15 +28,17 @@ def check(name, ok, evidence):
     print("PASS" if ok else "FAIL", name, "-", " ".join(str(evidence).split())[:300])
 
 
-out = s1("run", "wc shelf")
-check("both stores sell all 13 kinds", out.count("13 of 13") == 2, out)
-for store in ("hank", "dan"):
+out = "" if ONLY_CAR else s1("run", "wc shelf")
+if not ONLY_CAR: check("both stores sell all 13 kinds", out.count("13 of 13") == 2, out)
+for store in () if ONLY_CAR else ("hank", "dan"):
     s1("run", "wc shelf open " + store)
     time.sleep(1.5)
     print("shop", store, s1("shot").strip())
     s1("run", "wc shelf close " + store)
     time.sleep(1)
 
+print(s1("tp", 36, 2, 40))
+time.sleep(3)
 print(run(ROOT / "car.py", SLOT, "spawn"))
 found = re.search(r" at \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)", s1("run", "wc cars"))
 if found:
@@ -45,6 +48,9 @@ if found:
 log = s1("log", "-n", "600")
 check("every car has a wheel list", "has no wheel list" not in log, [l for l in log.splitlines() if "tracks:" in l])
 
+bad = [l for l in s1("log", "-n", "2000").splitlines() if "quests failed" in l]
+check("quests run", not bad, bad[:1])
+if ONLY_CAR: sys.exit(1 if failed else 0)
 print(run(ROOT / "newgame.py", SLOT))
 end = time.time() + 300
 line = None

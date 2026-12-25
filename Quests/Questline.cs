@@ -104,7 +104,7 @@ internal static class Questline
     private static bool Page(string title)
     {
         if (Wanted(title)) return true;
-        if (QuestManager.GetQuestByName(title) is { } quest && VanillaQuest.GetQuest(title)?.State == VanillaEntryState.Active)
+        if (QuestManager.GetQuestByName(title) is { } quest && FindVanilla(title)?.State == VanillaEntryState.Active)
         {
             quest.Cancel();
             Core.Log.Msg($"quests: '{title}' is cancelled, it is switched off");
@@ -277,7 +277,7 @@ internal static class Questline
         {
             if (complete) return;
             // A page the player finished or the game ended stays ended; a cancelled one comes back with the winter.
-            var old = VanillaQuest.GetQuest(title);
+            var old = FindVanilla(title);
             if (old != null && old.State is VanillaEntryState.Completed or VanillaEntryState.Failed) return;
             QuestManager.CreateQuest(type);
             Core.Log.Msg($"quests: '{title}' started");
@@ -285,7 +285,7 @@ internal static class Questline
         }
         // S1API adds the steps a frame or two after the quest was created.
         if (quest.QuestEntries.Count != titles.Length) return;
-        var vanilla = VanillaQuest.GetQuest(title);
+        var vanilla = FindVanilla(title);
         if (vanilla == null || vanilla.Entries.Count != titles.Length)
         {
             Core.Log.Warning($"quests: '{title}' has no matching quest in the game");
@@ -315,6 +315,14 @@ internal static class Questline
             }
         // In case the last step did not end the quest by itself.
         if (complete && QuestManager.GetQuestByName(title) != null) quest.Complete();
+    }
+
+    // The game's Quest.GetQuest throws on 0.4.8 when its list holds a destroyed quest, so the list is read here.
+    private static VanillaQuest? FindVanilla(string title)
+    {
+        foreach (var quest in VanillaQuest.Quests)
+            if (quest != null && string.Equals(GameCompat.Get<string>(quest, "Title", "title"), title, StringComparison.OrdinalIgnoreCase)) return quest;
+        return null;
     }
 
     internal static string Describe()
