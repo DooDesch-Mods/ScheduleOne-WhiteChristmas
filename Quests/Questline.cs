@@ -84,6 +84,7 @@ internal static class Questline
         _next = Time.unscaledTime + 0.5f;
         if (!_ready && !Ready()) return;
         WatchPlayer();
+        GiveTitleSources();
         if (_view == null) return;
         if (Page(TreeTitle)) Sync(TreeTitle, typeof(TannenbaumQuest), TreeSteps(_view), TreeDone(_view), _ => Square);
         if (Page(FightTitle))
@@ -317,7 +318,47 @@ internal static class Questline
         if (complete && QuestManager.GetQuestByName(title) != null) quest.Complete();
     }
 
-    // The game's Quest.GetQuest throws on 0.4.8 when its list holds a destroyed quest, so the list is read here.
+    // On 0.4.8 the game's Quest.GetQuest reads the localized title source of every quest it passes, and an S1API quest
+    // has none: the lookup throws and the story's own quests stop moving. The source given here names an entry that
+    // the game's quest table does not hold, so it answers without matching any quest. The lookup is inlined into its
+    // callers, so a patch cannot reach it.
+    private static void GiveTitleSources()
+    {
+        foreach (string title in new[] { TreeTitle, FightTitle, YellowTitle })
+        {
+            var quest = FindVanilla(title);
+            var holder = quest == null ? null : TitleHolder(quest);
+            var source = holder?.GetType().GetProperty("_stringSource");
+            // Game 0.4.7 has no holder.
+            if (source == null || source.GetValue(holder) != null) continue;
+            var table = StoryTable();
+            if (table == null) continue;
+            var made = Activator.CreateInstance(source.PropertyType)!;
+            var set = source.PropertyType.GetMethods().First(m => m.Name == "SetReference" && m.GetParameters().Length == 2);
+            var key = set.GetParameters()[1].ParameterType.GetMethod("op_Implicit", new[] { typeof(string) })!;
+            set.Invoke(made, new[] { table, key.Invoke(null, new object[] { "white_christmas " + title }) });
+            source.SetValue(holder, made);
+            Core.Log.Msg($"quests: '{title}' got a title source");
+        }
+    }
+
+    private static object? TitleHolder(VanillaQuest quest) => typeof(VanillaQuest).GetProperty("_localizedTitle")?.GetValue(quest);
+
+    // The table the titles of the story's quests come from.
+    private static object? StoryTable()
+    {
+        foreach (var quest in VanillaQuest.Quests)
+        {
+            if (quest == null || quest.StaticGUID.Length == 0) continue;
+            var holder = TitleHolder(quest);
+            var source = holder?.GetType().GetProperty("_stringSource")?.GetValue(holder);
+            var table = source?.GetType().GetProperty("TableReference")?.GetValue(source);
+            if (table != null) return table;
+        }
+        return null;
+    }
+
+    // Read from the list, without the game's lookup.
     private static VanillaQuest? FindVanilla(string title)
     {
         foreach (var quest in VanillaQuest.Quests)

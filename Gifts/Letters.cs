@@ -35,6 +35,7 @@ internal static class Letters
             string id = IdOf(writer);
             Writers[id] = writer;
             if (GiftItems.Definition(id) != null) continue;
+            Forget(id);
             FurnitureCreator.CreateBuilder()
                 .WithBasicInfo(id, L10n.T("Letter from {0}", writer), L10n.T("Hang it on a wall of your own."))
                 .WithModel(Model(writer))
@@ -46,6 +47,18 @@ internal static class Letters
             SnowItems.KeepOutOfFilters(id);
             Core.Log.Msg("items: registered " + id);
         }
+    }
+
+    // A letter from an earlier load can still be listed with its definition destroyed. The game keeps one item per id,
+    // so that entry would turn the new letter away.
+    private static void Forget(string id)
+    {
+        var registry = Il2CppScheduleOne.Registry.Instance;
+        var dead = new List<Il2CppScheduleOne.ItemFramework.ItemDefinition>();
+        foreach (var entry in registry.ItemRegistry)
+            if (entry.ID == id && entry.Definition == null) dead.Add(entry.Definition);
+        foreach (var definition in dead) registry.RemoveFromRegistry(definition);
+        if (dead.Count > 0) Core.Log.Msg($"items: removed {dead.Count} destroyed entry of {id}");
     }
 
     /// <summary>Writes the texts onto the papers once the game's font is there.</summary>
