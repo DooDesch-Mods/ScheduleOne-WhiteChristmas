@@ -1,5 +1,5 @@
 """Starts a new game and checks that the camper of the intro leaves tyre tracks: python -I tests/introtracks.py <slot>
-Run it through session.ps1 -Check. Prints PASS or FAIL and the paths of pictures taken during the intro."""
+Run it through session.ps1 -Check. Prints PASS or FAIL and the paths of pictures taken through the whole intro, text cards and drive."""
 import os
 import pathlib
 import subprocess
@@ -28,7 +28,7 @@ while time.time() < end and line is None:
 found = line is not None and "leaves tracks with" in line
 print("PASS" if found else "FAIL", "intro camper -", line)
 if found:
-    for i in range(6):
+    for i in range(32):
         time.sleep(2)
         print(run(S1, "--slot", SLOT, "shot").strip())
 sys.exit(0 if found else 1)
