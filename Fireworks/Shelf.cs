@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using Il2CppScheduleOne;
 using Il2CppScheduleOne.UI.Shop;
 using S1API.Items;
@@ -9,7 +10,8 @@ namespace WhiteChristmas.Fireworks;
 /// <summary>Puts the fireworks on the shelves of both hardware stores in winter or all year, as the player set it, and takes them off again.</summary>
 internal static class Shelf
 {
-    private static readonly string[] Stores = { "Handy Hank's Hardware", "Dan's Hardware" };
+    // Shop codes are the same in every game language, shop names are translated from 0.4.8 on.
+    private static readonly string[] Stores = { "handy_hanks", "dans_hardware" };
     private static readonly HashSet<string> Filled = new();
     private static float _next, _since;
     private static bool _warned;
@@ -32,7 +34,7 @@ internal static class Shelf
         foreach (string store in Stores)
         {
             if (Filled.Contains(store)) continue;
-            var shop = ShopManager.GetShopByName(store);
+            var shop = Find(store);
             if (shop == null) continue;
             Filled.Add(store);
             int added = 0;
@@ -51,6 +53,20 @@ internal static class Shelf
         Core.Log.Warning("fireworks: no such store: " + string.Join(", ", Stores.Where(s => !Filled.Contains(s))) + "; there are " + string.Join(", ", ShopManager.GetAllShops().Select(s => s.Name)));
     }
 
+    private static ShopInterface? Window(string code)
+    {
+        foreach (var window in ShopInterface.AllShops)
+            if (window != null && GameCompat.Get<string>(window, "ShopCode") == code) return window;
+        return null;
+    }
+
+    // S1API finds a shop by its name only, so it gets the name the game shows right now.
+    private static S1API.Shops.Shop? Find(string code)
+    {
+        var window = Window(code);
+        return window == null ? null : ShopManager.GetShopByName(GameCompat.Get<string>(window, "ShopName"));
+    }
+
     // S1API has no call for the tabs of a shop, so the item names its tab itself.
     private static void ShowUnderTools(string id)
     {
@@ -65,7 +81,7 @@ internal static class Shelf
     {
         foreach (string store in Filled)
         {
-            var shop = ShopManager.GetShopByName(store);
+            var shop = Find(store);
             // When the map goes, its stores go first.
             if (shop == null) { Core.Log.Msg($"fireworks: {store} is gone already"); continue; }
             int gone = Wares.All.Count(id => shop.RemoveItem(id));
@@ -79,8 +95,7 @@ internal static class Shelf
     internal static string Try(string[] words)
     {
         string store = words.Contains("dan") ? Stores[1] : Stores[0];
-        ShopInterface? window = null;
-        foreach (var s in ShopInterface.AllShops) if (s != null && s.ShopName == store) window = s;
+        ShopInterface? window = Window(store);
         switch (Debugging.DevConsole.Arg(words, 0))
         {
             case "open":
@@ -99,7 +114,7 @@ internal static class Shelf
         }
         return string.Join("; ", Stores.Select(name =>
         {
-            var shop = ShopManager.GetShopByName(name);
+            var shop = Find(name);
             return shop == null ? name + ": missing" : $"{name}: {Wares.All.Count(shop.HasItem)} of {Wares.All.Length}";
         }));
     }
