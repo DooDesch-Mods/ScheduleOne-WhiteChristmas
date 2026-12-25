@@ -2,6 +2,17 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.3] - 2026-12-25
+
+### Fixed
+
+- The note at the burnt camper can be read on 0.4.8.
+- Wish letters are there again after loading a second game.
+
+### Changed
+
+- S1API: 3.3.0 on game 0.4.8, 3.2.5 or newer on 0.4.7.
+
 ## [1.4.2] - 2026-12-25
 
 ### Fixed
