@@ -6,7 +6,7 @@
 
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
-![Version](https://img.shields.io/badge/version-1.4.2-blue)
+![Version](https://img.shields.io/badge/version-1.4.3-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/white-christmas.svg)](https://polyfill.doomods.com/mod/white-christmas)
@@ -136,7 +136,7 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 ## Requirements
 
 - [MelonLoader](https://melonwiki.xyz/) 0.7.3 or newer
-- [S1API](https://www.nexusmods.com/schedule1/mods/1194) 3.3.0 or newer
+- [S1API](https://www.nexusmods.com/schedule1/mods/1194) 3.3.0 on game 0.4.8, 3.2.5 or newer on 0.4.7
 
 ## Installation
 
