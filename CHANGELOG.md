@@ -2,6 +2,18 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.2] - 2026-12-25
+
+### Fixed
+
+- Both hardware stores sell fireworks in every game language on 0.4.8.
+- Cars leave tyre tracks in the snow on 0.4.8f10.
+- The winter quests work on 0.4.8.
+
+### Changed
+
+- Needs S1API 3.3.0 or newer.
+
 ## [1.4.1] - 2026-12-25
 
 ### Fixed
