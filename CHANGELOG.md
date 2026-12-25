@@ -2,6 +2,12 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.1] - 2026-12-25
+
+### Fixed
+
+- The camper in the intro drive leaves tyre tracks in the snow.
+
 ## [1.4.0] - 2026-12-24
 
 ### Added
