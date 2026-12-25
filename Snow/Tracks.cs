@@ -1,4 +1,5 @@
 using DooDesch.Compat;
+using Il2CppScheduleOne.Cutscenes;
 using Il2CppScheduleOne.NPCs;
 using Il2CppScheduleOne.Vehicles;
 using UnityEngine.Rendering;
@@ -81,6 +82,9 @@ internal static class Tracks
 
     private static readonly Dictionary<int, Walker> Walkers = new();
     private static readonly Dictionary<int, Car> Cars = new();
+    /// <summary>The camper of the intro is an animated prop, not a vehicle of the game.</summary>
+    private static readonly List<Tyre> IntroTyres = new();
+    private static bool _introMissing;
 
     /// <summary>A foot came down in open snow: position, heading, and whether it is the local player's.</summary>
     internal static event Action<Vector3, bool>? Stepped;
@@ -129,6 +133,7 @@ internal static class Tracks
         if (Time.unscaledTime >= _nextScan) { _nextScan = Time.unscaledTime + 0.5f; Scan(cam); }
         foreach (var w in Walkers.Values) Walk(w);
         foreach (var c in Cars.Values) Drive(c);
+        foreach (var t in IntroTyres) if (t.At != null) Roll(t, t.At.position, 0.12f);
         Flush();
         Shader.SetGlobalTexture("_WC_TrackNear", Near.Front!);
         Shader.SetGlobalTexture("_WC_TrackFar", Far.Front!);
@@ -208,6 +213,8 @@ internal static class Tracks
         }
         foreach (int id in Walkers.Where(p => !p.Value.Seen).Select(p => p.Key).ToList()) Walkers.Remove(id);
 
+        ScanIntro();
+
         foreach (var c in Cars.Values) c.Seen = false;
         if (NetworkSingleton<VehicleManager>.InstanceExists)
         {
@@ -235,6 +242,25 @@ internal static class Tracks
             }
         }
         foreach (int id in Cars.Where(p => !p.Value.Seen).Select(p => p.Key).ToList()) Cars.Remove(id);
+    }
+
+    private static void ScanIntro()
+    {
+        var intro = Singleton<IntroManager>.InstanceExists ? Singleton<IntroManager>.Instance : null;
+        if (intro == null || intro.Container == null || !intro.Container.activeInHierarchy) { IntroTyres.Clear(); return; }
+        if (IntroTyres.Count > 0) return;
+        var model = intro.Container.transform.Find("RV/rv");
+        for (int i = 0; model != null && i < model.childCount; i++)
+        {
+            var part = model.GetChild(i);
+            if (part.name.StartsWith("Wheel", StringComparison.Ordinal)) IntroTyres.Add(new Tyre { At = part });
+        }
+        if (IntroTyres.Count > 0) Core.Log.Msg($"tracks: the intro camper leaves tracks with {IntroTyres.Count} wheels");
+        else if (!_introMissing)
+        {
+            _introMissing = true;
+            Core.Log.Warning("tracks: no wheels found on the intro camper, it leaves no tyre tracks");
+        }
     }
 
     private static void Keep(Transform body, Vector3 cam, NPC? npc, Player? player)
@@ -393,7 +419,7 @@ internal static class Tracks
 
     internal static void End()
     {
-        Walkers.Clear(); Cars.Clear();
+        Walkers.Clear(); Cars.Clear(); IntroTyres.Clear();
         Verts.Clear(); Uvs.Clear(); Cols.Clear(); Tris.Clear();
         foreach (var sheet in new[] { Near, Far })
         {
