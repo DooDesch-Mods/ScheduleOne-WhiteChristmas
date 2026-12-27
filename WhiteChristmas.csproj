@@ -57,6 +57,7 @@
     <Reference Include="$(Game)/Il2CppScheduleOne.Core.dll" Private="false" />
     <Reference Include="$(Game)/Il2CppFishNet.Runtime.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.Localization.dll" Private="false" Condition="Exists('$(Game)/Unity.Localization.dll')" />
     <Reference Include="$(Game)/UnityEngine.PhysicsModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.AIModule.dll" Private="false" />
