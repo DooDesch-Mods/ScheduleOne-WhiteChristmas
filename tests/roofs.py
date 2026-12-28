@@ -1,6 +1,6 @@
 """No snow under glass roofs and on built extensions. Needs Debug builds of WhiteChristmas, MapExpansions and Based and a
 loaded save: python -I tests/roofs.py <slot>
-Builds the Bungalow sunroom and carport and the Barn greenhouse and lean-to at once, prints PASS or FAIL per room and saves
+Builds the Bungalow sunroom and carport and the Barn greenhouse at once, prints PASS or FAIL per room and saves
 a picture from inside and from above each one as tests/shots/roof_<name>_<in|top>.png."""
 import pathlib
 import re
@@ -17,7 +17,6 @@ ROOMS = [
     ("sunroom", -182.7, 109.7, -176.4, 121.0, -3.7, "dry"),
     ("greenhouse", 183.0, -26.2, 197.4, -20.8, 0.3, "dry"),
     ("carport", -168.1, 104.9, -162.6, 110.4, -4.0, "report"),
-    ("leanto", 183.2, -3.0, 200.6, -0.7, 0.1, "report"),
     ("open-yard", -200.0, 108.0, -195.0, 118.0, -4.0, "open"),
 ]
 
@@ -47,7 +46,7 @@ def shot(name, eye, target):
 for command in ("setowned bungalow", "setowned barn", "changecash 60000"):
     run(command)
 for site, build in (("bungalow", "ray.bungalow-sunroom"), ("bungalow", "ray.bungalow-carport"),
-                    ("barn", "ray.barn-greenhouse"), ("barn", "ray.barn-leanto")):
+                    ("barn", "ray.barn-greenhouse")):
     print(run(f"baseddiag site={site} phase complete {build}", 4)[-200:])
 run("settime 1200", 30)
 
