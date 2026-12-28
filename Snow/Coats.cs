@@ -200,6 +200,10 @@ internal static class Coats
         foreach (var car in NetworkSingleton<VehicleManager>.Instance.AllVehicles)
         {
             if (car == null || !Cars.Add(car.GetInstanceID())) continue;
+            // A mod can make the RV drivable by hanging its model on a car. That is a home on wheels: its roof already
+            // carries snow of its own, and snow on every part of the car would fill the rooms.
+            var rv = SnowField.RvModel;
+            if (rv != null && rv.IsChildOf(car.transform)) continue;
             foreach (var group in car.GetComponentsInChildren<LODGroup>(true)) SplitLevels(group, new HashSet<int>(), _coarse);
             foreach (var wheel in car.GetComponentsInChildren<Wheel>(true))
                 foreach (var part in wheel.GetComponentsInChildren<MeshRenderer>(true)) _coarse.Add(part.GetInstanceID());
