@@ -13,6 +13,16 @@ internal static class DevConsole
     private static int _frame = -1;
     private static string _line = "";
 
+    private static string WeatherSounds()
+    {
+        var found = Object.FindObjectsOfType<AudioSource>()
+            .Where(a => a != null && a.isPlaying)
+            .Select(a => (a.name, Clip: a.clip != null ? a.clip.name : "-", a.mute, a.volume, Top: a.transform.root.name))
+            .Where(a => (a.name + a.Clip + a.Top).ToLowerInvariant() is var t && (t.Contains("rain") || t.Contains("drip") || t.Contains("hail") || t.Contains("thunder") || t.Contains("wind") || t.Contains("weather") || t.Contains("environment")))
+            .Select(a => $"{a.name} | {a.Clip} | {(a.mute ? "muted" : "audible")} {a.volume:0.00} | {a.Top}").ToList();
+        return $"{found.Count} weather sound(s)\n" + string.Join("\n", found.Take(30));
+    }
+
     internal static void Add(string name, string help, Action<string[]> run) => Commands[name] = (help, run);
 
     internal static void Init()
@@ -64,6 +74,7 @@ internal static class DevConsole
             MelonLoader.MelonCoroutines.Start(Bench((int)Number(a, 0, 2560f), (int)Number(a, 1, 25f))));
         Add("hear", "[seconds] [sound] [metres] [range] [near] how loud the game is, second by second; with a sound only that one, played that far ahead. crunch is a step of somebody else",
             a => MelonLoader.MelonCoroutines.Start(Hear((int)Number(a, 0, 5f), Arg(a, 1), Number(a, 2, 2f), Number(a, 3, 28f), Number(a, 4, 0f))));
+        Add("sounds", "every sound source of the weather that is playing, with its clip and whether it is muted", _ => Say(WeatherSounds()));
         Add("steps", "<0..1> loudness of the snow steps", a => Say(Season.SetSteps(Number(a, 0, 1f))));
         Add("breathe", "everybody around breathes out at once", _ => Say(Festive.Breath.Now()));
         Add("scale", "<0.5..2> render scale without a frame limit, to load the graphics card", a =>
