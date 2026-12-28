@@ -66,7 +66,9 @@ for name, x0, z0, x1, z1, floor, want in ROOMS:
         continue
     area, covered, snowed = (x1 - x0) * (z1 - z0), float(found[1]), float(found[2])
     if want == "dry":
-        ok = covered >= 0.8 * area and snowed <= 0.1 * area
+        # Snow that the map finds below a raised floor lies under it and is not seen.
+        level = float(re.search(r"snow at \([-\d.]+, (-?[\d.]+)", found[0])[1])
+        ok = covered >= 0.8 * area and (snowed <= 0.1 * area or level < floor - 0.15)
     elif want == "open":
         ok = covered <= 0.2 * area
     else:

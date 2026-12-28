@@ -277,8 +277,6 @@ internal static class SnowField
     }
 
     private static Transform? _rv, _wreck, _model;
-    /// <summary>The model of the RV with its rooms, or null before it was found.</summary>
-    internal static Transform? RvModel => _model;
     private static bool _wrecked, _shown;
     private static float _nextRv;
 
