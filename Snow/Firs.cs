@@ -8,7 +8,7 @@ namespace WhiteChristmas.Snow;
 internal static class Firs
 {
     private static readonly List<(InstancingManager.InstanceBuffer Buffer, Material Original)> Instanced = new();
-    private static readonly List<(Material Material, Texture Original, RenderTexture Frosted, Color? Tint, Color? Glow)> Pictures = new();
+    private static readonly List<(Material Material, Texture Original, RenderTexture Frosted, Color? Tint, Color? Glow, float? Lightness)> Pictures = new();
     private static readonly List<(MeshRenderer Renderer, Material[] Original)> Single = new();
     private static readonly Dictionary<int, Material> ByTexture = new();
     private static bool _done;
@@ -53,7 +53,8 @@ internal static class Firs
                 b!.Material = snowy;
                 Instanced.Add((b, original));
             }
-            else if (!FrostNative(original, shader.Contains("InstancedLitBase")))
+            // The flat pictures are drawn on a quad, everything else is a real tree with a trunk.
+            else if (!FrostNative(original, b!.Mesh != null && !b.Mesh.name.Contains("Billboard")))
                 Core.Log.Warning("firs: unknown tree material " + original.name + " with shader " + shader);
         }
     }
@@ -63,14 +64,23 @@ internal static class Firs
         // Multiple instance buffers can share one material: frost once and restore the real original.
         if (Pictures.Any(p => p.Material == original)) return true;
         if (!original.HasProperty("_BaseMap") || original.GetTexture("_BaseMap") is not { } picture) return false;
-        var frosted = Frost(picture, 1f, mesh);
+        // 0.4.9 darkens the texture of near trees by _Lightness (0.13), which turns white snow into dark grey. The snow
+        // gets a brighter value, and the bark is painted darker by the same factor so it looks as before.
+        float? lightness = mesh && original.HasProperty("_Lightness") ? original.GetFloat("_Lightness") : null;
+        float bark = 1f;
+        if (lightness is > 0f and < SnowLightness)
+        {
+            bark = lightness.Value / SnowLightness;
+            original.SetFloat("_Lightness", SnowLightness);
+        }
+        var frosted = Frost(picture, 1f, mesh ? bark : 0f);
         original.SetTexture("_BaseMap", frosted);
         // Neutralize the old forest tint if the shader exposes it, without assuming the new layout.
         Color? tintBefore = original.HasProperty("_TintColor") ? original.GetColor("_TintColor") : null;
         Color? glowBefore = original.HasProperty("_SSSColor") ? original.GetColor("_SSSColor") : null;
         if (tintBefore.HasValue) original.SetColor("_TintColor", new Color(0.86f, 0.9f, 0.97f));
         if (glowBefore.HasValue) original.SetColor("_SSSColor", glowBefore.Value.g * 0.25f * new Color(0.8f, 0.9f, 1f));
-        Pictures.Add((original, picture, frosted, tintBefore, glowBefore));
+        Pictures.Add((original, picture, frosted, tintBefore, glowBefore, lightness));
         return true;
     }
 
@@ -109,28 +119,26 @@ internal static class Firs
         return m;
     }
 
-    // From here to the right a tree mesh's texture shows needles, left of it bark. Fir.shader splits it the same way.
-    private const float NeedlesFrom = 0.667f;
+    // How bright near trees are drawn in winter.
+    private const float SnowLightness = 0.7f;
 
-    // A flat picture of a tree is painted whole. On a mesh only the needles are, or the trunks would turn white.
-    private static RenderTexture Frost(Texture from, float brightness, bool mesh)
+    /// <summary>Paints snow onto the texture of a tree. bark: 0 for a flat picture, which is painted whole; for a mesh the
+    /// brightness its bark keeps, because only the needles get snow.</summary>
+    private static RenderTexture Frost(Texture from, float brightness, float bark)
     {
         var rt = new RenderTexture(from.width, from.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
         {
             name = "WC frosted fir", useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Bilinear,
             // Tree meshes repeat their texture; clamped, everything outside of 0 to 1 would smear.
-            wrapMode = mesh ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
+            wrapMode = bark > 0f ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
         };
         rt.Create();
         var mat = Bundle.Material("Hidden/WhiteChristmas/Frost");
         var cmd = new CommandBuffer { name = "WC frost" };
-        if (mesh) cmd.Blit(from, new RenderTargetIdentifier(rt));
         cmd.SetRenderTarget(new RenderTargetIdentifier(rt));
-        if (mesh) cmd.EnableScissorRect(new Rect(from.width * NeedlesFrom, 0f, from.width * (1f - NeedlesFrom), from.height));
         cmd.SetGlobalTexture("_MainTex", new RenderTargetIdentifier(from));
-        cmd.SetGlobalVector("_WC_FrostSize", new Vector4(from.width, from.height, 0, brightness));
+        cmd.SetGlobalVector("_WC_FrostSize", new Vector4(from.width, from.height, bark, brightness));
         cmd.DrawMesh(Shapes.FullScreen, Matrix4x4.identity, mat, 0, 0);
-        if (mesh) cmd.DisableScissorRect();
         cmd.GenerateMips(new RenderTargetIdentifier(rt));
         Graphics.ExecuteCommandBuffer(cmd);
         cmd.Release();
@@ -141,13 +149,14 @@ internal static class Firs
     internal static void End()
     {
         foreach (var (buffer, original) in Instanced) buffer.Material = original;
-        foreach (var (material, original, frosted, tint, glow) in Pictures)
+        foreach (var (material, original, frosted, tint, glow, lightness) in Pictures)
         {
             if (material != null)
             {
                 material.SetTexture("_BaseMap", original);
                 if (tint.HasValue) material.SetColor("_TintColor", tint.Value);
                 if (glow.HasValue) material.SetColor("_SSSColor", glow.Value);
+                if (lightness.HasValue) material.SetFloat("_Lightness", lightness.Value);
             }
             HeightMap.Drop(frosted);
         }

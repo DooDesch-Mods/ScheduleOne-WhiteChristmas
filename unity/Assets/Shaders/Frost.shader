@@ -15,7 +15,7 @@ Shader "Hidden/WhiteChristmas/Frost"
             #include "UnityCG.cginc"
             #include "Noise.hlsl"
             sampler2D _MainTex;
-            float4 _WC_FrostSize; // texture size, m of tree a texel covers x 1000, unused
+            float4 _WC_FrostSize; // texture size, brightness of the bark (0 = a flat picture without bark), brightness of the snow
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             v2f vert(float4 vertex : POSITION, float2 uv : TEXCOORD0)
             {
@@ -27,6 +27,8 @@ Shader "Hidden/WhiteChristmas/Frost"
             float4 frag(v2f i) : SV_Target
             {
                 float4 c = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
+                // The left two thirds of a tree mesh's texture are bark and stay free of snow. Fir.shader splits it the same way.
+                if (_WC_FrostSize.z > 0 && i.uv.x < 0.667) return float4(c.rgb * _WC_FrostSize.z, c.a);
                 float2 texel = 1 / _WC_FrostSize.xy;
                 float sky = 0;
                 for (int k = 1; k <= 9; k++) sky += 1 - saturate(tex2Dlod(_MainTex, float4(i.uv + float2(0, k * texel.y * 1.6), 0, 0)).a * 1.5);
