@@ -238,6 +238,13 @@ jobs:
             echo "CHANGELOG_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # Check the GitHub-only Debug DLL before the Release scan can publish an attestation.
+      - name: Build the project (Debug, IL2CPP)
+        run: dotnet build WhiteChristmas.csproj --configuration Debug -f net6.0 /p:Version="${{ steps.version-check.outputs.version }}" /p:WorkspaceLibPath="${{ github.workspace }}/Workspace/lib"
+
+      - name: Scan Debug with MLVScan
+        run: bash Workspace/tools/ci/mlvscan.sh scan whitechristmas-debug=bin/Debug/net6.0/WhiteChristmas.dll
+
       - name: Build the project (Release, IL2CPP)
         run: dotnet build WhiteChristmas.csproj --configuration Release -f net6.0 /p:Version="${{ steps.version-check.outputs.version }}" /p:WorkspaceLibPath="${{ github.workspace }}/Workspace/lib"
 
@@ -287,12 +294,6 @@ jobs:
       #
       # The developer console commands (`wc help` lists them) exist only in the Debug
       # build. It stays off the player channels: the commands are test tools and the Debug build logs more.
-      - name: Build the project (Debug, IL2CPP)
-        run: dotnet build WhiteChristmas.csproj --configuration Debug -f net6.0 /p:Version="${{ steps.version-check.outputs.version }}" /p:WorkspaceLibPath="${{ github.workspace }}/Workspace/lib"
-
-      - name: Scan Debug with MLVScan
-        run: bash Workspace/tools/ci/mlvscan.sh scan whitechristmas-debug=bin/Debug/net6.0/WhiteChristmas.dll
-
       - name: Package the Debug build
         run: |
           mkdir -p debug
