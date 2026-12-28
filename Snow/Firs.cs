@@ -53,17 +53,17 @@ internal static class Firs
                 b!.Material = snowy;
                 Instanced.Add((b, original));
             }
-            else if (!FrostNative(original))
+            else if (!FrostNative(original, shader.Contains("InstancedLitBase")))
                 Core.Log.Warning("firs: unknown tree material " + original.name + " with shader " + shader);
         }
     }
 
-    private static bool FrostNative(Material original)
+    private static bool FrostNative(Material original, bool mesh)
     {
         // Multiple instance buffers can share one material: frost once and restore the real original.
         if (Pictures.Any(p => p.Material == original)) return true;
         if (!original.HasProperty("_BaseMap") || original.GetTexture("_BaseMap") is not { } picture) return false;
-        var frosted = Frost(picture, 1f);
+        var frosted = Frost(picture, 1f, mesh);
         original.SetTexture("_BaseMap", frosted);
         // Neutralize the old forest tint if the shader exposes it, without assuming the new layout.
         Color? tintBefore = original.HasProperty("_TintColor") ? original.GetColor("_TintColor") : null;
@@ -102,25 +102,35 @@ internal static class Firs
     internal static Material Fir(Texture? branches, bool sways)
     {
         var m = Bundle.Material("WhiteChristmas/Fir");
+        // The shader lays its own snow, so a texture that FrostNative already painted would get it twice.
+        foreach (var p in Pictures) if (p.Frosted == branches) branches = p.Original;
         if (branches != null) m.SetTexture("_BaseMap", branches);
         m.SetFloat("_Sway", sways ? 0.8f : 1f);
         return m;
     }
 
-    private static RenderTexture Frost(Texture from, float brightness)
+    // From here to the right a tree mesh's texture shows needles, left of it bark. Fir.shader splits it the same way.
+    private const float NeedlesFrom = 0.667f;
+
+    // A flat picture of a tree is painted whole. On a mesh only the needles are, or the trunks would turn white.
+    private static RenderTexture Frost(Texture from, float brightness, bool mesh)
     {
         var rt = new RenderTexture(from.width, from.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
         {
             name = "WC frosted fir", useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
+            // Tree meshes repeat their texture; clamped, everything outside of 0 to 1 would smear.
+            wrapMode = mesh ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
         };
         rt.Create();
         var mat = Bundle.Material("Hidden/WhiteChristmas/Frost");
         var cmd = new CommandBuffer { name = "WC frost" };
+        if (mesh) cmd.Blit(from, new RenderTargetIdentifier(rt));
         cmd.SetRenderTarget(new RenderTargetIdentifier(rt));
+        if (mesh) cmd.EnableScissorRect(new Rect(from.width * NeedlesFrom, 0f, from.width * (1f - NeedlesFrom), from.height));
         cmd.SetGlobalTexture("_MainTex", new RenderTargetIdentifier(from));
         cmd.SetGlobalVector("_WC_FrostSize", new Vector4(from.width, from.height, 0, brightness));
         cmd.DrawMesh(Shapes.FullScreen, Matrix4x4.identity, mat, 0, 0);
+        if (mesh) cmd.DisableScissorRect();
         cmd.GenerateMips(new RenderTargetIdentifier(rt));
         Graphics.ExecuteCommandBuffer(cmd);
         cmd.Release();
