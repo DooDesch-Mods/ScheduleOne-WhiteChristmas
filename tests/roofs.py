@@ -74,7 +74,10 @@ for name, x0, z0, x1, z1, floor, want in ROOMS:
     failed += ok is False
     verdict = {True: "PASS", False: "FAIL", None: "INFO"}[ok]
     print(verdict, f"{name}: {area:.0f} m2, {found[0]}", flush=True)
-    shot(f"roof_{name}_in", (x0 + 0.4, floor + 1.7, z0 + 0.4), (cx, floor, cz))
+    if name == "storage-walkway":
+        # Heights of the ground, of what is highest and of the covered ground across the walkway.
+        print(run(f"wc probe {x0 - 1} {cz} {x1 - x0 + 2}")[-3000:])
+    shot(f"roof_{name}_in",(x0 + 0.4, floor + 1.7, z0 + 0.4), (cx, floor, cz))
     shot(f"roof_{name}_top", (x0 - 6, floor + 9, z0 - 6), (cx, floor, cz))
 s1("cam", "release")
 print("failed:", failed)
