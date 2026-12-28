@@ -4,9 +4,9 @@
 
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
-![Version](https://img.shields.io/badge/version-1.4.3-blue)
+![Version](https://img.shields.io/badge/version-1.4.4-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
-![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3+-green)
+![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/white-christmas.svg)](https://polyfill.doomods.com/mod/white-christmas)
 
 [![MLVScan WhiteChristmas.dll](https://mlvscan.com/attestations/att_E6TghJwFyYfafFKx_KErXUIo/badge.svg)](https://mlvscan.com/attestations/att_E6TghJwFyYfafFKx_KErXUIo)
@@ -135,7 +135,8 @@ Winter runs from December 1 to January 6. For snow all year set `Winter = "On"`.
 ## Requirements
 
 - Schedule I 0.4.9f5
-- [MelonLoader](https://melonwiki.xyz/) 0.7.3 or newer
+- Windows x64 - [.NET 6 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/6.0) (x64)
+- [MelonLoader 0.7.5 Open-Beta](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.5)
 - [S1API](https://www.nexusmods.com/schedule1/mods/1194) 3.3.0 or newer
 
 ## Installation
@@ -157,7 +158,5 @@ Join the DooDesch Mods Discord: update pings, polls on what comes next, and play
 See [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/blob/main/LICENSE.md).
 
 The quest icon uses tree-pine from [Lucide](https://lucide.dev) (ISC License, Copyright (c) Lucide Contributors).
-
-This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).
 
 If you have fun with it, a like on the [Thunderstore page](https://thunderstore.io/c/schedule-i/p/DooDesch/WhiteChristmas/) really helps other people find it (thumbs up next to Download, you need to be logged in) - ty either way, and lemme know if anything breaks or you've got ideas
