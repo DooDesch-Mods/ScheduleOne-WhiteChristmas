@@ -128,7 +128,9 @@ internal static class Hands
         return p != null && p.Health.IsAlive && p.CurrentVehicle == null && !p.IsRagdolled
             && PlayerSingleton<PlayerCamera>.InstanceExists && PlayerSingleton<PlayerCamera>.Instance.ActiveUIElementCount == 0
             && Singleton<PauseMenu>.InstanceExists && !Singleton<PauseMenu>.Instance.IsPaused
-            && Singleton<ViewmodelAvatar>.InstanceExists && PlayerSingleton<PlayerInventory>.InstanceExists;
+            && Singleton<ViewmodelAvatar>.InstanceExists && PlayerSingleton<PlayerInventory>.InstanceExists
+            // In the opening of a new game the player only watches.
+            && !(Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.InstanceExists && Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.Instance.IsPlaying);
     }
 
     private static void TryScoop()
