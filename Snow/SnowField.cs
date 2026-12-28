@@ -278,6 +278,25 @@ internal static class SnowField
 
     private static Transform? _rv, _wreck, _model;
     private static bool _wrecked, _shown;
+
+    /// <summary>
+    /// What makes up the rooms of the RV below <paramref name="car"/>, when a mod has made the RV drivable by hanging it
+    /// on that car: its furniture, its floor and whatever was placed inside. Empty for every other car.
+    /// </summary>
+    internal static List<Transform> RvRooms(Transform car)
+    {
+        var rooms = new List<Transform>();
+        if (_model == null || !_model.IsChildOf(car)) return rooms;
+        foreach (var name in new[] { "rv/Main/Interior", "rv/Main/Floor" })
+        {
+            var part = _model.Find(name);
+            if (part != null) rooms.Add(part);
+            else Core.Log.Warning($"snow: {name} of the RV was not found, snow can lie on it");
+        }
+        var items = _rv == null ? null : _rv.GetComponent<Il2CppScheduleOne.Property.RV>()?.Container;
+        if (items != null) rooms.Add(items.transform);
+        return rooms;
+    }
     private static float _nextRv;
 
     // The game swaps the RV for a wreck when the story blows it up, in a loaded save shortly after the start.

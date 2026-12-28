@@ -204,12 +204,14 @@ internal static class Coats
             foreach (var wheel in car.GetComponentsInChildren<Wheel>(true))
                 foreach (var part in wheel.GetComponentsInChildren<MeshRenderer>(true)) _coarse.Add(part.GetInstanceID());
             var snow = new CarSnow { Body = car.transform, Was = car.transform.position };
+            var rooms = SnowField.RvRooms(car.transform);
             foreach (var r in car.GetComponentsInChildren<MeshRenderer>())
             {
                 string n = r.gameObject.name.ToLowerInvariant();
                 var mat = r.sharedMaterial;
                 if (mat == null || !r.enabled || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || mat.renderQueue > 2600 || _coarse.Contains(r.GetInstanceID())
                     || n.Contains("wheel") || n.Contains("tire") || n.Contains("tyre") || n.Contains("light") || n.Contains("coat")) continue;
+                if (rooms.Any(room => r.transform.IsChildOf(room))) continue;
                 Add(r, r.bounds.center, 3f, 3, r.transform);
                 All[^1].Car = snow;
                 snow.Parts.Add(All[^1]);
