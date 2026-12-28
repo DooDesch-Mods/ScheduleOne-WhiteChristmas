@@ -108,6 +108,13 @@ internal static class Breath
         if (Time.time >= _nextScan) { _nextScan = Time.time + ScanSeconds; Scan(); }
         foreach (var b in All.Values)
             if (Time.time >= b.Next) Breathe(b);
+#if DEBUG
+        if (Time.time < _holdUntil && Time.time >= _holdNext)
+        {
+            _holdNext = Time.time + 0.6f;
+            foreach (var b in All.Values) Breathe(b);
+        }
+#endif
         MoveCarried();
     }
 
@@ -182,6 +189,11 @@ internal static class Breath
     }
 
 #if DEBUG
+    private static float _holdUntil, _holdNext;
+
+    /// <summary>Keeps everybody around breathing without a break, so that any picture shows the clouds.</summary>
+    internal static void Hold(float seconds) => _holdUntil = Time.time + seconds;
+
     /// <summary>Lets everybody around breathe out at once and tells where the closest face is and where it looks.</summary>
     internal static string Now()
     {

@@ -65,7 +65,11 @@ internal static class DevConsole
         Add("hear", "[seconds] [sound] [metres] [range] [near] how loud the game is, second by second; with a sound only that one, played that far ahead. crunch is a step of somebody else",
             a => MelonLoader.MelonCoroutines.Start(Hear((int)Number(a, 0, 5f), Arg(a, 1), Number(a, 2, 2f), Number(a, 3, 28f), Number(a, 4, 0f))));
         Add("steps", "<0..1> loudness of the snow steps", a => Say(Season.SetSteps(Number(a, 0, 1f))));
-        Add("breathe", "everybody around breathes out at once", _ => Say(Festive.Breath.Now()));
+        Add("breathe", "[seconds] everybody around breathes out at once, or without a break for that long", a =>
+        {
+            if (float.TryParse(Arg(a, 0), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float s)) Festive.Breath.Hold(s);
+            Say(Festive.Breath.Now());
+        });
         Add("scale", "<0.5..2> render scale without a frame limit, to load the graphics card", a =>
         {
             var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.Cast<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>();
