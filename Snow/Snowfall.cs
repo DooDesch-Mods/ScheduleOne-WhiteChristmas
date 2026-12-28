@@ -4,7 +4,8 @@ using UnityEngine.VFX;
 
 namespace WhiteChristmas.Snow;
 
-/// <summary>Falling snow around the camera. It takes the place of rain: the game's rain effects stay hidden meanwhile.</summary>
+/// <summary>Falling snow around the camera. It takes the place of rain: the game's rain effects stay hidden and silent
+/// meanwhile.</summary>
 internal static class Snowfall
 {
     private const int FlakeCount = 14000;
@@ -14,6 +15,7 @@ internal static class Snowfall
     private static Vector3 _drift;
     private static float _shown, _nextRainScan;
     private static readonly List<VisualEffect> HiddenRain = new();
+    private static readonly List<AudioSource> MutedRain = new();
 
     /// <summary>How hard it snows right now, 0..1: always a little, and a blizzard when the game would let it rain.</summary>
     internal static float Strength { get; private set; }
@@ -53,6 +55,29 @@ internal static class Snowfall
         if (Time.unscaledTime < _nextRainScan) return;
         _nextRainScan = Time.unscaledTime + 1f;
         HideRain();
+        MuteRain();
+    }
+
+    // Muted rather than stopped: the game sets volume and filters again whenever the player goes indoors or drives.
+    private static void MuteRain()
+    {
+        if (!NetworkSingleton<EnvironmentManager>.InstanceExists) return;
+        foreach (var sound in NetworkSingleton<EnvironmentManager>.Instance.GetComponentsInChildren<AudioSource>(true))
+        {
+            if (sound == null || sound.mute || !IsRain(sound)) continue;
+            sound.mute = true;
+            MutedRain.Add(sound);
+            Core.Log.Msg("snowfall: muted the rain sound " + sound.name);
+        }
+    }
+
+    // Wind and thunder stay.
+    private static bool IsRain(AudioSource sound)
+    {
+        string name = sound.name.ToLowerInvariant();
+        if (name.Contains("wind") || name.Contains("thunder") || name.Contains("lightning")) return false;
+        return name.Contains("rain") || name.Contains("hail") || name.Contains("sleet") || name.Contains("drip")
+            || sound.GetComponentInParent<RainController>() != null;
     }
 
     private static void HideRain()
@@ -75,6 +100,9 @@ internal static class Snowfall
         foreach (var fx in HiddenRain) if (fx != null) { fx.enabled = true; back++; }
         if (HiddenRain.Count > 0) Core.Log.Msg($"snowfall: {back} rain effect(s) shown again");
         HiddenRain.Clear();
+        foreach (var sound in MutedRain) if (sound != null) sound.mute = false;
+        if (MutedRain.Count > 0) Core.Log.Msg($"snowfall: {MutedRain.Count} rain sound(s) audible again");
+        MutedRain.Clear();
         Strength = 0f;
     }
 }
