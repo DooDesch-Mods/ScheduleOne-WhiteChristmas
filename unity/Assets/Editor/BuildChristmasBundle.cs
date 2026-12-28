@@ -83,7 +83,14 @@ public static partial class BuildChristmasBundle
             {
                 var ps = Burst(root, mist, 0, 1f, 1.9f, 0.55f, 1.15f, 0.16f, 0.34f, A(snow, 0.42f), -0.02f, Cone(9f, 0.01f), 4.5f);
                 var e = ps.emission; e.rateOverTime = 26;
-                var m = ps.main; m.duration = 0.55f; m.playOnAwake = true;
+                var m = ps.main; m.duration = 0.55f; m.playOnAwake = true; m.simulationSpace = ParticleSystemSimulationSpace.Local;
+            }));
+            // The player's own breath. Particles of both breaths stay with their system, which the mod carries along with the body.
+            assets.Add(Prefab("BreathOwn", root =>
+            {
+                var ps = Burst(root, mist, 0, 1f, 1.7f, 0.45f, 0.85f, 0.16f, 0.34f, A(snow, 0.36f), -0.02f, Cone(9f, 0.006f), 7f);
+                var e = ps.emission; e.rateOverTime = 26;
+                var m = ps.main; m.duration = 0.55f; m.playOnAwake = true; m.simulationSpace = ParticleSystemSimulationSpace.Local;
             }));
             // A gift being opened.
             assets.Add(Prefab("GiftBurst", root =>

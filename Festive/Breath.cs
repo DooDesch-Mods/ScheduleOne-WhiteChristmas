@@ -54,7 +54,7 @@ internal sealed class PuffPool
 /// <summary>Breath clouds in front of the mouths of everybody outdoors near the camera, and one of your own.</summary>
 internal static class Breath
 {
-    private const float Range = 14f, ScanSeconds = 0.5f, BlowSeconds = 0.55f;
+    private const float Range = 14f, ScanSeconds = 0.5f;
 
     private sealed class Breather
     {
@@ -64,13 +64,42 @@ internal static class Breath
         internal Vector3 Last;
         internal float Next, LastAt, Speed;
         internal bool Seen;
-        internal Transform? Cloud;
-        internal float Blows;
+        internal Transform Body = null!;
     }
 
     private static readonly Dictionary<int, Breather> All = new();
     private static readonly PuffPool Pool = new("Breath", 16, 2.6f);
     private static float _nextScan;
+    // A cloud moves with the body that blew it, so that nobody walks into their own breath; turning or looking around
+    // does not swing it.
+    private static readonly PuffPool Own = new("BreathOwn", 4, 2.6f);
+    private static readonly List<(Transform Cloud, Transform Body, Vector3 At, Vector3 From, float Until)> Carried = new();
+    private const float OwnScale = 0.7f, CarrySeconds = 2.6f;
+
+    /// <summary>A breath from the player's own mouth, just below the eyes.</summary>
+    internal static void BlowOwn()
+    {
+        var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
+        Vector3 at = cam.position + cam.forward * 0.11f - cam.up * 0.11f;
+        Carry(Own.Play(at, cam.forward - cam.up * 0.12f, OwnScale), Player.Local.transform, at);
+    }
+
+    private static void Carry(Transform? cloud, Transform body, Vector3 at)
+    {
+        if (cloud == null) return;
+        Carried.RemoveAll(c => c.Cloud == cloud);
+        Carried.Add((cloud, body, at, body.position, Time.time + CarrySeconds));
+    }
+
+    private static void MoveCarried()
+    {
+        for (int i = Carried.Count - 1; i >= 0; i--)
+        {
+            var c = Carried[i];
+            if (c.Cloud == null || c.Body == null || Time.time >= c.Until) Carried.RemoveAt(i);
+            else c.Cloud.position = c.At + (c.Body.position - c.From);
+        }
+    }
 
     internal static void Begin() => _nextScan = 0;
 
@@ -78,13 +107,15 @@ internal static class Breath
     {
         if (Time.time >= _nextScan) { _nextScan = Time.time + ScanSeconds; Scan(); }
         foreach (var b in All.Values)
-        {
             if (Time.time >= b.Next) Breathe(b);
-            // Whoever walks takes the mouth along while it still blows.
-            if (b.Cloud == null) continue;
-            if (Time.time < b.Blows && Mouth(b, out Vector3 at, out Vector3 to, out _)) b.Cloud.SetPositionAndRotation(at, Quaternion.LookRotation(to));
-            else b.Cloud = null;
+#if DEBUG
+        if (Time.time < _holdUntil && Time.time >= _holdNext)
+        {
+            _holdNext = Time.time + 0.6f;
+            foreach (var b in All.Values) Breathe(b);
         }
+#endif
+        MoveCarried();
     }
 
     private static void Scan()
@@ -119,6 +150,7 @@ internal static class Breath
             b.Last = at;
             b.LastAt = Time.time;
         }
+        b.Body = body;
         b.Seen = true;
     }
 
@@ -128,8 +160,8 @@ internal static class Breath
         b.Next = Time.time + Mathf.Lerp(Random.Range(2.5f, 4f), Random.Range(1f, 1.4f), run);
 
         if (!Mouth(b, out Vector3 at, out Vector3 to, out float size)) return;
-        b.Cloud = Pool.Play(at, to, size);
-        b.Blows = Time.time + BlowSeconds;
+        if (b.Player != null && b.Player == Player.Local) { BlowOwn(); return; }
+        if (b.Body != null) Carry(Pool.Play(at, to, size), b.Body, at);
     }
 
     /// <summary>Where the breath leaves and where to; false for everybody whose breath nobody would see.</summary>
@@ -142,9 +174,6 @@ internal static class Breath
             if (b.Player.CurrentVehicle != null) return false;
             var cam = PlayerSingleton<PlayerCamera>.Instance.transform;
             if (!Tracks.UnderOpenSky(cam.position + Vector3.down)) return false;
-            at = cam.position + cam.forward * 0.6f - cam.up * 0.17f;
-            to = cam.forward + cam.up * 0.08f;
-            size = 1.5f;
             return true;
         }
         if (b.Npc != null && (b.Npc.IsInVehicle || b.Npc.isInBuilding)) return false;
@@ -154,28 +183,34 @@ internal static class Breath
         var head = avatar.Effects.HeadBone;
         if (head == null || !Tracks.UnderOpenSky(avatar.transform.position)) return false;
         Vector3 forward = avatar.transform.forward;
-        // Fast walkers would run into their own cloud, so it starts further ahead of them.
-        at = head.position + Vector3.up * 0.04f + forward * (0.15f + Mathf.Clamp(b.Speed, 0f, 5f) * 0.06f);
+        at = head.position + Vector3.up * 0.04f + forward * 0.15f;
         to = forward + Vector3.down * 0.15f;
         return true;
     }
 
 #if DEBUG
+    private static float _holdUntil, _holdNext;
+
+    /// <summary>Keeps everybody around breathing without a break, so that any picture shows the clouds.</summary>
+    internal static void Hold(float seconds) => _holdUntil = Time.time + seconds;
+
     /// <summary>Lets everybody around breathe out at once and tells where the closest face is and where it looks.</summary>
     internal static string Now()
     {
         foreach (var b in All.Values) Breathe(b);
         var cam = PlayerSingleton<PlayerCamera>.Instance.transform.position;
-        var head = All.Values.Where(b => b.Npc != null && b.Avatar?.Effects?.HeadBone != null && !b.Npc.isInBuilding).OrderBy(b => (b.Last - cam).sqrMagnitude).FirstOrDefault();
+        var head = All.Values.Where(b => b.Npc != null && b.Avatar?.Effects?.HeadBone != null && !b.Npc.isInBuilding).OrderBy(b => b.Speed > 0.5f ? 0 : 1).ThenBy(b => (b.Last - cam).sqrMagnitude).FirstOrDefault();
         if (head == null) return $"{All.Count} breathe, no NPC";
         Vector3 at = head.Avatar!.Effects.HeadBone.position, to = head.Avatar.transform.forward;
-        return FormattableString.Invariant($"{All.Count} breathe, face {at.x:0.00} {at.y:0.00} {at.z:0.00} looks {to.x:0.00} {to.z:0.00}");
+        return FormattableString.Invariant($"{All.Count} breathe, face {at.x:0.00} {at.y:0.00} {at.z:0.00} looks {to.x:0.00} {to.z:0.00} walks {head.Speed:0.0}");
     }
 #endif
 
     internal static void End()
     {
         All.Clear();
+        Carried.Clear();
         Pool.Clear();
+        Own.Clear();
     }
 }
