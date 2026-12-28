@@ -2,6 +2,12 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.6] - 2026-12-28
+
+### Fixed
+
+- Snow no longer covers the furniture inside the drivable RV from RV Repair Van.
+
 ## [1.4.5] - 2026-12-28
 
 ### Fixed
