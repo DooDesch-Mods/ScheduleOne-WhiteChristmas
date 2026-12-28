@@ -5,8 +5,7 @@ using Il2CppScheduleOne.Equipping;
 using Il2CppScheduleOne.ItemFramework;
 using S1API.Items;
 using S1API.Utils;
-using S1API.Items.Storable;
-using ItemCreator = S1API.Items.ItemCreator;
+using ItemCreator = S1API.Items.Storable.ItemCreator;
 using ItemInstance = Il2CppScheduleOne.ItemFramework.ItemInstance;
 
 namespace WhiteChristmas.Snowballs;

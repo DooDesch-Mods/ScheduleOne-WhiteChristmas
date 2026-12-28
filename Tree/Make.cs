@@ -1,4 +1,4 @@
-using System.Reflection;
+using Il2CppScheduleOne.Core.Localization;
 using Il2CppScheduleOne.Interaction;
 
 namespace WhiteChristmas.Tree;
@@ -7,7 +7,6 @@ namespace WhiteChristmas.Tree;
 internal static class Make
 {
     private static readonly List<Object> Made = new();
-    private static bool _reportedDefaultMessageFailure;
 
     internal static T Own<T>(T thing, string name) where T : Object
     {
@@ -50,54 +49,22 @@ internal static class Make
     internal static InteractableObject Touch(Transform parent, Vector3 at, Vector3 size, Vector3 label, Action hovered, Action pressed)
     {
         var go = Node("touch", parent, at);
-        // Unity calls Awake immediately when an InteractableObject is added to an active object.
-        // On 0.4.8+ its serialized default message is a LocalizableString, not a string.
-        // Prepare the component before allowing Awake to run, just as a scene prefab would.
+        // Awake reads the serialized message as soon as the trigger becomes active.
         go.SetActive(false);
         go.layer = LayerMask.NameToLayer("Default");
         var box = go.AddComponent<BoxCollider>();
         box.isTrigger = true;
         box.size = size;
         var io = go.AddComponent<InteractableObject>();
-        PrepareDefaultMessage(io);
+        io._defaultMessage = new LocalizableString();
+        io._defaultMessage.SetNonLocalizedString(string.Empty);
         go.SetActive(true);
-        // Keep the existing prompt recovery if another game version still disables the component.
-        if (!io.enabled) io.enabled = true;
+        if (!io.enabled) Core.Log.Warning("tree: interaction disabled after activation on " + parent.name);
         io.Priority = 1;
         io.displayLocationPoint = Node("label", go.transform, label).transform;
         io.onHovered.AddListener(new Action(() => Guard(hovered)));
         io.onInteractStart.AddListener(new Action(() => Guard(pressed)));
         return io;
-    }
-
-    private static void PrepareDefaultMessage(InteractableObject io)
-    {
-        try
-        {
-            // IL2CPP exposes native fields through generated properties. Resolve the 0.4.8
-            // field by name so game 0.4.7 (without LocalizableString) still loads this DLL.
-            var property = typeof(InteractableObject).GetProperty("_defaultMessage",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (property == null || property.GetValue(io) != null) return;
-
-            var message = Activator.CreateInstance(property.PropertyType)
-                ?? throw new InvalidOperationException("could not create the default message");
-            var set = property.PropertyType.GetMethod("SetNonLocalizedString", new[] { typeof(string) })
-                ?? throw new MissingMethodException(property.PropertyType.FullName, "SetNonLocalizedString");
-            // Prompt callbacks will set the actual translated text, as before.
-            set.Invoke(message, new object[] { string.Empty });
-            property.SetValue(io, message);
-        }
-        catch (Exception e)
-        {
-            // Do not make a seasonal interactable unusable on an unfamiliar game version:
-            // the existing enable-after-Awake workaround remains available in Touch.
-            if (!_reportedDefaultMessageFailure)
-            {
-                _reportedDefaultMessageFailure = true;
-                Core.Log.Warning("tree: could not initialize the interaction default message before Awake: " + e.GetBaseException().Message);
-            }
-        }
     }
 
     private static void Guard(Action action)

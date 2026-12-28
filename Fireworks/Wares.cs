@@ -3,7 +3,7 @@ using Il2CppScheduleOne;
 using S1API.Items;
 using UnityEngine.Rendering;
 using WhiteChristmas.Snowballs;
-using ItemCreator = S1API.Items.ItemCreator;
+using ItemCreator = S1API.Items.Storable.ItemCreator;
 
 namespace WhiteChristmas.Fireworks;
 

@@ -2,6 +2,14 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.4] - 2026-12-28
+
+### Fixed
+
+- Storage racks can display Santa's Bell, fireworks and snowballs when you drag or quick-move items. Thanks to madjagstudios for the report.
+- Joining a winter game no longer causes repeated errors as the Christmas tree's interaction prompts load. Thanks to madjagstudios for reporting this.
+- Forest snow on Schedule I 0.4.9f5 now uses the game's own tree lighting and shadows.
+
 ## [1.4.3] - 2026-12-25
 
 ### Fixed
