@@ -7,7 +7,7 @@ All notable changes to White Christmas are documented here. Format based on [Kee
 ### Fixed
 
 - Fir trees nearby carry snow again on Schedule I 0.4.9f5 instead of turning dark grey.
-- Sunrooms and other rooms with a glass roof stay free of snow and footprints.
+- Snow no longer covers the floor of sunrooms and other rooms with a glass roof. Thin strips can still show there.
 - Snow can no longer be picked up during the opening of a new game.
 
 ## [1.4.4] - 2026-12-28
