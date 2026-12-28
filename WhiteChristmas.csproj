@@ -40,7 +40,7 @@
 
   <!-- Least versions of the needed mods, from thunderstore/manifest.json. -->
   <Import Project="$(WorkspaceLibPath)/../build/Requirements.props" Condition="Exists('$(WorkspaceLibPath)/../build/Requirements.props')" />
-  <Import Project="$(WorkspaceLibPath)/../build/L10n.props" Condition="Exists('$(WorkspaceLibPath)/../build/L10n.props')" />
+  <Import Project="$(WorkspaceLibPath)/../build/L10n.props" Condition="'$(DooDeschL10nImported)' != 'true' And Exists('$(WorkspaceLibPath)/../build/L10n.props')" />
 
   <ItemGroup>
     <Reference Include="$(Melon)/MelonLoader.dll" Private="false" />
@@ -57,6 +57,7 @@
     <Reference Include="$(Game)/Il2CppScheduleOne.Core.dll" Private="false" />
     <Reference Include="$(Game)/Il2CppFishNet.Runtime.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.Localization.dll" Private="false" Condition="Exists('$(Game)/Unity.Localization.dll')" />
     <Reference Include="$(Game)/UnityEngine.PhysicsModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="$(Game)/UnityEngine.AIModule.dll" Private="false" />

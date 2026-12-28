@@ -1,3 +1,4 @@
+using Il2CppScheduleOne.Core.Localization;
 using Il2CppScheduleOne.Interaction;
 
 namespace WhiteChristmas.Tree;
@@ -48,13 +49,17 @@ internal static class Make
     internal static InteractableObject Touch(Transform parent, Vector3 at, Vector3 size, Vector3 label, Action hovered, Action pressed)
     {
         var go = Node("touch", parent, at);
+        // Awake reads the serialized message as soon as the trigger becomes active.
+        go.SetActive(false);
         go.layer = LayerMask.NameToLayer("Default");
         var box = go.AddComponent<BoxCollider>();
         box.isTrigger = true;
         box.size = size;
         var io = go.AddComponent<InteractableObject>();
-        // On game 0.4.8 the component's Awake throws for one added at runtime, and Unity leaves it disabled: no prompt.
-        if (!io.enabled) io.enabled = true;
+        io._defaultMessage = new LocalizableString();
+        io._defaultMessage.SetNonLocalizedString(string.Empty);
+        go.SetActive(true);
+        if (!io.enabled) Core.Log.Warning("tree: interaction disabled after activation on " + parent.name);
         io.Priority = 1;
         io.displayLocationPoint = Node("label", go.transform, label).transform;
         io.onHovered.AddListener(new Action(() => Guard(hovered)));

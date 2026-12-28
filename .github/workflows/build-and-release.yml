@@ -38,8 +38,41 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/ScheduleOne-Workspace
+          ref: 4de9cee86eb4af7245c9c7682033043c92049dbd
           path: Workspace
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /build/*.props
+            /build/SourceNoticeWeave.cs
+            /compat/GameCompat.cs
+            /l10n/L10n.cs
+            /loader/LoaderCheck.cs
+            /lib/il2cpp/game.version
+            /lib/il2cpp/game/*.dll
+            /requirements/Require.cs
+            /lib/il2cpp/s1api/S1API.Il2Cpp.MelonLoader.dll
+            /lib/il2cpp/melonloader/0Harmony.dll
+            /lib/il2cpp/melonloader/Il2CppInterop.Common.dll
+            /lib/il2cpp/melonloader/Il2CppInterop.Runtime.dll
+            /lib/il2cpp/melonloader/MelonLoader.dll
+            /lib/il2cpp/melonloader/Mono.Cecil.dll
+            /lib/il2cpp/melonloader/Newtonsoft.Json.dll
+            /lib/il2cpp/melonloader/UnityEngine.Il2CppAssetBundleManager.dll
+            /tools/ci/mlvscan.sh
+            /tools/ci/readme-deps.py
           ssh-key: ${{ secrets.WORKSPACE_TOKEN }}
+
+      - name: Verify Schedule I 0.4.9f5 references
+        shell: python
+        run: |
+          import hashlib, json, pathlib
+          lib = pathlib.Path("Workspace/lib/il2cpp")
+          marker = json.loads((lib / "game.version").read_text(encoding="utf-8-sig"))
+          if (marker["label"], marker["branch"], marker["assembly"]) != ("0.4.9f5", "il2cpp", "Assembly-CSharp.dll"):
+              raise SystemExit(f"Expected 0.4.9f5 IL2CPP references, found {marker}")
+          actual = hashlib.md5((lib / "game/Assembly-CSharp.dll").read_bytes()).hexdigest()
+          if actual != marker["md5"].lower():
+              raise SystemExit(f"Assembly-CSharp.dll checksum {actual} differs from game.version {marker['md5']}")
 
       # thunderstore/manifest.json is the one list of dependency versions; the Thunderstore upload reads its deps from
       # there. A README that names another version of a DooDesch dependency stops the tag here.
@@ -205,6 +238,13 @@ jobs:
             echo "CHANGELOG_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # Check the GitHub-only Debug DLL before the Release scan can publish an attestation.
+      - name: Build the project (Debug, IL2CPP)
+        run: dotnet build WhiteChristmas.csproj --configuration Debug -f net6.0 /p:Version="${{ steps.version-check.outputs.version }}" /p:WorkspaceLibPath="${{ github.workspace }}/Workspace/lib"
+
+      - name: Scan Debug with MLVScan
+        run: bash Workspace/tools/ci/mlvscan.sh scan whitechristmas-debug=bin/Debug/net6.0/WhiteChristmas.dll
+
       - name: Build the project (Release, IL2CPP)
         run: dotnet build WhiteChristmas.csproj --configuration Release -f net6.0 /p:Version="${{ steps.version-check.outputs.version }}" /p:WorkspaceLibPath="${{ github.workspace }}/Workspace/lib"
 
@@ -254,9 +294,6 @@ jobs:
       #
       # The developer console commands (`wc help` lists them) exist only in the Debug
       # build. It stays off the player channels: the commands are test tools and the Debug build logs more.
-      - name: Build the project (Debug, IL2CPP)
-        run: dotnet build WhiteChristmas.csproj --configuration Debug -f net6.0 /p:Version="${{ steps.version-check.outputs.version }}" /p:WorkspaceLibPath="${{ github.workspace }}/Workspace/lib"
-
       - name: Package the Debug build
         run: |
           mkdir -p debug
