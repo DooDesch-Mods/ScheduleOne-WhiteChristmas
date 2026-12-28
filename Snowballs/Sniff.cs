@@ -107,8 +107,7 @@ internal static class Sniff
         if (cold && _nextBreath > 0 && Time.time >= _nextBreath)
         {
             _nextBreath = frozen < 4f ? Time.time + 1.6f : 0f;
-            Transform view = PlayerSingleton<PlayerCamera>.Instance.transform;
-            Effects.Burst("Breath", view.position + view.forward * 0.35f - view.up * 0.12f, view.forward);
+            Festive.Breath.BlowOwn();
         }
         Vignette(cold ? Mathf.Clamp01(frozen / 0.25f) * Mathf.Clamp01((FreezeSeconds - frozen) / 2f) : 0f);
         if (_tripping) Trip();
