@@ -77,6 +77,7 @@ for name, x0, z0, x1, z1, floor, want in ROOMS:
     if name == "storage-walkway":
         # Heights of the ground, of what is highest and of the covered ground across the walkway.
         print(run(f"wc probe {x0 - 1} {cz} {x1 - x0 + 2}")[-3000:])
+        print(run(f"wc near {cx} 6.8 {cz} 2")[-3000:])
     shot(f"roof_{name}_in",(x0 + 0.4, floor + 1.7, z0 + 0.4), (cx, floor, cz))
     shot(f"roof_{name}_top", (x0 - 6, floor + 9, z0 - 6), (cx, floor, cz))
 s1("cam", "release")
