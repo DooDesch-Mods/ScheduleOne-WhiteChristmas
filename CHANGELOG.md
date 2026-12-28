@@ -2,6 +2,13 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.7] - 2026-12-28
+
+### Fixed
+
+- Your own breath comes from your mouth, and people no longer walk through theirs.
+- Rain can no longer be heard while it snows, indoors and in vehicles too.
+
 ## [1.4.6] - 2026-12-28
 
 ### Fixed
