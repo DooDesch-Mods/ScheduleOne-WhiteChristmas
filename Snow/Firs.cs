@@ -1,3 +1,4 @@
+using DooDesch.Compat;
 using Il2CppScheduleOne.Instancing;
 using UnityEngine.Rendering;
 
@@ -7,7 +8,7 @@ namespace WhiteChristmas.Snow;
 internal static class Firs
 {
     private static readonly List<(InstancingManager.InstanceBuffer Buffer, Material Original)> Instanced = new();
-    private static readonly List<(Material Material, Texture Original, RenderTexture Frosted, Color Tint, Color Glow)> Pictures = new();
+    private static readonly List<(Material Material, Texture Original, RenderTexture Frosted, Color? Tint, Color? Glow)> Pictures = new();
     private static readonly List<(MeshRenderer Renderer, Material[] Original)> Single = new();
     private static readonly Dictionary<int, Material> ByTexture = new();
     private static bool _done;
@@ -40,27 +41,37 @@ internal static class Firs
             var original = b?.Material;
             if (original == null) continue;
             string shader = original.shader.name;
-            if (shader.Contains("InstancedLitBase"))
+            // 0.4.9 splits the old instance buffer into visible and shadow buffers with separate
+            // material property blocks. The custom shader only knows the old single-buffer layout.
+            // Preserve the game's rendering path on newer versions and frost its own texture instead.
+            if (shader.Contains("InstancedLitBase") && GameCompat.TryGet<ComputeBuffer>(b!, out var legacy, "Buffer") && legacy != null)
             {
                 var snowy = Fir(original.GetTexture("_BaseMap"), false);
                 snowy.enableInstancing = true;
                 snowy.EnableKeyword("WC_INSTANCED");
-                snowy.SetBuffer("_Instance", b!.Buffer);
-                b.Material = snowy;
+                snowy.SetBuffer("_Instance", legacy);
+                b!.Material = snowy;
                 Instanced.Add((b, original));
             }
-            else if (original.HasProperty("_BaseMap") && original.GetTexture("_BaseMap") is { } picture)
-            {
-                var frosted = Frost(picture, 1f);
-                original.SetTexture("_BaseMap", frosted);
-                // The green and yellow tint of the game would turn the snow lime.
-                Color tintBefore = original.GetColor("_TintColor"), glowBefore = original.GetColor("_SSSColor");
-                original.SetColor("_TintColor", new Color(0.86f, 0.9f, 0.97f));
-                original.SetColor("_SSSColor", glowBefore.g * 0.25f * new Color(0.8f, 0.9f, 1f));
-                Pictures.Add((original, picture, frosted, tintBefore, glowBefore));
-            }
-            else Core.Log.Warning("firs: unknown tree material " + original.name + " with shader " + shader);
+            else if (!FrostNative(original))
+                Core.Log.Warning("firs: unknown tree material " + original.name + " with shader " + shader);
         }
+    }
+
+    private static bool FrostNative(Material original)
+    {
+        // Multiple instance buffers can share one material: frost once and restore the real original.
+        if (Pictures.Any(p => p.Material == original)) return true;
+        if (!original.HasProperty("_BaseMap") || original.GetTexture("_BaseMap") is not { } picture) return false;
+        var frosted = Frost(picture, 1f);
+        original.SetTexture("_BaseMap", frosted);
+        // Neutralize the old forest tint if the shader exposes it, without assuming the new layout.
+        Color? tintBefore = original.HasProperty("_TintColor") ? original.GetColor("_TintColor") : null;
+        Color? glowBefore = original.HasProperty("_SSSColor") ? original.GetColor("_SSSColor") : null;
+        if (tintBefore.HasValue) original.SetColor("_TintColor", new Color(0.86f, 0.9f, 0.97f));
+        if (glowBefore.HasValue) original.SetColor("_SSSColor", glowBefore.Value.g * 0.25f * new Color(0.8f, 0.9f, 1f));
+        Pictures.Add((original, picture, frosted, tintBefore, glowBefore));
+        return true;
     }
 
     // Trees placed one by one, in planters and gardens.
@@ -125,8 +136,8 @@ internal static class Firs
             if (material != null)
             {
                 material.SetTexture("_BaseMap", original);
-                material.SetColor("_TintColor", tint);
-                material.SetColor("_SSSColor", glow);
+                if (tint.HasValue) material.SetColor("_TintColor", tint.Value);
+                if (glow.HasValue) material.SetColor("_SSSColor", glow.Value);
             }
             HeightMap.Drop(frosted);
         }
