@@ -265,16 +265,16 @@ internal sealed class HeightMap
     {
         private readonly bool[] _skip = Enumerable.Range(0, 32).Select(i => SkippedLayers.Contains(LayerMask.LayerToName(i))).ToArray();
         private readonly int _door = LayerMask.NameToLayer("Door");
-        private readonly Dictionary<int, (bool Road, bool Airy, bool Ground)> _kinds = new();
+        private readonly Dictionary<int, (bool Road, bool Airy, bool Ground, bool Glass)> _kinds = new();
         private readonly List<(Terrain Terrain, Vector3 At, Vector3 Size)> _terrains = Worlds.Terrains();
 
-        private (bool Road, bool Airy, bool Ground) Kind(Material mat)
+        private (bool Road, bool Airy, bool Ground, bool Glass) Kind(Material mat)
         {
             int id = mat.GetInstanceID();
             if (_kinds.TryGetValue(id, out var kind)) return kind;
             string n = mat.name.ToLowerInvariant(), s = mat.shader.name.ToLowerInvariant();
             bool road = (n.Contains("road") || n.Contains("intersection") || n.Contains("asphalt") || n.Contains("parking")) && !n.Contains("sidewalk");
-            return _kinds[id] = (road, Airy.Any(w => n.Contains(w) || s.Contains(w)), GroundWords.Any(n.Contains));
+            return _kinds[id] = (road, Airy.Any(w => n.Contains(w) || s.Contains(w)), GroundWords.Any(n.Contains), n.Contains("glass") || s.Contains("glass"));
         }
 
         /// <summary>Null when the mesh neither carries snow nor stops it.</summary>
@@ -298,7 +298,9 @@ internal sealed class HeightMap
             // Doors and glass carry no snow of their own but keep it out.
             bool stops = y >= 1f && Mathf.Max(x, z) >= 0.6f && !(kind.Airy && !see);
             bool solid = !see && !kind.Airy && Mathf.Min(x, z) >= 0.06f;
-            if (!solid && !stops) return null;
+            // A glass roof can lie too flat to stop snow from the side, but what is below it is still under a roof.
+            bool pane = see && kind.Glass && Mathf.Min(x, z) >= 0.6f;
+            if (!solid && !stops && !pane) return null;
             bool ground = solid && !isDoor && Mathf.Min(x, z) >= 1.2f && IsGround(go.name, kind.Ground, kind.Road, min, max, _terrains);
             return new Surface
             {
