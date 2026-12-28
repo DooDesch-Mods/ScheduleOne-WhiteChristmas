@@ -176,4 +176,6 @@ See [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/blo
 
 The quest icon uses tree-pine from [Lucide](https://lucide.dev) (ISC License, Copyright (c) Lucide Contributors).
 
+This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).
+
 The steps in snow are cut from [footsteps snow crunchy close](https://freesound.org/s/261222/) by lwdickens (CC0). The voice of Santa is cut from [santa - ho ho ho](https://freesound.org/s/110641/) by canucklovingbrit (CC0).
