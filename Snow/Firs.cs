@@ -65,7 +65,7 @@ internal static class Firs
         if (Pictures.Any(p => p.Material == original)) return true;
         if (!original.HasProperty("_BaseMap") || original.GetTexture("_BaseMap") is not { } picture) return false;
         // 0.4.9 darkens the texture of near trees by _Lightness (0.13), which turns white snow into dark grey. The snow
-        // gets full brightness; bark and needles are painted darker by the same factor so they look as before.
+        // gets full brightness; the bark is painted darker by the same factor so it looks as before.
         float? lightness = mesh && original.HasProperty("_Lightness") ? original.GetFloat("_Lightness") : null;
         float bark = 1f;
         if (lightness is > 0f and < SnowLightness)
@@ -123,7 +123,7 @@ internal static class Firs
     private const float SnowLightness = 1f;
 
     /// <summary>Paints snow onto the texture of a tree. bark: 0 for a flat picture, which is painted whole; for a mesh the
-    /// brightness its bark and needles keep; the bark gets no snow.</summary>
+    /// brightness its bark keeps, which gets no snow.</summary>
     private static RenderTexture Frost(Texture from, float brightness, float bark)
     {
         var rt = new RenderTexture(from.width, from.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)

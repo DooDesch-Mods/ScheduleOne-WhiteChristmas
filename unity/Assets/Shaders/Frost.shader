@@ -15,7 +15,7 @@ Shader "Hidden/WhiteChristmas/Frost"
             #include "UnityCG.cginc"
             #include "Noise.hlsl"
             sampler2D _MainTex;
-            float4 _WC_FrostSize; // texture size, brightness of bark and needles (0 = a flat picture without bark), brightness of the snow
+            float4 _WC_FrostSize; // texture size, brightness of the bark (0 = a flat picture without bark), brightness of the snow
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             v2f vert(float4 vertex : POSITION, float2 uv : TEXCOORD0)
             {
@@ -39,8 +39,8 @@ Shader "Hidden/WhiteChristmas/Frost"
                 {
                     // Seen from close by, green shows between larger clumps of snow, like on the tree on the town square.
                     float2 p = i.uv * _WC_FrostSize.xy;
-                    lies = smoothstep(-0.35, 0.05, WC_Noise(p * 0.02) + 0.5 * WC_Noise(p * 0.07 + 9) + sky / 9 * 0.6);
-                    c.rgb *= _WC_FrostSize.z;
+                    lies = smoothstep(-0.3, 0.1, WC_Noise(p * 0.009) + 0.5 * WC_Noise(p * 0.03 + 9) + sky / 9 * 0.6);
+                    c.rgb *= float3(0.31, 0.85, 0.33);
                 }
                 c.rgb = lerp(c.rgb, float3(0.86, 0.90, 0.97) * _WC_FrostSize.w, saturate(lies) * 0.92);
                 return c;
