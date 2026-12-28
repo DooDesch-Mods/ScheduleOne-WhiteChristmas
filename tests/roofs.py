@@ -17,6 +17,8 @@ ROOMS = [
     ("sunroom", -182.7, 109.7, -176.4, 121.0, -3.7, "dry"),
     ("greenhouse", 183.0, -26.2, 197.4, -20.8, 0.3, "dry"),
     ("carport", -168.1, 104.9, -162.6, 110.4, -4.0, "report"),
+    # The upper walkway of the storage unit, inside the hall. Its floor is raised, so only the pictures tell.
+    ("storage-walkway", -1.9, 104.2, 0.1, 113.3, 3.25, "report"),
     ("open-yard", -200.0, 108.0, -195.0, 118.0, -4.0, "open"),
 ]
 
@@ -43,10 +45,11 @@ def shot(name, eye, target):
 
 
 (ROOT / "shots").mkdir(exist_ok=True)
-for command in ("setowned bungalow", "setowned barn", "changecash 60000"):
+for command in ("setowned bungalow", "setowned barn", "setowned storageunit", "changecash 60000"):
     run(command)
 for site, build in (("bungalow", "ray.bungalow-sunroom"), ("bungalow", "ray.bungalow-carport"),
-                    ("barn", "ray.barn-greenhouse")):
+                    ("barn", "ray.barn-greenhouse"),
+                    ("storageunit", "ray.storageunit-loft"), ("storageunit", "ray.storageunit-east")):
     print(run(f"baseddiag site={site} phase complete {build}", 4)[-200:])
 run("settime 1200", 30)
 
