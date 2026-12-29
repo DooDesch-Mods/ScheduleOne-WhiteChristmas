@@ -350,24 +350,28 @@ internal static class Coats
         {
             var c = Moving[i];
             if (c.Body == null) { Moving.RemoveAt(i); continue; }
-            Vector3 at = c.Body.position, way = at - c.Was;
+            // Worked out here: Vector3 and Mathf are calls into the game under IL2CPP, and this runs for every car.
+            Vector3 at = c.Body.position;
+            float moved = Distance(at, c.Was);
+            var was = c.Was;
             c.Was = at;
-            float speed = way.magnitude / dt * 3.6f;
+            float speed = moved / dt * 3.6f;
             if (speed > 400f) continue; // the game put the car somewhere else
-            c.Speed = Mathf.Lerp(c.Speed, speed, Mathf.Clamp01(dt * 6f));
+            c.Speed += (speed - c.Speed) * Math.Clamp(dt * 6f, 0f, 1f);
             if (c.Speed > WindSpeed && c.Shed < 1f)
             {
-                c.Shed = Mathf.Min(1f, c.Shed + (c.Speed - WindSpeed) * WindForce * dt);
-                Powder(c, way.normalized, cam);
+                c.Shed = MathF.Min(1f, c.Shed + (c.Speed - WindSpeed) * WindForce * dt);
+                float per = moved > 0.00001f ? 1f / moved : 0f;
+                Powder(c, new Vector3((at.x - was.x) * per, (at.y - was.y) * per, (at.z - was.z) * per), cam);
             }
-            else if (c.Speed < 2f && c.Shed > 0f) c.Shed = Mathf.Max(0f, c.Shed - dt / SnowedIn);
+            else if (c.Speed < 2f && c.Shed > 0f) c.Shed = MathF.Max(0f, c.Shed - dt / SnowedIn);
             Draw(c);
         }
     }
 
     private static void Draw(CarSnow c)
     {
-        if (Mathf.Abs(c.Shed - c.Drawn) < 0.004f && (c.Shed is > 0f and < 1f || c.Shed == c.Drawn)) return;
+        if (MathF.Abs(c.Shed - c.Drawn) < 0.004f && (c.Shed is > 0f and < 1f || c.Shed == c.Drawn)) return;
         c.Drawn = c.Shed;
         foreach (var part in c.Parts) ShowShed(part);
     }
@@ -545,7 +549,7 @@ internal static class Coats
 #if DEBUG
                 SnowField.Follows &&
 #endif
-                c.Now != Look.None && c.Snow != null && c.Filter != null && ShapeDue(c) && (c.Filter.sharedMesh?.Pointer ?? IntPtr.Zero) != c.Mesh)
+                c.Now != Look.None && ShapeDue(c) && c.Snow != null && c.Filter != null && (c.Filter.sharedMesh?.Pointer ?? IntPtr.Zero) != c.Mesh)
             {
                 c.NextShape = Time.unscaledTime + 1f;
                 // Someone cut the model or gave it another shape, its snow still has the old one.
@@ -554,7 +558,8 @@ internal static class Coats
                 c.Now = Look.None;
                 if (c.Moves == null && c.Reach >= Building) SnowField.Changed(c.Renderer.name + " with a new shape");
             }
-            Vector3 at = c.Moves != null ? c.Moves.position : c.At;
+            // A moving thing and its renderer go together, and the renderer was just seen alive.
+            Vector3 at = c.Moves is not null ? c.Moves.position : c.At;
             float d = MathF.Max(0f, Distance(at, cam) - c.Reach);
             var want = d > (c.Reach < 1.1f ? SmallDistance : c.Reach < 3.1f ? MiddleDistance : 9999f) ? Look.None : d < SlabDistance + (c.Now == Look.Slab ? Slack : 0) ? Look.Slab : Look.Far;
             if (c.Level is { } level)

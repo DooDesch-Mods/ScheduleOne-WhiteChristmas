@@ -55,6 +55,8 @@ internal static class Tracks
         internal float Since;
         internal bool Left;
         internal bool Seen;
+        internal bool Lies;
+        internal float NextLook;
         internal float Snow;
         internal Il2CppScheduleOne.Skating.Skateboard? Board;
         internal readonly List<Tyre> Wheels = new();
@@ -76,6 +78,10 @@ internal static class Tracks
     private sealed class Car
     {
         internal LandVehicle Vehicle = null!;
+        internal Transform Body = null!;
+        /// <summary>Where the wheels were last looked at; infinitely far until they have been.</summary>
+        internal Vector3 At = new(float.PositiveInfinity, 0f, 0f);
+        internal Quaternion Turned;
         internal readonly List<Tyre> Tyres = new();
         internal bool Seen;
     }
@@ -131,7 +137,8 @@ internal static class Tracks
         Follow(Near, cam, fill, Far);
         Follow(Far, cam, fill, null);
         if (Time.unscaledTime >= _nextScan) { _nextScan = Time.unscaledTime + 0.5f; Scan(cam); }
-        foreach (var w in Walkers.Values) Walk(w);
+        float now = Time.time, frame = Time.deltaTime;
+        foreach (var w in Walkers.Values) Walk(w, now, frame);
         foreach (var c in Cars.Values) Drive(c);
         foreach (var t in IntroTyres) if (t.At != null) Roll(t, t.At.position, 0.12f);
         Flush();
@@ -226,7 +233,7 @@ internal static class Tracks
                 int id = v.GetInstanceID();
                 if (!Cars.TryGetValue(id, out var car))
                 {
-                    car = new Car { Vehicle = v };
+                    car = new Car { Vehicle = v, Body = v.transform };
                     // The list is wheels on 0.4.7 and Wheels on 0.4.8.
                     var wheels = GameCompat.Get<Il2CppSystem.Collections.Generic.List<Wheel>>(v, "Wheels", "wheels");
                     if (wheels == null) Core.Log.Warning($"tracks: {v.name} has no wheel list and leaves no tyre tracks");
@@ -272,30 +279,42 @@ internal static class Tracks
         w.Seen = true;
     }
 
-    private static void Walk(Walker w)
+    // Runs every frame for every body around. Each look into the game costs, so most are made only when a step is due,
+    // and the numbers are worked out here: Vector3 and Mathf are calls into the game under IL2CPP.
+    private static void Walk(Walker w, float now, float frame)
     {
         if (w.Body == null) return;
         Vector3 at = w.Body.position;
-        Vector3 step = at - w.Last;
+        float x = at.x - w.Last.x, y = at.y - w.Last.y, z = at.z - w.Last.z;
         w.Last = at;
-        float flat = new Vector2(step.x, step.z).magnitude;
+        float flat = MathF.Sqrt(x * x + z * z);
         if (flat > 3f) return; // teleported
-        if (w.Npc != null && (w.Npc.IsInVehicle || w.Npc.isInBuilding)) return;
-        if (w.Player != null && w.Player.CurrentVehicle != null) return;
-        if (w.Player != null && w.Player.ActiveSkateboard is { } board && board != null) { Ride(w, board); return; }
+        if (w.Player is not null && w.Player.CurrentVehicle != null) return;
+        if (w.Player is not null && w.Player.ActiveSkateboard is { } board && board != null) { Ride(w, board); return; }
 
-        if (w.Npc != null && w.Npc.Avatar != null && w.Npc.Avatar.Ragdolled)
+        if (w.Npc is not null)
         {
-            // A fallen body lies in its own hollow.
-            var hip = w.Npc.Avatar.MiddleSpine;
-            if (hip != null) Dent(hip.position, 0.38f, 0.8f, 0.5f);
-            return;
+            if (now >= w.NextLook)
+            {
+                w.NextLook = now + 0.25f;
+                w.Lies = w.Npc.Avatar != null && w.Npc.Avatar.Ragdolled;
+            }
+            if (w.Lies)
+            {
+                // A fallen body lies in its own hollow.
+                if (w.Npc.IsInVehicle || w.Npc.isInBuilding || w.Npc.Avatar == null) return;
+                var hip = w.Npc.Avatar.MiddleSpine;
+                if (hip != null) Dent(hip.position, 0.38f, 0.8f, 0.5f);
+                return;
+            }
         }
         w.Since += flat;
-        float speed = flat / Mathf.Max(Time.deltaTime, 0.001f);
-        float stride = Mathf.Lerp(0.55f, 1.15f, speed / 6f);
+        float speed = flat / MathF.Max(frame, 0.001f);
+        float stride = 0.55f + 0.6f * Math.Clamp(speed / 6f, 0f, 1f);
         if (w.Since < stride || flat < 0.0005f) return;
         w.Since = 0;
+        if (w.Npc is not null && (w.Npc.IsInVehicle || w.Npc.isInBuilding)) return;
+        Vector3 step = new(x, y, z);
         w.Left = !w.Left;
         Vector3 dir = new Vector3(step.x, 0, step.z).normalized;
         Vector3 side = new Vector3(dir.z, 0, -dir.x) * (w.Left ? -0.11f : 0.11f);
@@ -323,6 +342,14 @@ internal static class Tracks
     private static void Drive(Car car)
     {
         if (car.Vehicle == null) return;
+        // The wheels of a car that neither moved nor turned draw nothing; two looks instead of eight.
+        Vector3 at = car.Body.position;
+        Quaternion turned = car.Body.rotation;
+        float x = at.x - car.At.x, z = at.z - car.At.z;
+        float dot = MathF.Abs(turned.x * car.Turned.x + turned.y * car.Turned.y + turned.z * car.Turned.z + turned.w * car.Turned.w);
+        if (x * x + z * z < 0.02f * 0.02f && dot > 0.99999f) return;
+        car.At = at;
+        car.Turned = turned;
         foreach (var t in car.Tyres) if (t.At != null) Roll(t, t.At.position, 0.12f);
     }
 
