@@ -9,12 +9,12 @@ Shader "WhiteChristmas/Flakes"
     }
     SubShader
     {
-        // Solid and before the sky: the game lays its fog over everything at the end, by depth. A flake without depth
-        // would count as far as the sky behind it and vanish there.
-        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "TransparentCutout" "Queue" = "AlphaTest+50" "IgnoreProjector" = "True" }
+        // Solid, in the G-buffer: the game lays its fog over everything at the end, by the depth it copied right after
+        // the G-buffer. A flake that is not in it counts as far as the sky behind it and vanishes there.
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "TransparentCutout" "Queue" = "AlphaTest+50" "IgnoreProjector" = "True" "UniversalMaterialType" = "Unlit" }
         Pass
         {
-            Tags { "LightMode" = "UniversalForwardOnly" }
+            Tags { "LightMode" = "UniversalGBuffer" }
             ZWrite On
             Cull Off
             HLSLPROGRAM
@@ -72,21 +72,31 @@ Shader "WhiteChristmas/Flakes"
                 o.colour = half4(light * 1.05 + 0.02, a * 0.9);
                 return o;
             }
-            half4 Frag(V i) : SV_Target
+            // As see-through as the soft dot, in a pattern of whole and missing pixels.
+            void Cut(V i)
             {
-                // As see-through as before, in a pattern of whole and missing pixels.
                 half a = i.colour.a * smoothstep(1.0, 0.35, length(i.uv));
                 float pattern = frac(52.9829189 * frac(dot(i.pos.xy, float2(0.06711056, 0.00583715))));
                 clip(a - max(pattern, 0.01));
-                return half4(i.colour.rgb, 1);
+            }
+            // Black surface, no lit material: the colour is the light it sends out.
+            struct G { half4 albedo : SV_Target0; half4 specular : SV_Target1; half4 normal : SV_Target2; half4 light : SV_Target3; };
+            G Frag(V i)
+            {
+                Cut(i);
+                G o;
+                o.albedo = 0;
+                o.specular = half4(0, 0, 0, 1);
+                o.normal = half4(0, 1, 0, 0);
+                o.light = half4(i.colour.rgb, 1);
+                return o;
             }
             ENDHLSL
         }
         Pass
         {
-            Tags { "LightMode" = "DepthOnly" }
+            Tags { "LightMode" = "UniversalForward" }
             ZWrite On
-            ColorMask 0
             Cull Off
             HLSLPROGRAM
             #pragma target 4.5
@@ -143,12 +153,16 @@ Shader "WhiteChristmas/Flakes"
                 o.colour = half4(light * 1.05 + 0.02, a * 0.9);
                 return o;
             }
-            half4 Frag(V i) : SV_Target
+            // As see-through as the soft dot, in a pattern of whole and missing pixels.
+            void Cut(V i)
             {
-                // As see-through as before, in a pattern of whole and missing pixels.
                 half a = i.colour.a * smoothstep(1.0, 0.35, length(i.uv));
                 float pattern = frac(52.9829189 * frac(dot(i.pos.xy, float2(0.06711056, 0.00583715))));
                 clip(a - max(pattern, 0.01));
+            }
+            half4 Frag(V i) : SV_Target
+            {
+                Cut(i);
                 return half4(i.colour.rgb, 1);
             }
             ENDHLSL
