@@ -7,6 +7,8 @@ namespace WhiteChristmas.Snow;
 internal static class Heat
 {
     private const int Most = 64;
+    /// <summary>Radius in m of the thawed patch at a manhole, wide enough to leave its lid bare.</summary>
+    private const float Melt = 1.2f;
 
     private sealed class Source
     {
@@ -22,7 +24,7 @@ internal static class Heat
     private static readonly (string Part, float Radius, float Strength)[] Known =
     {
         ("firepit", 2.6f, 1f), ("fire_pit", 2.6f, 1f), ("fire pit", 2.6f, 1f), ("campfire", 2.6f, 1f), ("bonfire", 3.2f, 1f), ("flames big", 3.4f, 1f), ("flames", 1.6f, 1f),
-        ("fire barrel", 1.8f, 1f), ("vfx_fire", 3f, 1f), ("manhole", 0.75f, 1f), ("chimney", 1f, 0.9f), ("steam", 1.1f, 0.9f),
+        ("fire barrel", 1.8f, 1f), ("vfx_fire", 3f, 1f), ("chimney", 1f, 0.9f), ("steam", 1.1f, 0.9f),
     };
 
     internal static void Collect()
@@ -35,12 +37,21 @@ internal static class Heat
             if (r == null) continue;
             string name = r.gameObject.name.ToLowerInvariant();
             if (name.Contains("extinguisher") || name.Contains("hydrant") || name.Contains("escape")) continue;
+            // The road piece around a manhole carries its name too, with its middle well beside the lid.
             foreach (var (part, radius, strength) in Known)
             {
                 if (!name.Contains(part)) continue;
                 Add(r, part, radius, 2.5f, part == "chimney" ? 0.3f : 0.6f, strength);
                 break;
             }
+        }
+        foreach (var manhole in Object.FindObjectsOfType<Il2CppScheduleOne.Doors.ManholeCoverMovement>(true))
+        {
+            // Warm air around the shaft, and around the lid wherever it lies.
+            Add(manhole, "manhole", Melt, 2.5f, 0.6f, 1f);
+            var part = manhole.transform.Find("Cover");
+            var lid = part != null ? part.GetComponentInChildren<MeshRenderer>() : null;
+            if (lid != null) Add(lid, "manhole lid", Melt, 2.5f, 0.6f, 1f);
         }
         foreach (var light in Object.FindObjectsOfType<Light>(true))
         {
@@ -65,7 +76,9 @@ internal static class Heat
         var spots = new List<(Vector4 At, Vector4 Reach)>();
         foreach (var s in Sources)
         {
-            Vector3 p = s.Spot;
+            // Read each time: a lid moves.
+            var moving = s.At != null ? s.At.TryCast<Renderer>() : null;
+            Vector3 p = moving != null ? moving.bounds.center : s.Spot;
             if (p.x < rect.x - s.Radius || p.x > rect.x + rect.z + s.Radius || p.z < rect.y - s.Radius || p.z > rect.y + rect.z + s.Radius) continue;
             if (s.At == null || !s.At.gameObject.activeInHierarchy) continue;
             // Flames are made of several objects in one spot.
