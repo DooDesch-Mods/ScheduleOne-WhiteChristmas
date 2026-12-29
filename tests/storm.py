@@ -1,7 +1,10 @@
 """The snowstorm that takes the place of heavy rain. Needs the Debug build, a loaded save and a slot started with
 -Full: python -I tests/storm.py <slot> [folder for the clip]
-Films the change from calm winter weather to the storm and prints PASS or FAIL for the sound, the rain and the log."""
+Films the change from calm winter weather to the storm, takes pictures of a lull and a squall by day and at a street lamp
+at night, and prints PASS or FAIL for the sound, the rain, the lamps and the log."""
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -56,7 +59,33 @@ time.sleep(14)
 code, out = py(TOOLS / "film" / "film.py", "--slot", SLOT, "--out", OUT, "--name", "storm_live", "--seconds", 12, "--fps", 30,
                "--pre", CAMERA)
 check(code == 0, "clip of the full storm with sound" + ("" if code == 0 else ": " + out[-600:]))
+
+
+def picture(name, eye, target):
+    text = s1("cam", "shot", "--eye", *eye, "--target", *target, "--hud", "hide", "--sight", "off", "--settle", 30)
+    found = re.findall(r'[A-Z]:[^"\n]+?\.png', text.replace("\\\\", "\\"))
+    if found:
+        shutil.copy(found[-1], OUT / f"{name}.png")
+    check(bool(found), f"picture {OUT / (name + '.png')}" + ("" if found else ": " + text[-300:]))
+
+
+STREET = ((-30, 3, 52), (-55, 1.5, 62))
+for clock, hour in ((1300, "day"), (2100, "night")):
+    s1("run", f"settime {clock}")
+    for squall, mood in ((0, "lull"), (1, "squall")):
+        s1("run", f"wc squall {squall}")
+        # The lamps are read a few per frame, and the sight follows the snow within a few seconds.
+        time.sleep(8)
+        picture(f"storm_{hour}_{mood}", *STREET)
+        picture(f"storm_{hour}_{mood}_sky", STREET[0], (-50, 12, 60))
+state = s1("run", "wc snow")
+print(state[-400:])
+lit = re.search(r"(\d+) of (\d+) lamps shine", state)
+check(lit is not None and int(lit[1]) > 0, "street lamps light up the snow at night")
+s1("run", "wc squall")
 log = s1("log", "-n", 4000)
+check("snowfall failed in" not in log and "fog failed in" not in log, "neither the snow nor the fog was switched off by an error")
+check("is not supported here" not in log, "every shader is supported")
 check("the storm howls with" in log, "storm sound started")
 check("the storm stays silent" not in log, "the wind sound of the game was found")
 sounds = s1("run", "wc sounds")
