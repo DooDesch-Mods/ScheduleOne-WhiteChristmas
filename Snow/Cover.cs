@@ -118,7 +118,8 @@ internal sealed class Cover
         return rooms;
     }
 
-    // No snow gets onto a floor inside a room, whatever its walls and windows are built of.
+    // No snow gets onto a floor inside a room, whatever its walls and windows are built of. The floor the map found can lie
+    // below the box of the room, where a house stands on a raised floor.
     private void Clear(CommandBuffer cmd, Vector4 rect, List<BasicEnclosure> rooms)
     {
         if (rooms.Count == 0) return;
@@ -130,7 +131,7 @@ internal sealed class Cover
         {
             var t = room.transform;
             float middle = t.TransformPoint(room.Center).y, half = Mathf.Abs(room.Size.y * t.lossyScale.y) / 2f;
-            cmd.SetGlobalVector("_WC_Room", new Vector4(middle - half - 0.5f, middle + half, 0, 0));
+            cmd.SetGlobalVector("_WC_Room", new Vector4(middle - half - 1.5f, middle + half, 0, 0));
             cmd.DrawMesh(Floor, t.localToWorldMatrix * Matrix4x4.TRS(room.Center, Quaternion.identity, room.Size), _under, 0, 7);
         }
         (_work, _back) = (_back, _work);
