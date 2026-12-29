@@ -116,25 +116,39 @@ internal sealed class Cover
         (Low, _work) = (_work, Low);
     }
 
-    /// <summary>The rooms of the game itself, the boxes in which it muffles the rain. Openings are left out.</summary>
-    internal static List<BasicEnclosure> Rooms()
+    // What the last search found, switched off ones included: the game switches buildings off that are far away.
+    private static readonly List<BasicEnclosure> GameRooms = new();
+    private static readonly List<(Component Part, object Volume)> BuiltParts = new();
+
+    /// <summary>
+    /// Searches the scene for rooms and says how many there are. A search like this can take over a tenth of a second on a
+    /// big save, so it runs only when the map is new or was changed, never on a timer or for every near map.
+    /// </summary>
+    internal static int Search()
     {
-        var rooms = new List<BasicEnclosure>();
-        foreach (var room in Object.FindObjectsOfType<BasicEnclosure>())
-            if (room != null && !room.IsBlendZone) rooms.Add(room);
-        return rooms;
+        GameRooms.Clear();
+        foreach (var room in Object.FindObjectsOfType<BasicEnclosure>(true))
+            if (room != null && !room.IsBlendZone) GameRooms.Add(room);
+        SearchBuilt();
+        return GameRooms.Count + BuiltParts.Count;
     }
 
-    /// <summary>How many rooms keep the snow out right now.</summary>
-    internal static int RoomCount() => Rooms().Count + BuiltRooms().Count;
+    internal static void Forget()
+    {
+        GameRooms.Clear();
+        BuiltParts.Clear();
+    }
+
+    /// <summary>The rooms of the game itself, the boxes in which it muffles the rain. Openings are left out.</summary>
+    internal static List<BasicEnclosure> Rooms() => GameRooms.FindAll(room => room != null && room.gameObject.activeInHierarchy);
 
     private static Type? _volumeType;
     private static bool _volumeLooked;
 
     // The rooms Based builds, which it marks with the game's interior boxes. The game's own boxes of that kind are left out.
-    private static List<Bounds> BuiltRooms()
+    private static void SearchBuilt()
     {
-        var boxes = new List<Bounds>();
+        BuiltParts.Clear();
         try
         {
             if (!_volumeLooked)
@@ -143,14 +157,12 @@ internal sealed class Cover
                 _volumeType = AccessTools.TypeByName("Il2CppScheduleOne.Reflections.InteriorVolume");
                 if (_volumeType == null) Core.Log.Msg("snow: this game version has no interior boxes; rooms Based builds are not told apart");
             }
-            if (_volumeType == null) return boxes;
-            var size = AccessTools.DeclaredProperty(_volumeType, "_size");
-            foreach (var found in Object.FindObjectsOfType(Il2CppType.From(_volumeType)))
+            if (_volumeType == null) return;
+            foreach (var found in Object.FindObjectsOfType(Il2CppType.From(_volumeType), true))
             {
                 var part = found.TryCast<Component>();
                 if (part == null || !part.name.StartsWith("Based_RoomLight ")) continue;
-                var volume = Activator.CreateInstance(_volumeType, part.Pointer)!;
-                boxes.Add(new Bounds(part.transform.position, (Vector3)size.GetValue(volume)!));
+                BuiltParts.Add((part, Activator.CreateInstance(_volumeType, part.Pointer)!));
             }
         }
         catch (Exception e)
@@ -158,6 +170,15 @@ internal sealed class Cover
             Core.Log.Warning($"snow: the rooms Based builds could not be read, snow may blow into them: {e.Message}");
             _volumeType = null;
         }
+    }
+
+    private static List<Bounds> BuiltRooms()
+    {
+        var boxes = new List<Bounds>();
+        if (_volumeType == null) return boxes;
+        var size = AccessTools.DeclaredProperty(_volumeType, "_size");
+        foreach (var (part, volume) in BuiltParts)
+            if (part != null && part.gameObject.activeInHierarchy) boxes.Add(new Bounds(part.transform.position, (Vector3)size.GetValue(volume)!));
         return boxes;
     }
 

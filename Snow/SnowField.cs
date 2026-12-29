@@ -42,8 +42,10 @@ internal static class SnowField
     private static readonly HashSet<(int, int, int)> Wanted = new();
     private static object? _collecting;
     private static bool _ready;
-    private static float _amount, _nextRefresh, _nextRooms;
-    private static int _rooms = -1;
+    private static float _amount, _nextRefresh, _roomsSince;
+    private static int _rooms, _roomLooks;
+    /// <summary>Seconds after a new or changed map at which the rooms are searched for once more.</summary>
+    private static readonly float[] RoomLooks = { 3f, 8f, 20f };
     private static Vector3 _tilesAt;
     private static int _nearDraws;
     private static double _nearMs;
@@ -101,8 +103,7 @@ internal static class SnowField
         _root = new GameObject("WhiteChristmas Snow");
         _ready = false;
         _amount = 0f;
-        _nextRooms = 0f;
-        _rooms = -1;
+        _roomLooks = RoomLooks.Length;
         Shader.SetGlobalFloat("_WC_Amount", 0f);
         Surfaces.Clear();
         _collecting = MelonCoroutines.Start(HeightMap.Collect(Surfaces, OnCollected));
@@ -131,6 +132,7 @@ internal static class SnowField
             Plants.Begin();
             Coats.Begin(Surfaces, standIns, _far, _capture!);
             Heat.Collect();
+            FindRooms();
             Core.Log.Msg("snow: " + Heat.Describe());
             _ready = true;
             _rv = null;
@@ -163,12 +165,12 @@ internal static class SnowField
         WatchRv();
         WatchBuilders();
         WatchWorld(cam);
-        // A mod puts the box of a room in some seconds after its walls: no snow may blow into it until the next refresh.
-        if (Time.unscaledTime >= _nextRooms)
+        // A mod puts the box of a room in some seconds after its walls: no snow may blow into it.
+        if (_roomLooks < RoomLooks.Length && Time.unscaledTime >= _roomsSince + RoomLooks[_roomLooks])
         {
-            _nextRooms = Time.unscaledTime + 3f;
-            int rooms = Cover.RoomCount();
-            if (_rooms >= 0 && rooms != _rooms)
+            _roomLooks++;
+            int rooms = Cover.Search();
+            if (rooms != _rooms)
             {
                 _nextRefresh = 0f;
                 Core.Log.Msg($"snow: {rooms} rooms now keep the snow out, {_rooms} before");
@@ -444,9 +446,18 @@ internal static class SnowField
             }
             _stale = true;
             _nextWorld = _nextRefresh = 0f;
+            FindRooms();
             Core.Log.Msg($"snow: looked through the map again because of {why}: {came} models came, {gone} went");
         }
         catch (Exception e) { Core.Log.Error($"snow: the map could not be looked through again after {why}: {e}"); }
+    }
+
+    // Searches for the rooms of a new or changed map, and a few times after it for those that come later.
+    private static void FindRooms()
+    {
+        _rooms = Cover.Search();
+        _roomsSince = Time.unscaledTime;
+        _roomLooks = 0;
     }
 
     private static System.Collections.IEnumerator Paint(Vector3 cam)
@@ -622,6 +633,7 @@ internal static class SnowField
         _far = _near = _next = null;
         _cover = null;
         Heat.Clear();
+        Cover.Forget();
         Coats.End();
         Plants.End();
     }
