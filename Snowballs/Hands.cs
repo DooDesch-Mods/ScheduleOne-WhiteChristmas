@@ -129,8 +129,16 @@ internal static class Hands
             && PlayerSingleton<PlayerCamera>.InstanceExists && PlayerSingleton<PlayerCamera>.Instance.ActiveUIElementCount == 0
             && Singleton<PauseMenu>.InstanceExists && !Singleton<PauseMenu>.Instance.IsPaused
             && Singleton<ViewmodelAvatar>.InstanceExists && PlayerSingleton<PlayerInventory>.InstanceExists
-            // In the opening of a new game the player only watches.
-            && !(Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.InstanceExists && Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.Instance.IsPlaying);
+            && !InOpening();
+    }
+
+    // In the opening of a new game the player only watches. The game never takes IsPlaying back afterwards,
+    // it switches the whole intro off, so both have to be asked.
+    private static bool InOpening()
+    {
+        if (!Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.InstanceExists) return false;
+        var intro = Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.Instance;
+        return intro.IsPlaying && intro.gameObject.activeInHierarchy;
     }
 
     private static void TryScoop()
@@ -440,7 +448,7 @@ internal static class Hands
             case "throw" when _state == State.Holding && held != null: _wind = 0.8f; Throw(held); break;
             case "sniff" when _state == State.Holding: StartSniff(); break;
         }
-        return $"hands: {_state}, held {(held == null ? "nothing" : held.ItemInstance.ID + " x" + held.Quantity)}";
+        return $"hands: {_state}, can use them {CanUseHands()}, held {(held == null ? "nothing" : held.ItemInstance.ID + " x" + held.Quantity)}";
     }
 #endif
 
