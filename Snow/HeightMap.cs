@@ -314,7 +314,8 @@ internal sealed class HeightMap
                 && all.Any(m => m != null && Kind(m).Road) && IsGround(go.name, kind.Ground, true, min, max, _terrains))
                 ground = road = true;
             var holder = r.transform.parent;
-            bool bridge = go.name.ToLowerInvariant().Contains("bridge") || holder != null && holder.name.ToLowerInvariant().Contains("bridge");
+            // The railway over the street is built of overpass segments, its divider along the middle included.
+            bool bridge = Spans(go.name) || holder != null && Spans(holder.name);
             return new Surface
             {
                 Bridge = bridge,
@@ -322,6 +323,12 @@ internal sealed class HeightMap
                 Ground = ground, Stops = stops, Coat = solid && !ground && !isDoor,
             };
         }
+    }
+
+    private static bool Spans(string name)
+    {
+        string n = name.ToLowerInvariant();
+        return n.Contains("bridge") || n.Contains("overpass");
     }
 
     // Roads anywhere, bridge decks included; other flat meshes when they lie on the terrain.
