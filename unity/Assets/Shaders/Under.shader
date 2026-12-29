@@ -297,7 +297,7 @@ Shader "Hidden/WhiteChristmas/Under"
             float4 frag(v2f i) : SV_Target
             {
                 float4 s = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
-                if (s.x < _WC_Room.x || s.x > _WC_Room.y) discard;
+                if (s.z <= 0 || s.x < _WC_Room.x || s.x > _WC_Room.y) discard;   // open sky is never a room
                 s.z = 10;
                 return s;
             }
