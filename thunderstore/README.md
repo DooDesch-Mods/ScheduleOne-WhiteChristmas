@@ -2,6 +2,8 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/whitechristmas](https://support.doodesch.de/whitechristmas).
 
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/3502) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-WhiteChristmas/releases/latest).
+
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
 ![Version](https://img.shields.io/badge/version-1.4.7-blue)
