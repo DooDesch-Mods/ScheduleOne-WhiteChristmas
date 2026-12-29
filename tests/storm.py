@@ -34,10 +34,10 @@ def check(ok, what):
 OUT.mkdir(parents=True, exist_ok=True)
 for command in ("wc winter on", "setweather clear", "settime 1300"):
     s1("run", command)
-s1("tp", -15, 1.2, 94)
-time.sleep(25)
-code, out = py(TOOLS / "film" / "film.py", "--slot", SLOT, "--out", OUT, "--name", "snowstorm", "--seconds", 30, "--step", 2.5,
-               "--pre", "!cam set --eye -13 3.4 104 --target -20 1.6 88 --hud hide --sight off",
+s1("tp", -30, 1.2, 55)
+time.sleep(14)
+code, out = py(TOOLS / "film" / "film.py", "--slot", SLOT, "--out", OUT, "--name", "snowstorm", "--seconds", 24, "--step", 2.5,
+               "--pre", "!cam set --eye -30 3 52 --target -55 1.5 62 --hud hide --sight off",
                "--at", 3, "setweather heavyrain")
 check(code == 0, f"clip {OUT / 'snowstorm.mp4'}" + ("" if code == 0 else ": " + out[-600:]))
 log = s1("log", "-n", 4000)

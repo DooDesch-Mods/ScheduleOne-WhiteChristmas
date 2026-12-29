@@ -11,7 +11,7 @@ namespace WhiteChristmas.Snow;
 internal static class Snowfall
 {
     // Ordinary snowfall uses the first share of the flakes, a storm all of them.
-    private const int FlakeCount = 34000;
+    private const int FlakeCount = 90000;
     private const float CalmShare = 14000f / FlakeCount;
     private static readonly Vector3 Box = new(36f, 20f, 36f);
 
@@ -64,6 +64,7 @@ internal static class Snowfall
         // Without the height map the flakes would fall through roofs.
         _shown = Mathf.MoveTowards(_shown, SnowField.Ready ? Strength * Season.Flakes : 0f, Time.deltaTime * 0.25f);
         Shader.SetGlobalFloat("_WC_FlakeAmount", _shown * Mathf.Lerp(CalmShare, 1f, Storm));
+        Bundle.Material("WhiteChristmas/Flakes").SetFloat("_Size", 0.022f * (1f + 0.6f * Storm));
 
         if (Time.unscaledTime < _nextRainScan) return;
         _nextRainScan = Time.unscaledTime + 1f;
@@ -113,7 +114,7 @@ internal static class Snowfall
         var me = Player.Local;
         bool outside = me != null && me.CurrentVehicle == null && Tracks.UnderOpenSky(me.transform.position);
         float slider = Singleton<AudioManager>.InstanceExists ? Singleton<AudioManager>.Instance.GetVolume(EAudioType.Weather) : 1f;
-        float target = Storm * (0.5f + 0.5f * gust) * (outside ? 0.8f : 0.2f) * slider;
+        float target = Storm * (0.7f + 0.3f * gust) * (outside ? 1f : 0.25f) * slider;
         _howl.volume = Mathf.MoveTowards(_howl.volume, target, Time.deltaTime * 0.5f);
     }
 
