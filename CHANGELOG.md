@@ -2,6 +2,13 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.9] - 2026-12-29
+
+### Fixed
+
+- You can pick up snow again after the intro of a new game, and fireworks and Santa's bell work there too.
+- Snowballs and Santa's bell work again after you go back to the menu and load a save.
+
 ## [1.4.8] - 2026-12-29
 
 ### Added
