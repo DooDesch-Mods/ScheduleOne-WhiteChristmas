@@ -55,6 +55,7 @@ Shader "Hidden/WhiteChristmas/Capture"
             #pragma vertex FullVert
             #pragma fragment frag
             sampler2D _WC_TerrainHeight;
+            sampler2D _WC_TerrainHoles;  // 0 where the ground is dug away
             float4 _WC_TerrainPos;   // position
             float4 _WC_TerrainSize;  // size, w = height map resolution
             float4 frag(FullOut i, out float depth : SV_Depth) : SV_Target
@@ -62,6 +63,7 @@ Shader "Hidden/WhiteChristmas/Capture"
                 float2 xz = _WC_CapRect.xy + i.uv * _WC_CapRect.z;
                 float2 t = (xz - _WC_TerrainPos.xz) / _WC_TerrainSize.xz;
                 if (any(t < 0) || any(t > 1)) discard;
+                if (tex2Dlod(_WC_TerrainHoles, float4(t, 0, 0)).r < 0.5) discard;
                 float res = _WC_TerrainSize.w;
                 float2 uv = (t * (res - 1) + 0.5) / res;
                 float h = tex2Dlod(_WC_TerrainHeight, float4(uv, 0, 0)).r * _WC_TerrainSize.y * (65535.0 / 32766.0) + _WC_TerrainPos.y;

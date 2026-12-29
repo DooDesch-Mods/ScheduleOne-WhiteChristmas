@@ -137,6 +137,9 @@ internal sealed class HeightMap
             var data = terrain.terrainData;
             var size = data.size;
             cmd.SetGlobalTexture("_WC_TerrainHeight", new RenderTargetIdentifier(data.heightmapTexture));
+            // Whole where the terrain keeps no holes.
+            Texture holes = data.holesTexture;
+            cmd.SetGlobalTexture("_WC_TerrainHoles", new RenderTargetIdentifier(holes != null ? holes : Texture2D.whiteTexture));
             cmd.SetGlobalVector("_WC_TerrainPos", terrain.transform.position);
             cmd.SetGlobalVector("_WC_TerrainSize", new Vector4(size.x, size.y, size.z, data.heightmapResolution));
             cmd.DrawMesh(Shapes.FullScreen, Matrix4x4.identity, mat, 0, pass);
