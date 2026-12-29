@@ -59,23 +59,25 @@ Shader "WhiteChristmas/Flakes"
                 // Nothing falls under a roof or into the ground.
                 a *= step(WC_Sky(ws.xz) + 0.04, ws.y);
 
-                // Flakes that fade out shrink instead, there is no half-seen dot.
-                float size = _Size * (0.6 + 0.8 * frac(v.seed.y * 31.7)) * saturate(a);
+                float size = _Size * (0.6 + 0.8 * frac(v.seed.y * 31.7)) * (a > 0 ? 1 : 0);
                 float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
                 // Drawn out along the way they fly, as far as the camera sees that way.
                 float2 way = mul((float3x3)UNITY_MATRIX_V, normalize(float3(0.9, -0.55, 0.45))).xy;
                 way = dot(way, way) > 0.01 ? normalize(way) : float2(0, -1);
                 float3 along = right * way.x + up * way.y, across = up * way.x - right * way.y;
-                ws += (along * v.corner.x * (1 + 0.8 * _WC_FlakeStreak) + across * v.corner.y) * size;
+                ws += (along * v.corner.x * (1 + 1.6 * _WC_FlakeStreak) + across * v.corner.y) * size;
                 o.pos = TransformWorldToHClip(ws);
                 o.uv = v.corner;
                 half3 light = SampleSH(half3(0, 1, 0)) + _MainLightColor.rgb * 0.35;
-                o.colour = half4(max(light * 1.05 + 0.02, 0.32), 1);
+                o.colour = half4(light * 1.05 + 0.02, a * 0.9);
                 return o;
             }
             half4 Frag(V i) : SV_Target
             {
-                clip(1 - length(i.uv));
+                // As see-through as before, in a pattern of whole and missing pixels.
+                half a = i.colour.a * smoothstep(1.0, 0.35, length(i.uv));
+                float pattern = frac(52.9829189 * frac(dot(i.pos.xy, float2(0.06711056, 0.00583715))));
+                clip(a - max(pattern, 0.01));
                 return half4(i.colour.rgb, 1);
             }
             ENDHLSL
@@ -128,23 +130,25 @@ Shader "WhiteChristmas/Flakes"
                 // Nothing falls under a roof or into the ground.
                 a *= step(WC_Sky(ws.xz) + 0.04, ws.y);
 
-                // Flakes that fade out shrink instead, there is no half-seen dot.
-                float size = _Size * (0.6 + 0.8 * frac(v.seed.y * 31.7)) * saturate(a);
+                float size = _Size * (0.6 + 0.8 * frac(v.seed.y * 31.7)) * (a > 0 ? 1 : 0);
                 float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
                 // Drawn out along the way they fly, as far as the camera sees that way.
                 float2 way = mul((float3x3)UNITY_MATRIX_V, normalize(float3(0.9, -0.55, 0.45))).xy;
                 way = dot(way, way) > 0.01 ? normalize(way) : float2(0, -1);
                 float3 along = right * way.x + up * way.y, across = up * way.x - right * way.y;
-                ws += (along * v.corner.x * (1 + 0.8 * _WC_FlakeStreak) + across * v.corner.y) * size;
+                ws += (along * v.corner.x * (1 + 1.6 * _WC_FlakeStreak) + across * v.corner.y) * size;
                 o.pos = TransformWorldToHClip(ws);
                 o.uv = v.corner;
                 half3 light = SampleSH(half3(0, 1, 0)) + _MainLightColor.rgb * 0.35;
-                o.colour = half4(max(light * 1.05 + 0.02, 0.32), 1);
+                o.colour = half4(light * 1.05 + 0.02, a * 0.9);
                 return o;
             }
             half4 Frag(V i) : SV_Target
             {
-                clip(1 - length(i.uv));
+                // As see-through as before, in a pattern of whole and missing pixels.
+                half a = i.colour.a * smoothstep(1.0, 0.35, length(i.uv));
+                float pattern = frac(52.9829189 * frac(dot(i.pos.xy, float2(0.06711056, 0.00583715))));
+                clip(a - max(pattern, 0.01));
                 return half4(i.colour.rgb, 1);
             }
             ENDHLSL
