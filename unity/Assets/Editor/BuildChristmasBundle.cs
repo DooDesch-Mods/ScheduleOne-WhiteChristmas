@@ -95,8 +95,8 @@ public static partial class BuildChristmasBundle
             // Warm air out of a manhole.
             assets.Add(Prefab("Steam", root =>
             {
-                var ps = Burst(root, mist, 0, 2.4f, 3.8f, 0.22f, 0.45f, 0.3f, 0.6f, A(snow, 0.2f), -0.012f, Cone(8f, 0.3f), 2.8f);
-                var e = ps.emission; e.rateOverTime = 6;
+                var ps = Burst(root, mist, 0, 3f, 4.6f, 0.3f, 0.55f, 0.7f, 1.3f, A(snow, 0.3f), -0.015f, Cone(8f, 0.28f), 2.6f);
+                var e = ps.emission; e.rateOverTime = 7;
                 var m = ps.main; m.duration = 4f; m.loop = true; m.playOnAwake = true; m.prewarm = true;
             }));
             // A gift being opened.
