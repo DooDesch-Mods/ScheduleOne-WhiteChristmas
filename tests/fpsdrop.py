@@ -32,7 +32,15 @@ def say(text):
 def run(command): return cli('run', command)
 
 
+def view():
+    # A click into the window turns the view, so every measurement sets it anew.
+    cli('tp', *SPOT)
+    run('wc face 90 -8')
+
+
 def measure(name):
+    view()
+    time.sleep(2)
     run('wc cost')
     run('snitch stop')
     run('snitch start')
@@ -44,7 +52,7 @@ def measure(name):
 
 
 intro = run('wc intro')
-if 'active True' in intro:
+if 'playing True, active True' in intro:
     sys.exit(f'FAIL the opening is still running, no frame times: {intro}')
 cli('time', 1200)
 cli('tp', *SPOT)
@@ -52,7 +60,7 @@ say(run('wc face 90 -8'))
 say(run('wc scale 1'))
 say(cli('render'))
 run('snitch start')
-time.sleep(30)
+time.sleep(8)
 say(run('wc snow'))
 
 measure('winter')
@@ -65,19 +73,24 @@ while time.time() < end:
     time.sleep(2)
 say(line or 'bench: no answer')
 
-for name, hide, show in (('no coats', 'wc hide =WhiteChristmas coat', 'wc hide =WhiteChristmas coat show'),
-                         ('no tiles', 'wc hide =tile', 'wc hide =tile show'),
-                         ('no fairy lights', 'wc option FairyLights off', 'wc option FairyLights on')):
-    say(run(hide))
-    # An option ends and begins the winter anew; the snow takes its time to come back.
-    if 'option' in hide:
-        time.sleep(45)
-    measure(name)
-    say(run(show))
 
-time.sleep(45)
+def without(name, *parts):
+    for part in parts:
+        say(run(f'wc hide {part}'))
+    time.sleep(5)
+    measure(name)
+    for part in parts:
+        say(run(f'wc hide {part} show'))
+
+
+without('no coats', '=WhiteChristmas coat')
+without('no tiles', '=tile')
+time.sleep(5)
 measure('winter again')
+# The strings are hidden, not switched off: the option would end the winter and begin it anew.
+without('no fairy lights', 'WhiteChristmas bulbs', 'WhiteChristmas cables')
 say(run('wc winter off'))
-time.sleep(12)
+time.sleep(30)
 measure('winter off')
+measure('winter off again')
 say(run('wc winter auto'))
