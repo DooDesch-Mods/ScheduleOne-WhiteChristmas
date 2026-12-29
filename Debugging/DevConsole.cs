@@ -75,6 +75,15 @@ internal static class DevConsole
         Add("hear", "[seconds] [sound] [metres] [range] [near] how loud the game is, second by second; with a sound only that one, played that far ahead. crunch is a step of somebody else",
             a => MelonLoader.MelonCoroutines.Start(Hear((int)Number(a, 0, 5f), Arg(a, 1), Number(a, 2, 2f), Number(a, 3, 28f), Number(a, 4, 0f))));
         Add("sounds", "every sound source of the weather that is playing, with its clip and whether it is muted", _ => Say(WeatherSounds()));
+        Add("rooms", "the rooms of the game that keep the snow out, and whether one holds you", _ =>
+        {
+            var rooms = Snow.Cover.Rooms();
+            Vector3 me = Player.Local.transform.position + Vector3.up;
+            var mine = rooms.Where(r => r.WithinEnclosure(me)).Select(r => r.name).ToList();
+            Say($"{rooms.Count} rooms, you are {(mine.Count > 0 ? "in " + string.Join(", ", mine) : "outside")}\n" + string.Join("\n",
+                rooms.OrderBy(r => (r.transform.position - me).sqrMagnitude).Take(8).Select(r => FormattableString.Invariant(
+                    $"{r.name} at {r.transform.TransformPoint(r.Center).ToString("F1")} size {Vector3.Scale(r.Size, r.transform.lossyScale).ToString("F1")}"))));
+        });
         Add("steps", "<0..1> loudness of the snow steps", a => Say(Season.SetSteps(Number(a, 0, 1f))));
         Add("breathe", "[seconds] everybody around breathes out at once, or without a break for that long", a =>
         {

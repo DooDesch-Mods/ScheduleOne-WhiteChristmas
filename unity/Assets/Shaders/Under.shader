@@ -276,5 +276,32 @@ Shader "Hidden/WhiteChristmas/Under"
             }
             ENDHLSL
         }
+
+        Pass // 7: the floor of one room of the game keeps no way to the sky, as far as it lies within the room's height
+        {
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            float4 _WC_Room;   // lowest and highest floor of the room
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+            v2f vert(float4 vertex : POSITION)
+            {
+                v2f o;
+                float3 w = mul(unity_ObjectToWorld, float4(vertex.xyz, 1)).xyz;
+                o.uv = (w.xz - _WC_CapRect.xy) * _WC_CapRect.w;
+                o.pos = ClipFromUv(o.uv, 0.5);
+                return o;
+            }
+            float4 frag(v2f i) : SV_Target
+            {
+                float4 s = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
+                if (s.x < _WC_Room.x || s.x > _WC_Room.y) discard;
+                s.z = 10;
+                return s;
+            }
+            ENDHLSL
+        }
     }
 }
