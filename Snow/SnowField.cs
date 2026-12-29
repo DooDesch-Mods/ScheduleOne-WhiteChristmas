@@ -116,8 +116,9 @@ internal static class SnowField
             int draws = _far.Capture(new Vector3(_place.x, 0, _place.y), Surfaces, _capture!);
             Maps[_place] = _far;
             ShowFar();
-            _near = new HeightMap("near", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RFloat);
-            _next = new HeightMap("next", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RFloat);
+            // The sky has two channels as well: it says which cover is a bridge.
+            _near = new HeightMap("near", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RGFloat);
+            _next = new HeightMap("next", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RGFloat);
             _cover = new Cover();
             Plants.Begin();
             Coats.Begin(Surfaces, standIns, _far, _capture!);
@@ -552,12 +553,12 @@ internal static class SnowField
     internal static string Probe(float x, float z, float length)
     {
         if (!_ready || _near == null) return "no map yet";
-        var lines = new List<string> { "x: ground road | sky | under road way deck | edge | guess peel wall" };
+        var lines = new List<string> { "x: ground road | sky bridge | under road way deck | edge | guess peel wall" };
         for (int i = 0; i < 24; i++)
         {
             float at = x + length * i / 23f;
             Vector4 g = One(_near.Texture), s = One(_near.Sky), low = One(_cover!.Low), e = One(_cover.Edge), guess = One(_cover.Guess), peel = One(_cover.Peel), wall = One(_cover.Walls);
-            lines.Add($"{at:0.00}: {g.x:0.00} {g.y:0} | {s.x:0.00} | {low.x:0.00} {low.y:0} {low.z:0.00} {low.w:0} | {e.x:0.00} {e.y:0.00} {e.z:0.00} | {guess.x:0.00} {peel.x:0.00} {wall.x:0.00} {wall.y:0.00}");
+            lines.Add($"{at:0.00}: {g.x:0.00} {g.y:0} | {s.x:0.00} {s.y:0} | {low.x:0.00} {low.y:0} {low.z:0.00} {low.w:0} | {e.x:0.00} {e.y:0.00} {e.z:0.00} | {guess.x:0.00} {peel.x:0.00} {wall.x:0.00} {wall.y:0.00}");
 
             Vector4 One(RenderTexture from)
             {

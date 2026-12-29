@@ -47,6 +47,18 @@ internal static class Shafts
         Shader.SetGlobalVectorArray(AtId, Shut);
     }
 
+#if DEBUG
+    /// <summary>Moves the lid of the manhole next to a spot, to look down the same shaft open and shut.</summary>
+    internal static string Move(Vector3 spot, bool open)
+    {
+        var nearest = Object.FindObjectsOfType<ManholeCoverMovement>().OrderBy(m => (m.transform.position - spot).sqrMagnitude).FirstOrDefault();
+        if (nearest == null) return "no manhole";
+        if (open) nearest.Open();
+        else nearest.Close();
+        return $"lid at {nearest.transform.position} {(open ? "opens" : "shuts")}";
+    }
+
+#endif
     private static void Look()
     {
         try
