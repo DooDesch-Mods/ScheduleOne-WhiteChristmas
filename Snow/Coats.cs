@@ -563,7 +563,10 @@ internal static class Coats
                 // A little early, because the models take turns.
                 want = high < level.Below * 1.04f && high >= level.AtLeast ? Look.Far : Look.None;
             }
-            if (apart && c.Renderer.forceRenderingOff || !c.Renderer.enabled) want = Look.None;
+            // A static model that is switched off is drawn somewhere else (the RV on its wheels), its snow must not stay behind.
+            // Where the coat is switched off with it, whoever took the model draws the coat along.
+            bool gone = c.Renderer.forceRenderingOff && (apart || c.Renderer.isPartOfStaticBatch && !(c.Snow != null && c.Snow.forceRenderingOff));
+            if (gone || !c.Renderer.enabled) want = Look.None;
             if (want == c.Now) continue;
             Dress(c, want);
             if (++dressed == DressedPerFrame) return;
