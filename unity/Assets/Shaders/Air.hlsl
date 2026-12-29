@@ -103,6 +103,23 @@ float WC_Shelter(float3 ws, float4 low, float sky)
     return low.z <= 0 || low.z >= WC_COVERED_MAX || above < -0.05 || above > WC_Headroom(low, sky) || !WC_Bridge(ws.xz) ? 10 : low.z;
 }
 
+// Metres against the wind to the open sky, -1 when nothing is open within reach or a roof that is no bridge comes first.
+float WC_Upwind(float3 ws, float reach)
+{
+    float2 back = -WC_Downwind();
+    int roofed = 0;
+    [loop] for (int i = 1; i <= 16; i++)
+    {
+        float d = i * reach / 16;
+        float2 at = ws.xz + back * d;
+        if (WC_Sky(at) < ws.y + 0.3) return d;
+        // One sample alone is a beam or a joint of the deck.
+        roofed = WC_IsNear(at) && !WC_Bridge(at) ? roofed + 1 : 0;
+        if (roofed > 1) break;
+    }
+    return -1;
+}
+
 // Share of the driven snow that gets to a spot: all of it under the open sky, less and less under a bridge, none under a
 // roof. sky = WC_Sky there.
 float WC_BlownIn(float3 ws, float sky)
@@ -113,14 +130,14 @@ float WC_BlownIn(float3 ws, float sky)
     float4 low = WC_Low(ws.xz);
     float inside = WC_Shelter(ws, low, sky);
     if (inside >= WC_COVERED_MAX) return 0;
-    float wind = length(_WC_FlakeAir.xz);
-    // It only gets far in where the wind comes in, slantwise too. Behind a wall or on the lee side less whirls in.
-    float open = WC_Sky(ws.xz - WC_Downwind() * (inside * 1.6 + 0.6)) < ws.y + 0.3;
-    float reach = lerp(8.0, clamp(wind * 1.6, 9.0, 13.0), open);
+    // It comes in from the windward side only and thins out on its way: nothing starts again from the lee side.
+    float reach = clamp(length(_WC_FlakeAir.xz) * 1.6, 9.0, 13.0);
+    float way = WC_Upwind(ws, reach);
+    if (way < 0) return 0;
     // Ragged, as the snow on the ground is: gusts carry it further in at one spot than at the next.
     float2 gust = ws.xz + _Time.y * 0.6 * WC_Downwind();
     float ragged = WC_Noise(gust * 0.35 + ws.y * 0.23) + 0.5 * WC_Noise(gust * 1.1 - ws.y * 0.7);
-    inside = max(inside + ragged * 2.5, 0);
+    inside = max(way - 0.8 + ragged * 2.5, 0);
     float share = saturate(1 - inside / reach);
     // It keeps falling on its way in, so the snow under a cover ends in a slope.
     float slope = WC_Headroom(low, sky) + 0.5 - inside * 0.4 - (ws.y - low.x);
