@@ -2,6 +2,12 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.10] - 2026-12-29
+
+### Fixed
+
+- Snow no longer falls into rooms on a raised floor, such as the motel room, during a snowstorm.
+
 ## [1.4.9] - 2026-12-29
 
 ### Fixed
