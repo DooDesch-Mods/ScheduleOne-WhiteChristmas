@@ -72,15 +72,22 @@ float WC_Headroom(float4 low, float sky)
     return low.w < 0 || top < 7 || low.z < 0.5 ? top : 3.2;
 }
 
-// Metres to the open sky for air below something, 10 in rooms and in the ground.
+// Whether what covers a spot carries a road on top. Driven snow gets in under bridges only: any other roof belongs to a
+// building or a canopy, and many buildings have no room box that would keep it out.
+bool WC_Bridge(float2 xz)
+{
+    return SAMPLE_TEXTURE2D_LOD(_WC_SkyNear, sampler_point_clamp_wc, (xz - _WC_NearRect.xy) * _WC_NearRect.w, 0).y > 0.5;
+}
+
+// Metres to the open sky for air below a bridge, 10 under every other cover and in the ground.
 float WC_Shelter(float3 ws, float4 low, float sky)
 {
     float above = ws.y - low.x;
-    return low.z <= 0 || low.z >= WC_COVERED_MAX || above < -0.05 || above > WC_Headroom(low, sky) ? 10 : low.z;
+    return low.z <= 0 || low.z >= WC_COVERED_MAX || above < -0.05 || above > WC_Headroom(low, sky) || !WC_Bridge(ws.xz) ? 10 : low.z;
 }
 
-// Share of the driven snow that gets to a spot: all of it under the open sky, less and less under an open cover, none in a
-// room. sky = WC_Sky there.
+// Share of the driven snow that gets to a spot: all of it under the open sky, less and less under a bridge, none under a
+// roof. sky = WC_Sky there.
 float WC_BlownIn(float3 ws, float sky)
 {
     if (ws.y > sky + 0.04) return 1;

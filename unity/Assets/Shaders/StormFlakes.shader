@@ -89,7 +89,7 @@ Shader "WhiteChristmas/StormFlakes"
                     float bed = _WC_Depth.x * _WC_Amount * 0.8 + 0.05;
                     float hop = rise * rise * rise * lerp(0.35, 1.3, squall);
                     float4 low = WC_IsNear(ws.xz) ? WC_Low(ws.xz) : 0;
-                    if (low.z > 0 && low.z < WC_COVERED_MAX)
+                    if (low.z > 0 && low.z < WC_COVERED_MAX && WC_Bridge(ws.xz))
                     {
                         // Under a bridge it runs on over the ground there.
                         ws.y = low.x + 0.05 + hop;
