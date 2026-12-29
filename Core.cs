@@ -120,6 +120,7 @@ public sealed class Core : MelonMod
         Register("new year", Fireworks.NewYear.Begin, Fireworks.NewYear.Tick, null, Fireworks.NewYear.End);
         Register("quests", Quests.Questline.Begin, Quests.Questline.Tick, null, Quests.Questline.End);
         Register("snowfall", Snowfall.Begin, Snowfall.Tick, null, Snowfall.End);
+        Register("shafts", Snow.Shafts.Begin, Snow.Shafts.Tick, null, Snow.Shafts.Begin);
         Log.Msg("White Christmas loaded, " + Season.Describe() + ", " + Options.Describe());
     }
 

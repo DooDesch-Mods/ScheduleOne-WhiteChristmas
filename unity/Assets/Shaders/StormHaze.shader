@@ -45,6 +45,7 @@ Shader "WhiteChristmas/StormHaze"
             {
                 float sky = WC_Sky(p.xz), high = p.y - sky, in_ = 1;
                 if (high < -0.1 && WC_IsNear(p.xz)) in_ = saturate(1 - WC_Shelter(p, WC_Low(p.xz), sky) / WC_COVERED_MAX);
+                if (WC_Indoors(p)) in_ = 0;
                 float veil = lerp(0.35, 1.7, WC_Veil(p.xz + p.y * float2(0.5, 0.25)));
                 return in_ * lerp(1, veil * (0.8 + 0.9 * exp(-max(high, 0) * 0.35)), _WC_FlakeStorm);
             }
@@ -57,7 +58,7 @@ Shader "WhiteChristmas/StormHaze"
                 [loop] for (int k = 0; k < WC_LAMPS; k++)
                 {
                     float4 at = _WC_StormLampAt[k];
-                    if (at.w == 0) continue;
+                    if (at.w == 0 || WC_Indoors(at.xyz)) continue;
                     float3 to = at.xyz - cam;
                     float middle = dot(to, dir), off2 = dot(to, to) - middle * middle, range2 = 1 / abs(at.w);
                     if (off2 >= range2) continue;

@@ -405,6 +405,11 @@ internal static class SnowField
         try
         {
             now.RemoveAll(s => s.Renderer == null || !s.Ground && coarse.Contains(s.Renderer.GetInstanceID()));
+            // The game switches buildings off that are far from the player. They are still there and keep the snow out.
+            var found = new HashSet<int>(now.Select(s => s.Renderer.GetInstanceID()));
+            var away = Surfaces.FindAll(s => s.Renderer != null && !s.Shown && !found.Contains(s.Renderer.GetInstanceID()));
+            now.AddRange(away);
+            if (away.Count > 0) Core.Log.Msg($"snow: {away.Count} models are switched off for now and stay in the map");
             var before = new HashSet<int>(Surfaces.Where(s => s.Renderer != null).Select(s => s.Renderer.GetInstanceID()));
             int gone = Surfaces.Count, came = now.Count(s => !before.Contains(s.Renderer.GetInstanceID()));
             gone -= now.Count - came;
@@ -432,6 +437,7 @@ internal static class SnowField
         (_near, _next) = (_next, _near!);
         Shader.SetGlobalTexture("_WC_LowNear", _cover.Low);
         Shader.SetGlobalTexture("_WC_EdgeNear", _cover.Edge);
+        Shader.SetGlobalTexture("_WC_RoomNear", _cover.Rooms3D);
         Shader.SetGlobalTexture("_WC_HeightNear", _near.Texture);
         Shader.SetGlobalTexture("_WC_SkyNear", _near.Sky);
         Shader.SetGlobalVector("_WC_NearRect", _near.Rect);
