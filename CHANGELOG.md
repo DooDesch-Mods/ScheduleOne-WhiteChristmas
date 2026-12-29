@@ -2,6 +2,17 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.8] - 2026-12-29
+
+### Added
+
+- Rain is now a snowstorm: I added thick slanting flakes, short sight and a howling wind.
+- The storm is weaker in light rain than in heavy rain, and moves in with the weather.
+
+### Fixed
+
+- Snow no longer blows past windows and doors into rooms like the Taco Ticklers dining room.
+
 ## [1.4.7] - 2026-12-28
 
 ### Fixed
