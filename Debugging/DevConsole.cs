@@ -31,7 +31,9 @@ internal static class DevConsole
         Add("winter", "on | off | auto", a => { Season.Forced = Arg(a, 0) switch { "on" => true, "off" => false, _ => null }; Say(Season.Describe()); });
         Add("option", "[name] [on|off] the switches of the preferences", a => Say(Options.Set(Arg(a, 0), Arg(a, 1) != "off")));
         Add("shop", "season | always | never when the stores sell fireworks", a => Say(Options.SetShop(Arg(a, 0))));
-        Add("snow", "state of the snow", _ => Say(SnowField.Describe() + " | " + Tracks.Describe() + $" | snowfall {Snowfall.Strength:0.00}"));
+        Add("snow", "state of the snow", _ => Say(SnowField.Describe() + " | " + Tracks.Describe() + $" | snowfall {Snowfall.Describe()}"));
+        Add("squall", "[0..1] holds the storm in a lull (0) or a squall (1); without a number it comes and goes again",
+            a => { Snowfall.Held = a.Length == 0 ? null : Mathf.Clamp01(Number(a, 0, 1f)); Say("snowfall " + Snowfall.Describe()); });
         Add("hands", "[scoop|throw|sniff] does what the key does and says what is in the hand", a => Say(Snowballs.Hands.Do(Arg(a, 0))));
         Add("arms", "[load] [x y z] rests the arm there and tells where the ball is", a => Say(Snowballs.Hands.Arms(a)));
         Add("burst", "[metres] [yellow] lets a snowball burst that far in front of the eyes", a => Snowballs.Balls.BurstAhead(Number(a, 0, 3f), Arg(a, 1) == "yellow"));

@@ -89,7 +89,7 @@ public sealed class Core : MelonMod
         Register("gifts", Gifts.GiftService.Begin, Gifts.GiftService.Tick, null, Gifts.GiftService.End, () => Options.Gifts);
         Register("snow", SnowField.Begin, SnowField.Tick, SnowField.LateTick, SnowField.End);
         Register("days", WinterDays.Begin, null, null, WinterDays.End, () => Options.Days);
-        Register("fog", Mist.Begin, null, Mist.LateTick, Mist.End, () => Options.Fog);
+        Register("fog", Mist.Begin, null, Mist.LateTick, Mist.End);
         Register("glare", null, Glare.Tick, null, Glare.End);
         Register("ice", Ice.Begin, null, null, Ice.End, () => Options.Ice);
         Register("firs", Firs.Begin, Firs.Tick, null, Firs.End);
