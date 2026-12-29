@@ -26,6 +26,7 @@ internal static class SnowItems
     private static void Make(string id, string name, string description, string icon)
     {
         if (Registry.Instance._GetItem(id, false) != null) return;
+        Forget(id);
         // Hands shows the ball itself, so the item brings no model. Right click belongs to sniffing.
         var inHand = ItemCreator.CreateEquippableBuilder().CreateBasicEquippable("WhiteChristmas " + icon).WithInteraction(true, false).Build();
         ItemCreator.CreateBuilder().WithBasicInfo(id, name, description, ItemCategory.Tools)
@@ -33,6 +34,18 @@ internal static class SnowItems
             .WithIcon(Icon(icon)).WithEquippable(inHand).Build();
         KeepOutOfFilters(id);
         Core.Log.Msg("items: registered " + id);
+    }
+
+    // An item from an earlier load can still be listed with its definition destroyed. The game keeps one item per id,
+    // so that entry would turn the new item away.
+    internal static void Forget(string id)
+    {
+        var registry = Registry.Instance;
+        var dead = new List<Il2CppScheduleOne.ItemFramework.ItemDefinition>();
+        foreach (var entry in registry.ItemRegistry)
+            if (entry.ID == id && entry.Definition == null) dead.Add(entry.Definition);
+        foreach (var definition in dead) registry.RemoveFromRegistry(definition);
+        if (dead.Count > 0) Core.Log.Msg($"items: removed {dead.Count} destroyed entry of {id}");
     }
 
     /// <summary>

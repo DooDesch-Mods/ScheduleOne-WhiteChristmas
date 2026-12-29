@@ -70,6 +70,7 @@ internal static class Wares
     private static void Make(string id, string name, string description)
     {
         if (Registry.Instance._GetItem(id, false) != null) return;
+        SnowItems.Forget(id);
         var ware = Find(id);
         string icon = ware?.Icon ?? "bell";
         // Lighting shows the model itself, so the item brings none.
