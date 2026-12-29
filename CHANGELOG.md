@@ -2,6 +2,12 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.12] - 2026-12-29
+
+### Fixed
+
+- I let the snowstorm blow in under bridges only now, so it stays out of buildings. Canopies get none either.
+
 ## [1.4.11] - 2026-12-29
 
 ### Fixed
