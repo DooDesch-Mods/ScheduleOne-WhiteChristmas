@@ -7,6 +7,8 @@ namespace WhiteChristmas.Snow;
 internal static class Heat
 {
     private const int Most = 64;
+    /// <summary>Radius in m of the thawed patch at a manhole, wide enough to leave its lid bare.</summary>
+    private const float Melt = 1.2f;
 
     private sealed class Source
     {
@@ -22,7 +24,7 @@ internal static class Heat
     private static readonly (string Part, float Radius, float Strength)[] Known =
     {
         ("firepit", 2.6f, 1f), ("fire_pit", 2.6f, 1f), ("fire pit", 2.6f, 1f), ("campfire", 2.6f, 1f), ("bonfire", 3.2f, 1f), ("flames big", 3.4f, 1f), ("flames", 1.6f, 1f),
-        ("fire barrel", 1.8f, 1f), ("vfx_fire", 3f, 1f), ("manhole", 0.75f, 1f), ("chimney", 1f, 0.9f), ("steam", 1.1f, 0.9f),
+        ("fire barrel", 1.8f, 1f), ("vfx_fire", 3f, 1f), ("chimney", 1f, 0.9f), ("steam", 1.1f, 0.9f),
     };
 
     internal static void Collect()
@@ -35,12 +37,18 @@ internal static class Heat
             if (r == null) continue;
             string name = r.gameObject.name.ToLowerInvariant();
             if (name.Contains("extinguisher") || name.Contains("hydrant") || name.Contains("escape")) continue;
+            // The road piece around a manhole carries its name too, with its middle well beside the lid.
             foreach (var (part, radius, strength) in Known)
             {
                 if (!name.Contains(part)) continue;
                 Add(r, part, radius, 2.5f, part == "chimney" ? 0.3f : 0.6f, strength);
                 break;
             }
+        }
+        foreach (var manhole in Object.FindObjectsOfType<Il2CppScheduleOne.Doors.ManholeCoverMovement>(true))
+        {
+            // Warm air from the shaft.
+            Add(manhole, "manhole", Melt, 2.5f, 0.6f, 1f);
         }
         foreach (var light in Object.FindObjectsOfType<Light>(true))
         {

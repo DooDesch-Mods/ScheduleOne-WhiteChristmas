@@ -305,5 +305,29 @@ Shader "Hidden/WhiteChristmas/Under"
             }
             ENDHLSL
         }
+
+        Pass // 8: how low and how high the rooms over a spot reach, for the air
+        {
+            ZWrite Off
+            ZTest Always
+            BlendOp Max
+            Blend One One
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            float4 _WC_Room;   // lowest and highest point of the room
+            float4 vert(float4 vertex : POSITION) : SV_POSITION
+            {
+                float3 w = mul(unity_ObjectToWorld, float4(vertex.xyz, 1)).xyz;
+                return ClipFromUv((w.xz - _WC_CapRect.xy) * _WC_CapRect.w, 0.5);
+            }
+            // Rooms below the ground in zw, the others in xy: one over the other would otherwise close the street between.
+            float4 frag() : SV_Target
+            {
+                float2 room = float2(-_WC_Room.x, _WC_Room.y);
+                return _WC_Room.y < -0.3 ? float4(-10000, -10000, room) : float4(room, -10000, -10000);
+            }
+            ENDHLSL
+        }
     }
 }

@@ -25,7 +25,7 @@ V Vert(A v)
     float a = saturate((0.5 - max(abs(rel.x) / box.x, abs(rel.z) / box.z)) * 6);
     a *= saturate((length(rel) - max(_WC_FlakeHole, 0.35)) * 2.5);
     // Nothing falls under a roof or into the ground.
-    a *= step(WC_Sky(ws.xz) + 0.04, ws.y);
+    a *= step(WC_Sky(ws.xz) + 0.04, ws.y) * !WC_Indoors(ws);
     if (a <= 0) return o;
 
     float size = _Size * (0.6 + 0.8 * frac(v.seed.y * 31.7));

@@ -105,6 +105,7 @@ internal static class DevConsole
             MelonLoader.MelonCoroutines.Start(Storm(Number(a, 0, 10f))));
         Add("follow", "[on|off] snow follows what is built", a => { Snow.SnowField.Follows = a.Length == 0 || a[0] != "off"; Say($"snow follows buildings: {Snow.SnowField.Follows}"); });
         Add("probe", "<x> <z> [m] ground, sky, cover on a line of 24 spots towards the east", a => Say("\n" + Snow.SnowField.Probe(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 6))));
+        Add("lid", "<x> <y> <z> <1 open, 0 shut> moves the manhole lid there", a => Say(Snow.Shafts.Move(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 0) > 0.5f)));
         Add("near", "<x> <y> <z> [m] what is drawn there", a => Say("\n" + Snow.Coats.Around(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 1), Snow.SnowField.Surfaces)));
         Add("cars", "how much snow the cars have lost", _ => Say("\n" + Snow.Coats.DescribeCars(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("push", "<km/h> <s> drives the closest car", a => Say(Snow.Coats.Push(PlayerSingleton<PlayerCamera>.Instance.transform.position, Number(a, 0, 40), Number(a, 1, 2))));

@@ -89,7 +89,7 @@ internal sealed class HeightMap
             {
                 SetArea(cmd, rect, _resolution);
                 cmd.SetRenderTarget(new RenderTargetIdentifier(into));
-            });
+            }, ground ? null : s => s.Road || s.Bridge);
             while (pieces.MoveNext()) yield return null;
         }
         // On the coarse map a kerb is less than a texel wide.
@@ -148,7 +148,7 @@ internal sealed class HeightMap
     }
 
     /// <summary>Draws surfaces a few at a time. <paramref name="aim"/> sets target and area again for every piece, since others draw in between.</summary>
-    internal static System.Collections.IEnumerator DrawSurfaces(List<Surface> surfaces, Material mat, int pass, Func<Surface, bool> which, Action<CommandBuffer> aim)
+    internal static System.Collections.IEnumerator DrawSurfaces(List<Surface> surfaces, Material mat, int pass, Func<Surface, bool> which, Action<CommandBuffer> aim, Func<Surface, bool>? marked = null)
     {
         int next = 0;
         while (next < surfaces.Count)
@@ -162,10 +162,11 @@ internal sealed class HeightMap
                 {
                     var s = surfaces[next];
                     if (!which(s) || s.Renderer == null) continue;
-                    if (road != s.Road)
+                    bool mark = marked?.Invoke(s) ?? s.Road;
+                    if (road != mark)
                     {
-                        road = s.Road;
-                        cmd.SetGlobalFloat("_WC_CapRoad", s.Road ? 1f : 0f);
+                        road = mark;
+                        cmd.SetGlobalFloat("_WC_CapRoad", mark ? 1f : 0f);
                     }
                     for (int i = 0; i < s.SubMeshes; i++) { cmd.DrawRenderer(s.Renderer, mat, i, pass); drawn++; }
                 }
@@ -216,6 +217,8 @@ internal sealed class HeightMap
         internal Vector3 Min, Max;
         internal int SubMeshes;
         internal bool Road, Ground, Stops, Coat;
+        /// <summary>Part of a bridge: the driven snow gets in below it.</summary>
+        internal bool Bridge;
         /// <summary>The plain shape that a house or a prop is drawn with from far away.</summary>
         internal bool StandIn;
         /// <summary>It belongs to the world the camera is not in, see <see cref="Worlds"/>.</summary>
@@ -310,12 +313,22 @@ internal sealed class HeightMap
             if (!ground && !road && all.Length > 2 && solid && !isDoor && Mathf.Min(x, z) >= 1.2f
                 && all.Any(m => m != null && Kind(m).Road) && IsGround(go.name, kind.Ground, true, min, max, _terrains))
                 ground = road = true;
+            var holder = r.transform.parent;
+            // The railway over the street is built of overpass segments, its divider along the middle included.
+            bool bridge = Spans(go.name) || holder != null && Spans(holder.name);
             return new Surface
             {
+                Bridge = bridge,
                 Renderer = r, Min = min, Max = max, SubMeshes = Mathf.Max(1, all.Length), Road = road && ground,
                 Ground = ground, Stops = stops, Coat = solid && !ground && !isDoor,
             };
         }
+    }
+
+    private static bool Spans(string name)
+    {
+        string n = name.ToLowerInvariant();
+        return n.Contains("bridge") || n.Contains("overpass");
     }
 
     // Roads anywhere, bridge decks included; other flat meshes when they lie on the terrain.

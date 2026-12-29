@@ -23,6 +23,23 @@ float4 _WC_StormLampAt[WC_LAMPS];  // xyz, 1 / range squared; negative: no snow 
 float4 _WC_StormLampHue[WC_LAMPS]; // rgb, cosine of the rim of its cone
 float4 _WC_StormLampWay[WC_LAMPS]; // xyz where it points, 1 / width of the soft rim
 
+TEXTURE2D(_WC_RoomNear);   // rooms of the game over a spot: x = their lowest point, negated, y = their highest; zw the same for those below the ground
+float4 _WC_Shut[8];        // shafts with a shut lid: xz, height of the lid, 1
+
+// Whether a spot lies inside a room of the game, or down a shaft whose lid is shut. No flake and no haze gets there,
+// whatever the height map makes of the walls and the roof.
+bool WC_Indoors(float3 ws)
+{
+    [unroll] for (int k = 0; k < 8; k++)
+    {
+        float4 s = _WC_Shut[k];
+        if (s.w > 0.5 && ws.y < s.z && all(abs(ws.xz - s.xy) < 0.85)) return true;
+    }
+    if (!WC_IsNear(ws.xz)) return false;
+    float4 room = SAMPLE_TEXTURE2D_LOD(_WC_RoomNear, sampler_point_clamp_wc, (ws.xz - _WC_NearRect.xy) * _WC_NearRect.w, 0);
+    return ws.y > -room.x && ws.y < room.y || ws.y > -room.z && ws.y < room.w;
+}
+
 // Along and across the mean wind. Fixed, as a frame that turned with the gusts would swing the veils around the map.
 float2 WC_WindFrame(float2 xz) { return float2(dot(xz, float2(0.8944, 0.4472)), dot(xz, float2(-0.4472, 0.8944))); }
 
@@ -64,14 +81,6 @@ float4 WC_Low(float2 xz)
     return SAMPLE_TEXTURE2D_LOD(_WC_LowNear, sampler_point_clamp_wc, (xz - _WC_NearRect.xy) * _WC_NearRect.w, 0);
 }
 
-// How high the air under a cover is open. The map only knows the lowest floor and the topmost roof. Below a bridge and a
-// canopy nothing is in between; in a passage through a taller house there are rooms above it.
-float WC_Headroom(float4 low, float sky)
-{
-    float top = sky - low.x;
-    return low.w < 0 || top < 7 || low.z < 0.5 ? top : 3.2;
-}
-
 // Whether what covers a spot carries a road on top. Driven snow gets in under bridges only: any other roof belongs to a
 // building or a canopy, and many buildings have no room box that would keep it out.
 bool WC_Bridge(float2 xz)
@@ -83,26 +92,48 @@ bool WC_Bridge(float2 xz)
 float WC_Shelter(float3 ws, float4 low, float sky)
 {
     float above = ws.y - low.x;
-    return low.z <= 0 || low.z >= WC_COVERED_MAX || above < -0.05 || above > WC_Headroom(low, sky) || !WC_Bridge(ws.xz) ? 10 : low.z;
+    return low.z <= 0 || low.z >= WC_COVERED_MAX || above < -0.05 || above > sky - low.x || !WC_Bridge(ws.xz) ? 10 : low.z;
+}
+
+// Metres against the wind to the open sky, -1 when nothing is open within reach or a roof that is no bridge comes first.
+float WC_Upwind(float3 ws, float reach)
+{
+    float2 back = -WC_Downwind();
+    int roofed = 0;
+    [loop] for (int i = 1; i <= 16; i++)
+    {
+        float d = i * reach / 16;
+        float2 at = ws.xz + back * d;
+        if (WC_Sky(at) < ws.y + 0.3) return d;
+        // One sample alone is a beam or a joint of the deck.
+        roofed = WC_IsNear(at) && !WC_Bridge(at) ? roofed + 1 : 0;
+        if (roofed > 1) break;
+    }
+    return -1;
 }
 
 // Share of the driven snow that gets to a spot: all of it under the open sky, less and less under a bridge, none under a
 // roof. sky = WC_Sky there.
 float WC_BlownIn(float3 ws, float sky)
 {
+    if (WC_Indoors(ws)) return 0;
     if (ws.y > sky + 0.04) return 1;
     if (!WC_IsNear(ws.xz)) return 0;
     float4 low = WC_Low(ws.xz);
     float inside = WC_Shelter(ws, low, sky);
     if (inside >= WC_COVERED_MAX) return 0;
-    float wind = length(_WC_FlakeAir.xz);
-    // It only gets far in where the wind comes in, slantwise too. Behind a wall or on the lee side a little whirls in.
-    float open = WC_Sky(ws.xz - WC_Downwind() * (inside * 1.6 + 0.6)) < ws.y + 0.3;
-    float reach = lerp(2.2, clamp(wind * 0.9, 2.2, 8.0), open);
+    // It comes in from the windward side only and thins out on its way: nothing starts again from the lee side.
+    float reach = clamp(length(_WC_FlakeAir.xz) * 1.6, 9.0, 13.0);
+    float way = WC_Upwind(ws, reach);
+    if (way < 0) return 0;
+    // Ragged, as the snow on the ground is: gusts carry it further in at one spot than at the next.
+    float2 gust = ws.xz + _Time.y * 0.6 * WC_Downwind();
+    float ragged = WC_Noise(gust * 0.35 + ws.y * 0.23) + 0.5 * WC_Noise(gust * 1.1 - ws.y * 0.7);
+    inside = max(way - 0.8 + ragged * 2.5, 0);
     float share = saturate(1 - inside / reach);
     // It keeps falling on its way in, so the snow under a cover ends in a slope.
-    float slope = WC_Headroom(low, sky) + 0.5 - inside * 0.4 - (ws.y - low.x);
-    return share * share * (3 - 2 * share) * saturate(slope);
+    float slope = sky - low.x + 0.5 - inside * 0.4 - (ws.y - low.x);
+    return share * saturate(slope);
 }
 
 // The light on snow in the air, paler than the sky it comes from: every flake sees snow all around.

@@ -42,7 +42,8 @@ internal static class SnowField
     private static readonly HashSet<(int, int, int)> Wanted = new();
     private static object? _collecting;
     private static bool _ready;
-    private static float _amount, _nextRefresh;
+    private static float _amount, _nextRefresh, _nextRooms;
+    private static int _rooms = -1;
     private static Vector3 _tilesAt;
     private static int _nearDraws;
     private static double _nearMs;
@@ -95,6 +96,8 @@ internal static class SnowField
         _root = new GameObject("WhiteChristmas Snow");
         _ready = false;
         _amount = 0f;
+        _nextRooms = 0f;
+        _rooms = -1;
         Shader.SetGlobalFloat("_WC_Amount", 0f);
         Surfaces.Clear();
         _collecting = MelonCoroutines.Start(HeightMap.Collect(Surfaces, OnCollected));
@@ -116,8 +119,9 @@ internal static class SnowField
             int draws = _far.Capture(new Vector3(_place.x, 0, _place.y), Surfaces, _capture!);
             Maps[_place] = _far;
             ShowFar();
-            _near = new HeightMap("near", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RFloat);
-            _next = new HeightMap("next", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RFloat);
+            // The sky has two channels as well: it says which cover is a bridge.
+            _near = new HeightMap("near", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RGFloat);
+            _next = new HeightMap("next", 2048, NearSize, RenderTextureFormat.RGFloat, RenderTextureFormat.RGFloat);
             _cover = new Cover();
             Plants.Begin();
             Coats.Begin(Surfaces, standIns, _far, _capture!);
@@ -154,6 +158,18 @@ internal static class SnowField
         WatchRv();
         WatchBuilders();
         WatchWorld(cam);
+        // A mod puts the box of a room in some seconds after its walls: no snow may blow into it until the next refresh.
+        if (Time.unscaledTime >= _nextRooms)
+        {
+            _nextRooms = Time.unscaledTime + 3f;
+            int rooms = Cover.RoomCount();
+            if (_rooms >= 0 && rooms != _rooms)
+            {
+                _nextRefresh = 0f;
+                Core.Log.Msg($"snow: {rooms} rooms now keep the snow out, {_rooms} before");
+            }
+            _rooms = rooms;
+        }
         // The periodic refresh picks up what was built or switched on since.
         if (_painting == null && (_near!.NeedsMove(cam, NearSlack) || Time.unscaledTime > _nextRefresh))
         {
@@ -405,6 +421,11 @@ internal static class SnowField
         try
         {
             now.RemoveAll(s => s.Renderer == null || !s.Ground && coarse.Contains(s.Renderer.GetInstanceID()));
+            // The game switches buildings off that are far from the player. They are still there and keep the snow out.
+            var found = new HashSet<int>(now.Select(s => s.Renderer.GetInstanceID()));
+            var away = Surfaces.FindAll(s => s.Renderer != null && !s.Shown && !found.Contains(s.Renderer.GetInstanceID()));
+            now.AddRange(away);
+            if (away.Count > 0) Core.Log.Msg($"snow: {away.Count} models are switched off for now and stay in the map");
             var before = new HashSet<int>(Surfaces.Where(s => s.Renderer != null).Select(s => s.Renderer.GetInstanceID()));
             int gone = Surfaces.Count, came = now.Count(s => !before.Contains(s.Renderer.GetInstanceID()));
             gone -= now.Count - came;
@@ -432,6 +453,7 @@ internal static class SnowField
         (_near, _next) = (_next, _near!);
         Shader.SetGlobalTexture("_WC_LowNear", _cover.Low);
         Shader.SetGlobalTexture("_WC_EdgeNear", _cover.Edge);
+        Shader.SetGlobalTexture("_WC_RoomNear", _cover.Rooms3D);
         Shader.SetGlobalTexture("_WC_HeightNear", _near.Texture);
         Shader.SetGlobalTexture("_WC_SkyNear", _near.Sky);
         Shader.SetGlobalVector("_WC_NearRect", _near.Rect);
@@ -546,12 +568,12 @@ internal static class SnowField
     internal static string Probe(float x, float z, float length)
     {
         if (!_ready || _near == null) return "no map yet";
-        var lines = new List<string> { "x: ground road | sky | under road way deck | edge | guess peel wall" };
+        var lines = new List<string> { "x: ground road | sky bridge | under road way deck | edge | guess peel wall" };
         for (int i = 0; i < 24; i++)
         {
             float at = x + length * i / 23f;
             Vector4 g = One(_near.Texture), s = One(_near.Sky), low = One(_cover!.Low), e = One(_cover.Edge), guess = One(_cover.Guess), peel = One(_cover.Peel), wall = One(_cover.Walls);
-            lines.Add($"{at:0.00}: {g.x:0.00} {g.y:0} | {s.x:0.00} | {low.x:0.00} {low.y:0} {low.z:0.00} {low.w:0} | {e.x:0.00} {e.y:0.00} {e.z:0.00} | {guess.x:0.00} {peel.x:0.00} {wall.x:0.00} {wall.y:0.00}");
+            lines.Add($"{at:0.00}: {g.x:0.00} {g.y:0} | {s.x:0.00} {s.y:0} | {low.x:0.00} {low.y:0} {low.z:0.00} {low.w:0} | {e.x:0.00} {e.y:0.00} {e.z:0.00} | {guess.x:0.00} {peel.x:0.00} {wall.x:0.00} {wall.y:0.00}");
 
             Vector4 One(RenderTexture from)
             {

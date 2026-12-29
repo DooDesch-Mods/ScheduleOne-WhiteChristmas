@@ -18,6 +18,8 @@ internal sealed class Cover
 
     internal RenderTexture Low { get; private set; }
     internal RenderTexture Edge { get; }
+    /// <summary>The rooms over each spot, for flakes and haze.</summary>
+    internal RenderTexture Rooms3D { get; }
     internal readonly RenderTexture Guess, Peel, Walls;
     private readonly RenderTexture _half;
     private RenderTexture _work, _back;
@@ -34,6 +36,7 @@ internal sealed class Cover
         Peel = HeightMap.Make("peel", Resolution, 32, FilterMode.Point, RenderTextureFormat.RGFloat);
         Walls = HeightMap.Make("walls", Resolution, 0, FilterMode.Point, RenderTextureFormat.RGFloat);
         Edge = HeightMap.Make("edge", EdgeResolution, 0, FilterMode.Bilinear, RenderTextureFormat.ARGBHalf);
+        Rooms3D = HeightMap.Make("rooms", Resolution, 0, FilterMode.Point, RenderTextureFormat.ARGBFloat);
     }
 
     /// <summary>Works on a finished near map in small steps. Low and Edge change in the last one.</summary>
@@ -104,6 +107,7 @@ internal sealed class Cover
             Aim(cmd, 1, 10);
             for (int i = 0; i < 3; i++) Swap(cmd);
             Clear(cmd, rect, rooms, built);
+            Mark(cmd, rect, rooms, built);
             Heat.Publish(cmd, rect);
             Pass(cmd, _work, Edge, 5);
             Pass(cmd, _work, _back, 6);
@@ -120,6 +124,9 @@ internal sealed class Cover
             if (room != null && !room.IsBlendZone) rooms.Add(room);
         return rooms;
     }
+
+    /// <summary>How many rooms keep the snow out right now.</summary>
+    internal static int RoomCount() => Rooms().Count + BuiltRooms().Count;
 
     private static Type? _volumeType;
     private static bool _volumeLooked;
@@ -178,6 +185,26 @@ internal sealed class Cover
         (_work, _back) = (_back, _work);
     }
 
+    // The same boxes with their height, so that nothing falls inside one, also where the map has no roof over it.
+    private void Mark(CommandBuffer cmd, Vector4 rect, List<BasicEnclosure> rooms, List<Bounds> built)
+    {
+        HeightMap.SetArea(cmd, rect, Resolution);
+        cmd.SetRenderTarget(new RenderTargetIdentifier(Rooms3D));
+        cmd.ClearRenderTarget(false, true, new Color(-10000f, -10000f, -10000f, -10000f));
+        foreach (var room in rooms)
+        {
+            var t = room.transform;
+            float middle = t.TransformPoint(room.Center).y, half = Mathf.Abs(room.Size.y * t.lossyScale.y) / 2f;
+            cmd.SetGlobalVector("_WC_Room", new Vector4(middle - half - 0.5f, middle + half, 0, 0));
+            cmd.DrawMesh(Floor, t.localToWorldMatrix * Matrix4x4.TRS(room.Center, Quaternion.identity, room.Size), _under, 0, 8);
+        }
+        foreach (var box in built)
+        {
+            cmd.SetGlobalVector("_WC_Room", new Vector4(box.min.y - 0.5f, box.max.y, 0, 0));
+            cmd.DrawMesh(Floor, Matrix4x4.TRS(box.center, Quaternion.identity, box.size), _under, 0, 8);
+        }
+    }
+
     private static Mesh? _floor;
     private static Mesh Floor
     {
@@ -209,5 +236,5 @@ internal sealed class Cover
         cmd.DrawMesh(Shapes.FullScreen, Matrix4x4.identity, _under, 0, pass);
     }
 
-    internal void Dispose() => HeightMap.Drop(Low, _work, _back, _half, Guess, Peel, Walls, Edge);
+    internal void Dispose() => HeightMap.Drop(Low, _work, _back, _half, Guess, Peel, Walls, Edge, Rooms3D);
 }
