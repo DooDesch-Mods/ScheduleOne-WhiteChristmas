@@ -183,7 +183,43 @@ internal static class Snowfall
         Shader.SetGlobalVector("_WC_FlakeFly", new Vector4(fly.x, fly.y, fly.z, 0f));
         Shader.SetGlobalVector("_WC_FlakeRoll", new Vector4(_roll.x, _roll.y, 0f, 0f));
         StormLamps.Tick(Storm, eye);
+        Underground(eye);
         return Mathf.Lerp(breeze, Mathf.Clamp01(0.8f * squall + 0.3f * flurry), Storm);
+    }
+
+    private static float _nextUnder;
+    private static bool _under;
+#if DEBUG
+    internal static bool UnderRule = true;
+#endif
+
+    /// <summary>It never snows below the ground. A camera under the terrain with something over it is in a cellar, a sewer
+    /// or a dig: nothing falls or hazes around it up to well above its head.</summary>
+    private static void Underground(Vector3 eye)
+    {
+        if (Time.unscaledTime >= _nextUnder)
+        {
+            _nextUnder = Time.unscaledTime + 0.25f;
+            bool under = Below(eye) && Physics.Raycast(eye, Vector3.up, 30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+#if DEBUG
+            under &= UnderRule;
+#endif
+            if (under != _under) Core.Log.Msg(under ? $"snow: the camera is below the ground at {eye}, nothing falls around it" : "snow: the camera is above the ground again");
+            _under = under;
+        }
+        Shader.SetGlobalFloat("_WC_Under", _under ? eye.y + 3f : -100000f);
+    }
+
+    private static bool Below(Vector3 eye)
+    {
+        foreach (var terrain in Terrain.activeTerrains)
+        {
+            if (terrain == null || terrain.terrainData == null) continue;
+            Vector3 from = terrain.transform.position, size = terrain.terrainData.size;
+            if (eye.x < from.x || eye.z < from.z || eye.x > from.x + size.x || eye.z > from.z + size.z) continue;
+            return eye.y < from.y + terrain.SampleHeight(eye) - 0.4f;
+        }
+        return false;
     }
 
     internal static string Describe() =>

@@ -106,6 +106,14 @@ internal static class DevConsole
         Add("follow", "[on|off] snow follows what is built", a => { Snow.SnowField.Follows = a.Length == 0 || a[0] != "off"; Say($"snow follows buildings: {Snow.SnowField.Follows}"); });
         Add("probe", "<x> <z> [m] ground, sky, cover on a line of 24 spots towards the east", a => Say("\n" + Snow.SnowField.Probe(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 6))));
         Add("rim", "<1|0> rounds the snow off towards closed floor, to compare", a => { Snow.SnowField.Rim(Number(a, 0, 0) > 0.5f); Say("rim " + Number(a, 0, 0)); });
+        Add("seal", "<1|0> closes doorways between rooms and keeps snow from below the ground, to compare", a =>
+        {
+            bool on = Number(a, 0, 1) > 0.5f;
+            Snow.Cover.Seal = on ? 0.45f : 0f;
+            Snow.Snowfall.UnderRule = on;
+            Snow.SnowField.Rim(Shader.GetGlobalFloat("_WC_Rim") > 0.5f);
+            Say("seal " + (on ? 1 : 0));
+        });
         Add("lid", "<x> <y> <z> <1 open, 0 shut> moves the manhole lid there", a => Say(Snow.Shafts.Move(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 0) > 0.5f)));
         Add("near", "<x> <y> <z> [m] what is drawn there", a => Say("\n" + Snow.Coats.Around(new Vector3(Number(a, 0, 0), Number(a, 1, 0), Number(a, 2, 0)), Number(a, 3, 1), Snow.SnowField.Surfaces)));
         Add("cars", "how much snow the cars have lost", _ => Say("\n" + Snow.Coats.DescribeCars(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
