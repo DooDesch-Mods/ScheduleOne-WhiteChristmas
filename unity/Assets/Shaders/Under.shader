@@ -225,6 +225,7 @@ Shader "Hidden/WhiteChristmas/Under"
             #pragma vertex FullVert
             #pragma fragment frag
             #define RANGE 0.4
+            float _WC_Rim; // 1 = the snow rounds off towards floor that is closed off, as it does towards a drop
             float4 frag(FullOut i) : SV_Target
             {
                 float h = At(_WC_Raw, i.uv).x, low = RANGE, high = RANGE;
@@ -238,6 +239,7 @@ Shader "Hidden/WhiteChristmas/Under"
                         float s = At(_WC_Raw, i.uv + dir * m * _WC_CapRect.w).x;
                         if (h - s > 0.2 + 1.2 * m) low = min(low, m - RANGE / 7.0);
                         float2 there = i.uv + dir * m * _WC_CapRect.w;
+                        if (_WC_Rim > 0.5 && abs(s - h) < 0.3 && tex2Dlod(_MainTex, float4(there, 0, 0)).z >= 10) low = min(low, m - RANGE / 7.0);
                         float sky = At(_WC_Sky, there).x;
                         if (sky <= h + 0.12 + m * 0.6) continue;
                         // A roof or a bridge high above, with ground below it that snow can reach, is nothing to lean on.

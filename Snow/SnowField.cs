@@ -81,6 +81,15 @@ internal static class SnowField
         return c;
     }
 
+#if DEBUG
+    /// <summary>Switches the rounding towards closed floor and draws the near map again.</summary>
+    internal static void Rim(bool on)
+    {
+        Shader.SetGlobalFloat("_WC_Rim", on ? 1f : 0f);
+        _nextRefresh = 0f;
+    }
+
+#endif
     internal static void Begin()
     {
         _snow = Bundle.Material("WhiteChristmas/Snow");
