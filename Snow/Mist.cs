@@ -27,9 +27,11 @@ internal static class Mist
         if (_fog == null) return;
         _share = Mathf.MoveTowards(_share, 1f, Time.deltaTime / 6f);
         float swell = Mathf.PerlinNoise(Time.time * 0.008f, 3.7f);
-        _fog.Start = Mathf.Lerp(_start, 4f, _share);
-        _fog.End = Mathf.Lerp(_end, Mathf.Lerp(380f, 850f, swell), _share);
-        Shader.SetGlobalFloat(Density, Mathf.Lerp(Shader.GetGlobalFloat(Density), 0.94f, _share));
+        // A snowstorm takes the sight: the fog closes in to a few streets.
+        float storm = Snowfall.Storm;
+        _fog.Start = Mathf.Lerp(_start, Mathf.Lerp(4f, 1f, storm), _share);
+        _fog.End = Mathf.Lerp(_end, Mathf.Lerp(Mathf.Lerp(380f, 850f, swell), 90f, storm), _share);
+        Shader.SetGlobalFloat(Density, Mathf.Lerp(Shader.GetGlobalFloat(Density), Mathf.Lerp(0.94f, 0.99f, storm), _share));
     }
 
     internal static void End()
