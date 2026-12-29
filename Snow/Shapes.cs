@@ -5,7 +5,8 @@ namespace WhiteChristmas.Snow;
 /// <summary>Meshes the snow needs, built once.</summary>
 internal static class Shapes
 {
-    private static Mesh? _full, _tile, _flakes;
+    private static Mesh? _full, _tile;
+    private static readonly Dictionary<(int, int), Mesh> FlakeMeshes = new();
 
     internal static Mesh FullScreen => _full != null ? _full : _full = Keep(new Mesh
     {
@@ -53,11 +54,12 @@ internal static class Shapes
         return Keep(mesh, "snow tile");
     }
 
-    /// <summary>One quad per flake: the position is a random seed, the shader places it.</summary>
-    internal static Mesh Flakes(int count)
+    /// <summary>One quad per flake: the position is a random seed, the shader places it. Layers with the same
+    /// <paramref name="salt"/> would put their flakes behind each other.</summary>
+    internal static Mesh Flakes(int count, int salt)
     {
-        if (_flakes != null) return _flakes;
-        var rng = new System.Random(24);
+        if (FlakeMeshes.TryGetValue((count, salt), out var made) && made != null) return made;
+        var rng = new System.Random(salt);
         var verts = new Vector3[count * 4];
         var uv = new Vector2[count * 4];
         var tris = new int[count * 6];
@@ -72,7 +74,7 @@ internal static class Shapes
         }
         var mesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = verts, uv = uv, triangles = tris };
         mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 5000f);
-        return _flakes = Keep(mesh, "flakes");
+        return FlakeMeshes[(count, salt)] = Keep(mesh, "flakes");
     }
 
     internal static Mesh Keep(Mesh mesh, string name)

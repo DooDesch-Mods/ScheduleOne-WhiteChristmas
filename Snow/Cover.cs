@@ -1,3 +1,4 @@
+using Il2CppScheduleOne.Core.Weather;
 using UnityEngine.Rendering;
 
 namespace WhiteChristmas.Snow;
@@ -91,6 +92,7 @@ internal sealed class Cover
             });
             yield return null;
         }
+        var rooms = Rooms();
         HeightMap.Run("cover end", cmd =>
         {
             // Into the wall itself, so that the snow touches it, then flat ground behind it without snow.
@@ -98,12 +100,56 @@ internal sealed class Cover
             Swap(cmd);
             Aim(cmd, 1, 10);
             for (int i = 0; i < 3; i++) Swap(cmd);
+            Clear(cmd, rect, rooms);
             Heat.Publish(cmd, rect);
             Pass(cmd, _work, Edge, 5);
             Pass(cmd, _work, _back, 6);
         });
         (_work, _back) = (_back, _work);
         (Low, _work) = (_work, Low);
+    }
+
+    /// <summary>The rooms of the game itself, the boxes in which it muffles the rain. Openings are left out.</summary>
+    internal static List<BasicEnclosure> Rooms()
+    {
+        var rooms = new List<BasicEnclosure>();
+        foreach (var room in Object.FindObjectsOfType<BasicEnclosure>())
+            if (room != null && !room.IsBlendZone) rooms.Add(room);
+        return rooms;
+    }
+
+    // No snow gets onto a floor inside a room, whatever its walls and windows are built of.
+    private void Clear(CommandBuffer cmd, Vector4 rect, List<BasicEnclosure> rooms)
+    {
+        if (rooms.Count == 0) return;
+        HeightMap.SetArea(cmd, rect, Resolution);
+        cmd.CopyTexture(new RenderTargetIdentifier(_work), new RenderTargetIdentifier(_back));
+        cmd.SetRenderTarget(new RenderTargetIdentifier(_back));
+        cmd.SetGlobalTexture("_MainTex", new RenderTargetIdentifier(_work));
+        foreach (var room in rooms)
+        {
+            var t = room.transform;
+            float middle = t.TransformPoint(room.Center).y, half = Mathf.Abs(room.Size.y * t.lossyScale.y) / 2f;
+            cmd.SetGlobalVector("_WC_Room", new Vector4(middle - half - 0.5f, middle + half, 0, 0));
+            cmd.DrawMesh(Floor, t.localToWorldMatrix * Matrix4x4.TRS(room.Center, Quaternion.identity, room.Size), _under, 0, 7);
+        }
+        (_work, _back) = (_back, _work);
+    }
+
+    private static Mesh? _floor;
+    private static Mesh Floor
+    {
+        get
+        {
+            if (_floor != null) return _floor;
+            _floor = new Mesh
+            {
+                vertices = new Vector3[] { new(-0.5f, 0, -0.5f), new(0.5f, 0, -0.5f), new(0.5f, 0, 0.5f), new(-0.5f, 0, 0.5f) },
+                triangles = new[] { 0, 1, 2, 0, 2, 3 },
+            };
+            _floor.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            return _floor;
+        }
     }
 
     private const int StepsAtOnce = 8;

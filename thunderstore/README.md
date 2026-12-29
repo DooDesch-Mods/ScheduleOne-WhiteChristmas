@@ -6,7 +6,7 @@
 
 > Hyland Point under deep snow, with a huge tree in the town centre and people who throw back.
 
-![Version](https://img.shields.io/badge/version-1.4.7-blue)
+![Version](https://img.shields.io/badge/version-1.4.8-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/white-christmas.svg)](https://polyfill.doomods.com/mod/white-christmas)
@@ -19,6 +19,7 @@
 
 - Deep snow on streets, roofs, cars, trees, bushes and props. Shoes, tyres and loose objects press tracks into it.
 - It stays dry under bridges and roofs, and it melts around fires.
+- Rain turns into a snowstorm with gusts, haze and a howling wind.
 - Drive, and the snow blows off your car in patches.
 - The sea, the canal and the ponds are frozen. You can walk on them.
 - Mornings stay dark longer and evenings start earlier.

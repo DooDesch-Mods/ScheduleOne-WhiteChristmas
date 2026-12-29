@@ -82,6 +82,7 @@ Shader "Hidden/WhiteChristmas/Under"
             #pragma vertex FullVert
             #pragma fragment frag
             sampler2D _WC_TerrainHeight;
+            sampler2D _WC_TerrainHoles;  // 0 where the ground is dug away
             float4 _WC_TerrainPos;
             float4 _WC_TerrainSize;
             float4 frag(FullOut i, out float depth : SV_Depth) : SV_Target
@@ -89,6 +90,7 @@ Shader "Hidden/WhiteChristmas/Under"
                 float2 xz = _WC_CapRect.xy + i.uv * _WC_CapRect.z;
                 float2 t = (xz - _WC_TerrainPos.xz) / _WC_TerrainSize.xz;
                 if (any(t < 0) || any(t > 1)) discard;
+                if (tex2Dlod(_WC_TerrainHoles, float4(t, 0, 0)).r < 0.5) discard;
                 float res = _WC_TerrainSize.w;
                 float h = tex2Dlod(_WC_TerrainHeight, float4((t * (res - 1) + 0.5) / res, 0, 0)).r * _WC_TerrainSize.y * (65535.0 / 32766.0) + _WC_TerrainPos.y;
                 KeepOnlyCoveredGround(i.uv, h);
@@ -273,6 +275,33 @@ Shader "Hidden/WhiteChristmas/Under"
             {
                 float4 s = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
                 return float4(s.xyz, s.w > 0.5 ? -1 : s.z);
+            }
+            ENDHLSL
+        }
+
+        Pass // 7: the floor of one room of the game keeps no way to the sky, as far as it lies within the room's height
+        {
+            ZWrite Off
+            ZTest Always
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            float4 _WC_Room;   // lowest and highest floor of the room
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+            v2f vert(float4 vertex : POSITION)
+            {
+                v2f o;
+                float3 w = mul(unity_ObjectToWorld, float4(vertex.xyz, 1)).xyz;
+                o.uv = (w.xz - _WC_CapRect.xy) * _WC_CapRect.w;
+                o.pos = ClipFromUv(o.uv, 0.5);
+                return o;
+            }
+            float4 frag(v2f i) : SV_Target
+            {
+                float4 s = tex2Dlod(_MainTex, float4(i.uv, 0, 0));
+                if (s.z <= 0 || s.x < _WC_Room.x || s.x > _WC_Room.y) discard;   // open sky is never a room
+                s.z = 10;
+                return s;
             }
             ENDHLSL
         }

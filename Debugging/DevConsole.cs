@@ -31,7 +31,9 @@ internal static class DevConsole
         Add("winter", "on | off | auto", a => { Season.Forced = Arg(a, 0) switch { "on" => true, "off" => false, _ => null }; Say(Season.Describe()); });
         Add("option", "[name] [on|off] the switches of the preferences", a => Say(Options.Set(Arg(a, 0), Arg(a, 1) != "off")));
         Add("shop", "season | always | never when the stores sell fireworks", a => Say(Options.SetShop(Arg(a, 0))));
-        Add("snow", "state of the snow", _ => Say(SnowField.Describe() + " | " + Tracks.Describe() + $" | snowfall {Snowfall.Strength:0.00}"));
+        Add("snow", "state of the snow", _ => Say(SnowField.Describe() + " | " + Tracks.Describe() + $" | snowfall {Snowfall.Describe()}"));
+        Add("squall", "[0..1] holds the storm in a lull (0) or a squall (1); without a number it comes and goes again",
+            a => { Snowfall.Held = a.Length == 0 ? null : Mathf.Clamp01(Number(a, 0, 1f)); Say("snowfall " + Snowfall.Describe()); });
         Add("hands", "[scoop|throw|sniff] does what the key does and says what is in the hand", a => Say(Snowballs.Hands.Do(Arg(a, 0))));
         Add("arms", "[load] [x y z] rests the arm there and tells where the ball is", a => Say(Snowballs.Hands.Arms(a)));
         Add("burst", "[metres] [yellow] lets a snowball burst that far in front of the eyes", a => Snowballs.Balls.BurstAhead(Number(a, 0, 3f), Arg(a, 1) == "yellow"));
@@ -75,6 +77,15 @@ internal static class DevConsole
         Add("hear", "[seconds] [sound] [metres] [range] [near] how loud the game is, second by second; with a sound only that one, played that far ahead. crunch is a step of somebody else",
             a => MelonLoader.MelonCoroutines.Start(Hear((int)Number(a, 0, 5f), Arg(a, 1), Number(a, 2, 2f), Number(a, 3, 28f), Number(a, 4, 0f))));
         Add("sounds", "every sound source of the weather that is playing, with its clip and whether it is muted", _ => Say(WeatherSounds()));
+        Add("rooms", "the rooms of the game that keep the snow out, and whether one holds you", _ =>
+        {
+            var rooms = Snow.Cover.Rooms();
+            Vector3 me = Player.Local.transform.position + Vector3.up;
+            var mine = rooms.Where(r => r.WithinEnclosure(me)).Select(r => r.name).ToList();
+            Say($"{rooms.Count} rooms, you are {(mine.Count > 0 ? "in " + string.Join(", ", mine) : "outside")}\n" + string.Join("\n",
+                rooms.OrderBy(r => (r.transform.position - me).sqrMagnitude).Take(8).Select(r => FormattableString.Invariant(
+                    $"{r.name} at {r.transform.TransformPoint(r.Center).ToString("F1")} size {Vector3.Scale(r.Size, r.transform.lossyScale).ToString("F1")}"))));
+        });
         Add("steps", "<0..1> loudness of the snow steps", a => Say(Season.SetSteps(Number(a, 0, 1f))));
         Add("breathe", "[seconds] everybody around breathes out at once, or without a break for that long", a =>
         {
@@ -181,7 +192,7 @@ internal static class DevConsole
     // Other programs on the machine only ever make a round slower, so the fastest one is what the picture costs.
     private static System.Collections.IEnumerator Bench(int wide, int rounds)
     {
-        var parts = new[] { "none", "Snow", "SnowEdge", "Coat", "CoatFar", "Fir", "Plant", "Glow", "Flakes", "all" };
+        var parts = new[] { "none", "Snow", "SnowEdge", "Coat", "CoatFar", "Fir", "Plant", "Glow", "Flakes", "StormFlakes", "StormHaze", "all" };
         var best = parts.ToDictionary(p => p, _ => double.MaxValue);
         var target = new RenderTexture(wide, wide * 9 / 16, 32, RenderTextureFormat.DefaultHDR);
         var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);
