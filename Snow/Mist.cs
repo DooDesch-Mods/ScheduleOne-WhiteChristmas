@@ -1,79 +1,112 @@
 using Il2Cpp;
 using Il2CppScheduleOne.Weather;
+using UnityEngine.Rendering;
 
 namespace WhiteChristmas.Snow;
 
-/// <summary>The fog of the game. As winter fog, a switch of its own, it comes closer in slow swells. In a snowstorm it
-/// always does: it is the snow in the air that is too far off to see as flakes.</summary>
+/// <summary>The haze in the air. As winter fog, a switch of its own, the fog of the game comes closer in slow swells. A
+/// snowstorm brings its own instead (StormHaze.shader): the game's is dark, knows no rooms, and paints over every
+/// see-through flake that has the sky behind it.</summary>
 internal static class Mist
 {
-    private static readonly int Density = Shader.PropertyToID("_FogDensity"), Colour = Shader.PropertyToID("_FogColor");
+    private static readonly int Density = Shader.PropertyToID("_FogDensity"), Colour = Shader.PropertyToID("_FogColor"),
+        Haze = Shader.PropertyToID("_WC_Haze"), Tint = Shader.PropertyToID("_WC_HazeTint");
 
-    // How far one sees in a full storm, in m, between two squalls and within one.
-    private const float LullSight = 95f, SquallSight = 38f;
+    // Share of the view that a metre of a full storm takes, between two squalls and within one: half of it is gone after
+    // 32 m and after 15 m.
+    private const float LullHaze = 0.022f, SquallHaze = 0.045f;
+    // The storm draws the fog from here on. Up to it both share the picture, and the first haze is as thick as the fog.
+    private const float TakenOver = 0.15f;
 
     private static ScheduleOneFogFeature.Settings? _fog;
+    private static GameObject? _body;
+    private static MeshRenderer? _veil;
+    private static Material? _paint;
     private static float _end, _start, _share;
     private static bool _changed;
     // What the game wants and what was written over it, to tell the two apart in a frame without a new value of the game.
     private static float _gameDensity, _ownDensity;
-    private static Vector4 _gameColour, _ownColour;
 
     internal static void Begin()
     {
-        var feature = NetworkSingleton<EnvironmentManager>.InstanceExists ? NetworkSingleton<EnvironmentManager>.Instance._fogFeature : null;
-        if (feature == null) { Core.Log.Warning("winter fog: the game draws no fog here, nothing to thicken"); return; }
-        _fog = feature._settings;
-        _end = _fog.End;
-        _start = _fog.Start;
         _share = 0f;
         _changed = false;
         _ownDensity = float.NaN;
-        _ownColour = new Vector4(float.NaN, 0f, 0f, 0f);
-        Core.Log.Msg($"winter fog: the game fog runs from {_start:0} to {_end:0} m, density {Shader.GetGlobalFloat(Density):0.00}, winter fog {(Options.Fog ? "on" : "only in a storm")}");
+        Shader.SetGlobalVector(Haze, Vector4.zero);
+
+        _body = new GameObject("WhiteChristmas Haze");
+        _body.AddComponent<MeshFilter>().sharedMesh = Shapes.Flakes(1, 23);
+        _veil = _body.AddComponent<MeshRenderer>();
+        _veil.sharedMaterial = _paint = Bundle.Material("WhiteChristmas/StormHaze");
+        _veil.shadowCastingMode = ShadowCastingMode.Off;
+        _veil.receiveShadows = false;
+        _veil.enabled = false;
+
+        var feature = NetworkSingleton<EnvironmentManager>.InstanceExists ? NetworkSingleton<EnvironmentManager>.Instance._fogFeature : null;
+        if (feature == null) { Core.Log.Warning("winter fog: the game draws no fog here, only a storm brings haze"); return; }
+        _fog = feature._settings;
+        _end = _fog.End;
+        _start = _fog.Start;
+        Core.Log.Msg($"winter fog: the game fog runs from {_start:0} to {_end:0} m, density {Shader.GetGlobalFloat(Density):0.00}, winter fog {(Options.Fog ? "on" : "off")}, a storm brings its own");
     }
 
     /// <summary>Late, because the weather of the game writes its density and colour every frame.</summary>
     internal static void LateTick()
     {
-        if (_fog == null) return;
         _share = Mathf.MoveTowards(_share, Options.Fog ? 1f : 0f, Time.deltaTime / 6f);
-        float storm = Snowfall.Storm, squall = Snowfall.Squall;
-        if (_share <= 0f && storm <= 0f)
+        float storm = Snowfall.Storm, over = Mathf.SmoothStep(0f, 1f, storm / TakenOver);
+        float usual = Thicken(over);
+        if (_veil != null && _veil.enabled != storm > 0f) _veil.enabled = storm > 0f;
+        if (storm <= 0f) return;
+        float full = Mathf.Lerp(LullHaze, SquallHaze, Snowfall.Squall);
+        Shader.SetGlobalVector(Haze, new Vector4(Mathf.Lerp(usual, full, storm), over, 0f, 0f));
+        Shader.SetGlobalVector(Tint, Shader.GetGlobalVector(Colour));
+    }
+
+    // Sets the fog of the game and returns how much of the view a metre of it takes without the storm.
+    private static float Thicken(float over)
+    {
+        if (_fog == null) return 0f;
+        if (_share <= 0f && over <= 0f)
         {
-            if (_changed) { _fog.Start = _start; _fog.End = _end; }
+            if (_changed) Restore();
             _changed = false;
-            return;
+            return 0f;
         }
         _changed = true;
 
         float swell = Mathf.PerlinNoise(Time.time * 0.008f, 3.7f);
-        float start = Mathf.Lerp(_start, 4f, _share), end = Mathf.Lerp(_end, Mathf.Lerp(380f, 850f, swell), _share);
-        // A room stays clear, only what is behind its windows sinks into the snow.
-        _fog.Start = Mathf.Lerp(start, Mathf.Lerp(14f, 1f, Snowfall.Open), storm);
-        // Blended by how thick the air is and not by metres, so that a light storm is seen as well.
-        _fog.End = 1f / Mathf.Lerp(1f / Mathf.Max(end, 1f), 1f / Mathf.Lerp(LullSight, SquallSight, squall), storm);
-
+        _fog.Start = Mathf.Lerp(_start, 4f, _share);
+        _fog.End = Mathf.Lerp(_end, Mathf.Lerp(380f, 850f, swell), _share);
         float density = Shader.GetGlobalFloat(Density);
         if (density != _ownDensity) _gameDensity = density;
-        _ownDensity = Mathf.Lerp(_gameDensity, 0.94f, _share);
-        _ownDensity = Mathf.Lerp(_ownDensity, Mathf.Max(_ownDensity, 0.97f), storm);
+        float wanted = Mathf.Lerp(_gameDensity, 0.94f, _share);
+        _ownDensity = wanted * (1f - over);
         Shader.SetGlobalFloat(Density, _ownDensity);
-
-        if (storm <= 0f) return;
-        // Air full of snow is paler than the rain the game has its fog for, most of all in a squall.
-        var colour = Shader.GetGlobalVector(Colour);
-        if (colour.x != _ownColour.x || colour.y != _ownColour.y || colour.z != _ownColour.z) _gameColour = colour;
-        float pale = 1f + (0.7f + 0.8f * squall) * storm;
-        _ownColour = new Vector4(_gameColour.x * pale, _gameColour.y * pale, _gameColour.z * pale, _gameColour.w);
-        Shader.SetGlobalVector(Colour, _ownColour);
+        // The game's fog leaves 1 % of the view at its end when the density is 1.
+        return wanted * 4.605f / Mathf.Max(_fog.End - _fog.Start, 1f);
     }
 
-    internal static void End()
+    private static void Restore()
     {
         if (_fog == null) return;
         _fog.Start = _start;
         _fog.End = _end;
+        // Only where the last value is still the one written here.
+        if (Shader.GetGlobalFloat(Density) == _ownDensity) Shader.SetGlobalFloat(Density, _gameDensity);
+        _ownDensity = float.NaN;
+    }
+
+    internal static void End()
+    {
+        if (_changed) Restore();
         _fog = null;
+        _changed = false;
+        Shader.SetGlobalVector(Haze, Vector4.zero);
+        if (_body != null) Object.Destroy(_body);
+        if (_paint != null) Object.Destroy(_paint);
+        _body = null;
+        _veil = null;
+        _paint = null;
     }
 }

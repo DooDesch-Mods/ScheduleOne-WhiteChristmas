@@ -3,11 +3,11 @@ using Il2CppScheduleOne.Vehicles;
 
 namespace WhiteChristmas.Snow;
 
-/// <summary>Hands the closest street lamps, headlights and torches to the flakes, which light up in front of them during a
-/// storm. The flakes take no light from the game, so without this they are grey under a lamp.</summary>
+/// <summary>Hands the closest street lamps, headlights and torches to the flakes and the haze, which light up in front of
+/// them during a storm. They take no light from the game, so without this they are grey under a lamp.</summary>
 internal static class StormLamps
 {
-    /// <summary>WC_LAMPS in Flakes.hlsl.</summary>
+    /// <summary>WC_LAMPS in Air.hlsl.</summary>
     private const int Most = 12;
     private const float Reach = 50f;
     private const int ReadPerFrame = 40;

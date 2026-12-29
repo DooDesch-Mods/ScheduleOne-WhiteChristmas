@@ -192,7 +192,7 @@ internal static class DevConsole
     // Other programs on the machine only ever make a round slower, so the fastest one is what the picture costs.
     private static System.Collections.IEnumerator Bench(int wide, int rounds)
     {
-        var parts = new[] { "none", "Snow", "SnowEdge", "Coat", "CoatFar", "Fir", "Plant", "Glow", "Flakes", "all" };
+        var parts = new[] { "none", "Snow", "SnowEdge", "Coat", "CoatFar", "Fir", "Plant", "Glow", "Flakes", "StormFlakes", "StormHaze", "all" };
         var best = parts.ToDictionary(p => p, _ => double.MaxValue);
         var target = new RenderTexture(wide, wide * 9 / 16, 32, RenderTextureFormat.DefaultHDR);
         var pixel = new Texture2D(1, 1, TextureFormat.RGBAHalf, false);

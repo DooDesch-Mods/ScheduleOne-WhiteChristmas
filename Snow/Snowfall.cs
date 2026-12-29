@@ -10,18 +10,17 @@ namespace WhiteChristmas.Snow;
 /// meanwhile.</summary>
 internal static class Snowfall
 {
-    // Ordinary snowfall uses the first share of the flakes, a storm all of them.
-    private const int FlakeCount = 75000;
-    private const float CalmShare = 14000f / FlakeCount;
+    // From this much storm on none of the flakes of ordinary snowfall is left between those of the storm.
+    private const float CalmGone = 0.35f;
     private static readonly Vector3 Box = new(36f, 20f, 36f);
 
     // Way after which every layer looks the same again, so that the numbers stay small enough for smooth motion: a multiple
     // of the box of each layer, and eight times that for the storm, which moves the flakes at speeds in steps of 1/8.
     private const float DriftWrap = 72f, GustWrap = 8f * DriftWrap, GustWrapY = 8f * 180f;
-    // The noise behind the curtains repeats after 128 cells, the widest of which is 32 m.
+    // The noise behind the veils repeats after 128 cells, the widest of which is 32 m.
     private const float RollWrap = 4096f;
 
-    // The mean wind; WC_WindFrame in Flakes.hlsl uses the same direction.
+    // The mean wind; WC_WindFrame in Air.hlsl uses the same direction.
     private static readonly Vector3 Downwind = new(0.8944f, 0f, 0.4472f), Crosswind = new(-0.4472f, 0f, 0.8944f);
 
     private sealed class Layer
@@ -38,9 +37,10 @@ internal static class Snowfall
         }
     }
 
-    // Falling is the ordinary snowfall, too. The others only exist in a storm: large flakes close to the eyes, a deep layer
-    // behind the first one, powder that runs low over streets and roofs, and what swirls in the light of the lamps.
-    private static Layer? _falling, _close, _deep, _low, _lamps;
+    // Falling is the ordinary snowfall. The others only exist in a storm: fine specks that the wind drives, in three layers
+    // one behind the other, a few large soft flakes right before the eyes, powder that runs low over streets and roofs, and
+    // what swirls in the light of the lamps.
+    private static Layer? _falling, _near, _driven, _deep, _close, _low, _lamps;
     private static Vector3 _drift, _gustDrift, _eye, _eyeSpeed;
     private static Vector2 _roll;
     private static float _shown, _nextRainScan;
@@ -56,9 +56,6 @@ internal static class Snowfall
     /// <summary>0 in a lull of the storm, 1 in a squall: wind, snow and sight come and go together.</summary>
     internal static float Squall { get; private set; }
 
-    /// <summary>1 under the open sky, 0 under a roof, with a slow change in between.</summary>
-    internal static float Open { get; private set; } = 1f;
-
 #if DEBUG
     /// <summary>Holds the storm at one point between lull and squall.</summary>
     internal static float? Held;
@@ -70,13 +67,15 @@ internal static class Snowfall
 
     internal static void Begin()
     {
-        _falling = Make("Flakes", FlakeCount, 24, 0f, 0.022f, Vector3.one);
-        _close = Make("Close Flakes", 12000, 25, 0f, 0.034f, new Vector3(0.5f, 0.5f, 0.5f));
-        _deep = Make("Deep Flakes", 65000, 26, 0f, 0.042f, new Vector3(2f, 1.5f, 2f));
-        _deep.Paint.SetFloat("_Inner", 13f);
-        _low = Make("Blown Snow", 50000, 27, 1f, 0.016f, Vector3.one);
-        _low.Paint.SetFloat("_Bright", 1.6f);
-        _lamps = Make("Lamp Flakes", 36000, 28, 2f, 0.026f, new Vector3(0.25f, 0.45f, 0.25f));
+        _falling = Make("Flakes", "Flakes", 14000, 24, 0.022f, Vector3.one);
+        _near = Storming("Near Flakes", 55000, 30, 0f, 0.0065f, new Vector3(0.5f, 0.5f, 0.5f), 0.9f);
+        _driven = Storming("Driven Flakes", 100000, 25, 0f, 0.0105f, Vector3.one, 0.95f);
+        _driven.Paint.SetFloat("_Inner", 4f);
+        _deep = Storming("Deep Flakes", 70000, 26, 0f, 0.02f, new Vector3(2f, 1.5f, 2f), 0.9f);
+        _deep.Paint.SetFloat("_Inner", 12f);
+        _close = Storming("Close Flakes", 1500, 29, 3f, 0.016f, new Vector3(0.25f, 0.3f, 0.25f), 0.5f);
+        _low = Storming("Blown Snow", 45000, 27, 1f, 0.008f, Vector3.one, 0.8f);
+        _lamps = Storming("Lamp Flakes", 24000, 28, 2f, 0.008f, new Vector3(0.25f, 0.45f, 0.25f), 0.9f);
         _shown = 0f;
         _eye = _eyeSpeed = Vector3.zero;
         Shader.SetGlobalVector("_WC_FlakeBox", Box);
@@ -84,13 +83,21 @@ internal static class Snowfall
         StormLamps.Begin();
     }
 
-    private static Layer Make(string name, int count, int salt, float kind, float size, Vector3 boxScale)
+    // The kinds are those of StormFlakes.shader.
+    private static Layer Storming(string name, int count, int salt, float kind, float size, Vector3 boxScale, float alpha)
+    {
+        var layer = Make(name, "StormFlakes", count, salt, size, boxScale);
+        layer.Paint.SetFloat("_Kind", kind);
+        layer.Paint.SetFloat("_Alpha", alpha);
+        return layer;
+    }
+
+    private static Layer Make(string name, string shader, int count, int salt, float size, Vector3 boxScale)
     {
         var body = new GameObject("WhiteChristmas " + name);
         body.AddComponent<MeshFilter>().sharedMesh = Shapes.Flakes(count, salt);
         var r = body.AddComponent<MeshRenderer>();
-        var paint = Bundle.Material("WhiteChristmas/Flakes");
-        paint.SetFloat("_Kind", kind);
+        var paint = Bundle.Material("WhiteChristmas/" + shader);
         paint.SetFloat("_Size", size);
         paint.SetVector("_BoxScale", boxScale);
         r.sharedMaterial = paint;
@@ -114,18 +121,18 @@ internal static class Snowfall
         var me = Player.Local;
         bool driving = me != null && me.CurrentVehicle != null;
         bool outside = driving || Storm <= 0f || me == null || Tracks.UnderOpenSky(me.transform.position);
-        Open = Mathf.MoveTowards(Open, outside ? 1f : 0f, Time.deltaTime * 0.7f);
         Howl(Blow(), outside && !driving);
         Shader.SetGlobalFloat("_WC_FlakeHole", driving ? 2.4f : 0f);
 
         // Without the height map the flakes would fall through roofs.
         _shown = Mathf.MoveTowards(_shown, SnowField.Ready ? Strength * Season.Flakes : 0f, Time.deltaTime * 0.25f);
         Shader.SetGlobalFloat("_WC_FlakeStorm", Storm);
-        _falling?.Paint.SetFloat("_Size", 0.022f * (1f + 0.8f * Storm));
-        _falling?.Show(_shown * Mathf.Lerp(CalmShare, 1f, Storm));
+        _falling?.Show(_shown * Mathf.Clamp01(1f - Storm / CalmGone));
         float stormy = _shown * Storm;
-        _close?.Show(stormy);
+        _near?.Show(stormy);
+        _driven?.Show(stormy);
         _deep?.Show(stormy);
+        _close?.Show(stormy);
         _low?.Show(stormy);
         _lamps?.Show(StormLamps.Lit ? stormy : 0f);
 
@@ -180,7 +187,7 @@ internal static class Snowfall
     }
 
     internal static string Describe() =>
-        $"{Strength:0.00}, storm {Storm:0.00}, squall {Squall:0.00}, open {Open:0.00}, {StormLamps.Describe()}";
+        $"{Strength:0.00}, storm {Storm:0.00}, squall {Squall:0.00}, {StormLamps.Describe()}";
 
     // The rain at the camera as the game itself blends it while a weather front moves in; its events only tell which
     // front you stand in.
@@ -275,13 +282,13 @@ internal static class Snowfall
 
     internal static void End()
     {
-        foreach (var layer in new[] { _falling, _close, _deep, _low, _lamps })
+        foreach (var layer in new[] { _falling, _near, _driven, _deep, _close, _low, _lamps })
         {
             if (layer == null) continue;
             if (layer.Body != null) Object.Destroy(layer.Body);
             if (layer.Paint != null) Object.Destroy(layer.Paint);
         }
-        _falling = _close = _deep = _low = _lamps = null;
+        _falling = _near = _driven = _deep = _close = _low = _lamps = null;
         StormLamps.End();
         Shader.SetGlobalFloat("_WC_FlakeStorm", 0f);
         int back = 0;
@@ -294,6 +301,5 @@ internal static class Snowfall
         if (_howl != null) Object.Destroy(_howl.gameObject);
         _howl = _gale = null;
         Strength = Storm = Squall = 0f;
-        Open = 1f;
     }
 }

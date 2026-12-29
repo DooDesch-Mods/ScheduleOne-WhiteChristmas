@@ -1,4 +1,4 @@
-// Everything that falls or blows through the air as snow. Flakes.hlsl places and colours it.
+// Ordinary snowfall. Flakes.hlsl places and colours it; the flakes of a storm are in StormFlakes.shader.
 Shader "WhiteChristmas/Flakes"
 {
     Properties
@@ -6,9 +6,6 @@ Shader "WhiteChristmas/Flakes"
         _Size ("Flake size", Float) = 0.022
         _BoxScale ("Share of the box around the camera", Vector) = (1, 1, 1, 0)
         _Share ("Share of the flakes", Float) = 0
-        _Kind ("0 = falling, 1 = blown low over streets and roofs, 2 = around lamps", Float) = 0
-        _Inner ("m around the camera left to the other layers", Float) = 0
-        _Bright ("Brightness in a storm", Float) = 1
     }
     SubShader
     {
