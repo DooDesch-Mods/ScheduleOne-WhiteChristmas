@@ -2,11 +2,20 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
-## [1.4.12] - 2026-12-29
+## [1.4.13] - 2026-12-29
+
+### Changed
+
+- I made the storm blow in under bridges only from the side the wind comes from, with no hard edge.
+- Opening or shutting a manhole now pushes the snow aside, like a footprint.
 
 ### Fixed
 
-- I let the snowstorm blow in under bridges only now, so it stays out of buildings. Canopies get none either.
+- I keep snow and flakes out of rooms now, including rooms you build with Based while you play.
+- No more flakes falling down shut manhole shafts.
+- The thawed patch sits on the manhole lid instead of beside it.
+- I removed the black stripe under the overpass and the two lines of snow on the road below it.
+- Canopies no longer catch the storm.
 
 ## [1.4.11] - 2026-12-29
 
