@@ -15,13 +15,14 @@ internal static class Shafts
     private static readonly Vector4[] Shut = new Vector4[Most];
     private static readonly List<(Transform Frame, MeshRenderer Lid)> Found = new();
     private static float _nextLook, _nextCheck;
-    private static int _shut;
+    // Where all lids lie together, when last looked and when the map was last drawn for them.
+    private static float _lay, _drawn;
 
     internal static void Begin()
     {
         Found.Clear();
         _nextLook = _nextCheck = 0f;
-        _shut = 0;
+        _lay = _drawn = 0f;
         Array.Clear(Shut, 0, Most);
         Shader.SetGlobalVectorArray(AtId, Shut);
     }
@@ -45,9 +46,16 @@ internal static class Shafts
             // xz of the shaft, the height of the lid, 1 while it is shut.
             if (n < Most && x * x + z * z < Aside * Aside) Shut[n++] = new Vector4(at.x, at.z, on.y + 0.15f, 1f);
         }
-        // The thawed patch goes where the lid went.
-        if (n != _shut) SnowField.Redraw();
-        _shut = n;
+        // The thawed patch goes where a lid went, once it has come to rest.
+        float lay = 0f;
+        foreach (var (_, lid) in Found)
+            if (lid != null) lay += lid.bounds.center.x + lid.bounds.center.z;
+        if (Mathf.Abs(lay - _lay) < 0.01f && Mathf.Abs(lay - _drawn) > 0.1f)
+        {
+            SnowField.Redraw();
+            _drawn = lay;
+        }
+        _lay = lay;
         for (; n < Most; n++) Shut[n] = Vector4.zero;
         Shader.SetGlobalVectorArray(AtId, Shut);
     }
