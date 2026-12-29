@@ -20,9 +20,9 @@ Shader "WhiteChristmas/StormHaze"
             #include "Air.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
-            #define STEPS 10
-            #define LAMP_STEPS 6
-            #define NEAR_AIR 140.0   // m that are looked at step by step; the air behind is even
+            #define STEPS 7
+            #define LAMP_STEPS 4
+            #define NEAR_AIR 100.0   // m that are looked at step by step; the air behind is even
             #define FAR_AIR 400.0
             #define TOP 45.0         // m up to the clouds
 
