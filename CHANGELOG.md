@@ -2,6 +2,12 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.5.2] - 2026-12-29
+
+### Fixed
+
+- A stutter every few seconds on large saves is gone. It came from searching the town for rooms.
+
 ## [1.5.1] - 2026-12-29
 
 ### Fixed
