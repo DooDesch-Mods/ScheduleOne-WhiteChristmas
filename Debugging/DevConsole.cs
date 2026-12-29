@@ -119,6 +119,24 @@ internal static class DevConsole
         Add("flats", "large flat models around that are not ground", _ => Say("\n" + Snow.Coats.Flats(PlayerSingleton<PlayerCamera>.Instance.transform.position)));
         Add("glare", "[limit] sunlight up to which snow stays fully bright", a => Say(Glare.Describe(Number(a, 0, 0f))));
         Add("dent", "a round dent at the player", _ => Tracks.Dent(Player.Local.transform.position, 0.6f, 1f, 1f));
+        Add("intro", "[skip] the state of the opening of a new game; skip moves it on by one step as holding jump does", a => Say(Intro(Arg(a, 0) == "skip")));
+    }
+
+    private static string Intro(bool skip)
+    {
+        if (!Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.InstanceExists) return "intro: none";
+        var intro = Singleton<Il2CppScheduleOne.Cutscenes.IntroManager>.Instance;
+        var anim = intro.Anim;
+        if (skip && anim.isPlaying)
+        {
+            var clip = anim.clip;
+            var events = clip.events;
+            int next = intro.CurrentStep + 1;
+            var state = anim[clip.name];
+            state.time = next < events.Length ? events[next].time : clip.length - 0.1f;
+            if (next < events.Length) intro.CurrentStep = next;
+        }
+        return $"intro: playing {intro.IsPlaying}, active {intro.gameObject.activeInHierarchy}, film {anim.isPlaying}, step {intro.CurrentStep}";
     }
 
     private static System.Collections.IEnumerator Storm(float seconds)
