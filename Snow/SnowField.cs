@@ -82,12 +82,8 @@ internal static class SnowField
     }
 
 #if DEBUG
-    /// <summary>Switches the rounding towards closed floor and draws the near map again.</summary>
-    internal static void Rim(bool on)
-    {
-        Shader.SetGlobalFloat("_WC_Rim", on ? 1f : 0f);
-        _nextRefresh = 0f;
-    }
+    /// <summary>Draws the near map again at once.</summary>
+    internal static void Redraw() => _nextRefresh = 0f;
 
 #endif
     internal static void Begin()
