@@ -81,14 +81,6 @@ float4 WC_Low(float2 xz)
     return SAMPLE_TEXTURE2D_LOD(_WC_LowNear, sampler_point_clamp_wc, (xz - _WC_NearRect.xy) * _WC_NearRect.w, 0);
 }
 
-// How high the air under a cover is open. The map only knows the lowest floor and the topmost roof. Below a bridge and a
-// canopy nothing is in between; in a passage through a taller house there are rooms above it.
-float WC_Headroom(float4 low, float sky)
-{
-    float top = sky - low.x;
-    return low.w < 0 || top < 7 || low.z < 0.5 ? top : 3.2;
-}
-
 // Whether what covers a spot carries a road on top. Driven snow gets in under bridges only: any other roof belongs to a
 // building or a canopy, and many buildings have no room box that would keep it out.
 bool WC_Bridge(float2 xz)
@@ -100,7 +92,7 @@ bool WC_Bridge(float2 xz)
 float WC_Shelter(float3 ws, float4 low, float sky)
 {
     float above = ws.y - low.x;
-    return low.z <= 0 || low.z >= WC_COVERED_MAX || above < -0.05 || above > WC_Headroom(low, sky) || !WC_Bridge(ws.xz) ? 10 : low.z;
+    return low.z <= 0 || low.z >= WC_COVERED_MAX || above < -0.05 || above > sky - low.x || !WC_Bridge(ws.xz) ? 10 : low.z;
 }
 
 // Metres against the wind to the open sky, -1 when nothing is open within reach or a roof that is no bridge comes first.
@@ -140,7 +132,7 @@ float WC_BlownIn(float3 ws, float sky)
     inside = max(way - 0.8 + ragged * 2.5, 0);
     float share = saturate(1 - inside / reach);
     // It keeps falling on its way in, so the snow under a cover ends in a slope.
-    float slope = WC_Headroom(low, sky) + 0.5 - inside * 0.4 - (ws.y - low.x);
+    float slope = sky - low.x + 0.5 - inside * 0.4 - (ws.y - low.x);
     return share * saturate(slope);
 }
 

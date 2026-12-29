@@ -15,14 +15,14 @@ internal static class Shafts
     private static readonly Vector4[] Shut = new Vector4[Most];
     private static readonly List<(Transform Frame, MeshRenderer Lid)> Found = new();
     private static float _nextLook, _nextCheck;
-    // Where all lids lie together, when last looked and when the map was last drawn for them.
-    private static float _lay, _drawn;
+    // Where each lid was when last looked.
+    private static readonly Dictionary<int, Vector3> Lay = new();
 
     internal static void Begin()
     {
         Found.Clear();
         _nextLook = _nextCheck = 0f;
-        _lay = _drawn = 0f;
+        Lay.Clear();
         Array.Clear(Shut, 0, Most);
         Shader.SetGlobalVectorArray(AtId, Shut);
     }
@@ -42,20 +42,14 @@ internal static class Shafts
         {
             if (frame == null || lid == null) continue;
             Vector3 at = frame.position, on = lid.bounds.center;
+            // A lid that is pushed aside takes the snow with it; the trail stays until it is snowed over.
+            int id = lid.GetInstanceID();
+            if (Lay.TryGetValue(id, out var was) && (on - was).sqrMagnitude > 0.0004f) Tracks.Dent(on, lid.bounds.extents.x, 1f, 0.6f);
+            Lay[id] = on;
             float x = on.x - at.x, z = on.z - at.z;
             // xz of the shaft, the height of the lid, 1 while it is shut.
             if (n < Most && x * x + z * z < Aside * Aside) Shut[n++] = new Vector4(at.x, at.z, on.y + 0.15f, 1f);
         }
-        // The thawed patch goes where a lid went, once it has come to rest.
-        float lay = 0f;
-        foreach (var (_, lid) in Found)
-            if (lid != null) lay += lid.bounds.center.x + lid.bounds.center.z;
-        if (Mathf.Abs(lay - _lay) < 0.01f && Mathf.Abs(lay - _drawn) > 0.1f)
-        {
-            SnowField.Redraw();
-            _drawn = lay;
-        }
-        _lay = lay;
         for (; n < Most; n++) Shut[n] = Vector4.zero;
         Shader.SetGlobalVectorArray(AtId, Shut);
     }

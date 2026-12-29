@@ -47,11 +47,8 @@ internal static class Heat
         }
         foreach (var manhole in Object.FindObjectsOfType<Il2CppScheduleOne.Doors.ManholeCoverMovement>(true))
         {
-            // Warm air around the shaft, and around the lid wherever it lies.
+            // Warm air from the shaft.
             Add(manhole, "manhole", Melt, 2.5f, 0.6f, 1f);
-            var part = manhole.transform.Find("Cover");
-            var lid = part != null ? part.GetComponentInChildren<MeshRenderer>() : null;
-            if (lid != null) Add(lid, "manhole lid", Melt, 2.5f, 0.6f, 1f);
         }
         foreach (var light in Object.FindObjectsOfType<Light>(true))
         {
@@ -76,9 +73,7 @@ internal static class Heat
         var spots = new List<(Vector4 At, Vector4 Reach)>();
         foreach (var s in Sources)
         {
-            // Read each time: a lid moves.
-            var moving = s.At != null ? s.At.TryCast<Renderer>() : null;
-            Vector3 p = moving != null ? moving.bounds.center : s.Spot;
+            Vector3 p = s.Spot;
             if (p.x < rect.x - s.Radius || p.x > rect.x + rect.z + s.Radius || p.z < rect.y - s.Radius || p.z > rect.y + rect.z + s.Radius) continue;
             if (s.At == null || !s.At.gameObject.activeInHierarchy) continue;
             // Flames are made of several objects in one spot.

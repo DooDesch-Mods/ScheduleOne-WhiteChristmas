@@ -354,9 +354,6 @@ internal static class SnowField
     private static int _changes, _rebuilds;
 #endif
 
-    /// <summary>Draws the near map again, for something that moved.</summary>
-    internal static void Redraw() => _nextRefresh = 0f;
-
     /// <summary>A building was changed: once it is quiet for two seconds the map is looked through again.</summary>
     internal static void Changed(string what)
     {
