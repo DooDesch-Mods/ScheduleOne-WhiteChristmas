@@ -78,6 +78,10 @@ for clock, hour in ((1300, "day"), (2100, "night")):
         time.sleep(8)
         picture(f"storm_{hour}_{mood}", *STREET)
         picture(f"storm_{hour}_{mood}_sky", STREET[0], (-50, 12, 60))
+        # The underpass from the street, where the snow blows in under the deck and thins out, and out of it.
+        picture(f"storm_{hour}_{mood}_underpass", STREET[0], (-11.5, 5, 44.5))
+        picture(f"storm_{hour}_{mood}_under", (-16, 2, 46), (-30, 4, 52))
+        picture(f"storm_{hour}_{mood}_lamp", STREET[0], (-22, 6, 34))
 state = s1("run", "wc snow")
 print(state[-400:])
 lit = re.search(r"(\d+) of (\d+) lamps shine", state)
