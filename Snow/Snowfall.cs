@@ -64,7 +64,7 @@ internal static class Snowfall
         // Without the height map the flakes would fall through roofs.
         _shown = Mathf.MoveTowards(_shown, SnowField.Ready ? Strength * Season.Flakes : 0f, Time.deltaTime * 0.25f);
         Shader.SetGlobalFloat("_WC_FlakeAmount", _shown * Mathf.Lerp(CalmShare, 1f, Storm));
-        Bundle.Material("WhiteChristmas/Flakes").SetFloat("_Size", 0.022f * (1f + 0.6f * Storm));
+        if (_flakes != null) _flakes.GetComponent<MeshRenderer>().sharedMaterial.SetFloat("_Size", 0.022f * (1f + 0.6f * Storm));
 
         if (Time.unscaledTime < _nextRainScan) return;
         _nextRainScan = Time.unscaledTime + 1f;
