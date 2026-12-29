@@ -305,9 +305,14 @@ internal sealed class HeightMap
             bool pane = see && kind.Glass && Mathf.Min(x, z) >= 0.6f;
             if (!solid && !stops && !pane) return null;
             bool ground = solid && !isDoor && Mathf.Min(x, z) >= 1.2f && IsGround(go.name, kind.Ground, kind.Road, min, max, _terrains);
+            // A bridge deck is one mesh of kerbs, trim and asphalt in any order, far above the terrain below it.
+            bool road = kind.Road;
+            if (!ground && !road && all.Length > 2 && solid && !isDoor && Mathf.Min(x, z) >= 1.2f
+                && all.Any(m => m != null && Kind(m).Road) && IsGround(go.name, kind.Ground, true, min, max, _terrains))
+                ground = road = true;
             return new Surface
             {
-                Renderer = r, Min = min, Max = max, SubMeshes = Mathf.Max(1, all.Length), Road = kind.Road && ground,
+                Renderer = r, Min = min, Max = max, SubMeshes = Mathf.Max(1, all.Length), Road = road && ground,
                 Ground = ground, Stops = stops, Coat = solid && !ground && !isDoor,
             };
         }

@@ -2,6 +2,13 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.4.11] - 2026-12-29
+
+### Fixed
+
+- The deck of the West bridge gets deep snow and footprints again, not just a thin layer.
+- Storm snow no longer blows into rooms built with Based, such as the motel annex.
+
 ## [1.4.10] - 2026-12-29
 
 ### Fixed
