@@ -21,6 +21,7 @@
 
 - Deep snow on streets, roofs, cars, trees, bushes and props. Shoes, tyres and loose objects press tracks into it.
 - It stays dry under bridges and roofs, and it melts around fires.
+- Rain turns into a snowstorm with gusts, haze and a howling wind.
 - Drive, and the snow blows off your car in patches.
 - The sea, the canal and the ponds are frozen. You can walk on them.
 - Mornings stay dark longer and evenings start earlier.

@@ -6,12 +6,16 @@ All notable changes to White Christmas are documented here. Format based on [Kee
 
 ### Added
 
-- Rain is now a snowstorm: I added thick slanting flakes, short sight and a howling wind.
-- The storm is weaker in light rain than in heavy rain, and moves in with the weather.
+- Rain is now a snowstorm: I added driven flakes, gusts, a bright haze that hides houses and a howling wind.
+- The storm is weaker in light rain, moves in with the weather and glows around street lamps.
+- Storm snow blows a little way in under bridges and canopies.
+- The storm brings its own haze, also with winter fog turned off.
 
 ### Fixed
 
 - Snow no longer blows past windows and doors into rooms like the Taco Ticklers dining room.
+- No more snow lying over places where the ground is dug away.
+- I changed how snow leaves with a moved or rebuilt RV, so it should no longer hang at the old spot.
 
 ## [1.4.7] - 2026-12-28
 
