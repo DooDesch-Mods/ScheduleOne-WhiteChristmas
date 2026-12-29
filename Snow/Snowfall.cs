@@ -83,8 +83,8 @@ internal static class Snowfall
         _shown = Mathf.MoveTowards(_shown, SnowField.Ready ? Strength * Season.Flakes : 0f, Time.deltaTime * 0.25f);
         Shader.SetGlobalFloat("_WC_FlakeAmount", _shown * Mathf.Lerp(CalmShare, 1f, Storm));
         Shader.SetGlobalFloat("_WC_FlakeStreak", Storm);
-        _farFlakes?.SetFloat("_Size", 0.022f * (1f + 0.8f * Storm));
-        _nearFlakes?.SetFloat("_Size", 0.022f * (1f + 0.4f * Storm));
+        _farFlakes?.SetFloat("_Size", 0.017f * (1f + 0.4f * Storm));
+        _nearFlakes?.SetFloat("_Size", 0.013f);
         _nearFlakes?.SetFloat("_Share", NearShare * Storm);
 
         if (Time.unscaledTime < _nextRainScan) return;
