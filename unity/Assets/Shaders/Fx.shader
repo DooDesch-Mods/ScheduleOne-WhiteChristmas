@@ -75,7 +75,7 @@ Shader "WhiteChristmas/Flakes"
             // As see-through as the soft dot, in a pattern of whole and missing pixels.
             void Cut(V i)
             {
-                half a = i.colour.a * smoothstep(1.0, 0.35, length(i.uv));
+                half a = saturate(i.colour.a * 1.2 * smoothstep(1.0, 0.45, length(i.uv)));
                 float pattern = frac(52.9829189 * frac(dot(i.pos.xy, float2(0.06711056, 0.00583715))));
                 clip(a - max(pattern, 0.01));
             }
@@ -156,7 +156,7 @@ Shader "WhiteChristmas/Flakes"
             // As see-through as the soft dot, in a pattern of whole and missing pixels.
             void Cut(V i)
             {
-                half a = i.colour.a * smoothstep(1.0, 0.35, length(i.uv));
+                half a = saturate(i.colour.a * 1.2 * smoothstep(1.0, 0.45, length(i.uv)));
                 float pattern = frac(52.9829189 * frac(dot(i.pos.xy, float2(0.06711056, 0.00583715))));
                 clip(a - max(pattern, 0.01));
             }
