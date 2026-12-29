@@ -92,6 +92,13 @@ public static partial class BuildChristmasBundle
                 var e = ps.emission; e.rateOverTime = 26;
                 var m = ps.main; m.duration = 0.55f; m.playOnAwake = true; m.simulationSpace = ParticleSystemSimulationSpace.Local;
             }));
+            // Warm air out of a manhole.
+            assets.Add(Prefab("Steam", root =>
+            {
+                var ps = Burst(root, mist, 0, 3f, 4.6f, 0.3f, 0.55f, 0.7f, 1.3f, A(snow, 0.3f), -0.015f, Cone(8f, 0.28f), 2.6f);
+                var e = ps.emission; e.rateOverTime = 7;
+                var m = ps.main; m.duration = 4f; m.loop = true; m.playOnAwake = true; m.prewarm = true;
+            }));
             // A gift being opened.
             assets.Add(Prefab("GiftBurst", root =>
             {

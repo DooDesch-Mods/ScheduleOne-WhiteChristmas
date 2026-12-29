@@ -2,6 +2,12 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.5.0] - 2026-12-29
+
+### Added
+
+- I let the manholes give off a light steam in winter, a sign that it is warmer down there.
+
 ## [1.4.13] - 2026-12-29
 
 ### Changed
