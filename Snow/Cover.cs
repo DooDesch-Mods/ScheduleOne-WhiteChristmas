@@ -187,8 +187,8 @@ internal sealed class Cover
 
     /// <summary>How far in m the air of a room reaches past its box, which closes the doorway to the room next to it: the box
     /// of the game and the one Based builds both end at their walls.</summary>
-    private const float Reach = 0.45f;
-    internal static float Seal = Reach;
+    private const float AirReach = 0.45f;
+    internal static float Seal = AirReach;
 
     // The same boxes with their height, so that nothing falls inside one, also where the map has no roof over it.
     private void Mark(CommandBuffer cmd, Vector4 rect, List<BasicEnclosure> rooms, List<Bounds> built)
