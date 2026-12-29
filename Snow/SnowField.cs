@@ -42,7 +42,8 @@ internal static class SnowField
     private static readonly HashSet<(int, int, int)> Wanted = new();
     private static object? _collecting;
     private static bool _ready;
-    private static float _amount, _nextRefresh;
+    private static float _amount, _nextRefresh, _nextRooms;
+    private static int _rooms = -1;
     private static Vector3 _tilesAt;
     private static int _nearDraws;
     private static double _nearMs;
@@ -95,6 +96,8 @@ internal static class SnowField
         _root = new GameObject("WhiteChristmas Snow");
         _ready = false;
         _amount = 0f;
+        _nextRooms = 0f;
+        _rooms = -1;
         Shader.SetGlobalFloat("_WC_Amount", 0f);
         Surfaces.Clear();
         _collecting = MelonCoroutines.Start(HeightMap.Collect(Surfaces, OnCollected));
@@ -155,6 +158,18 @@ internal static class SnowField
         WatchRv();
         WatchBuilders();
         WatchWorld(cam);
+        // A mod puts the box of a room in some seconds after its walls: no snow may blow into it until the next refresh.
+        if (Time.unscaledTime >= _nextRooms)
+        {
+            _nextRooms = Time.unscaledTime + 3f;
+            int rooms = Cover.RoomCount();
+            if (_rooms >= 0 && rooms != _rooms)
+            {
+                _nextRefresh = 0f;
+                Core.Log.Msg($"snow: {rooms} rooms now keep the snow out, {_rooms} before");
+            }
+            _rooms = rooms;
+        }
         // The periodic refresh picks up what was built or switched on since.
         if (_painting == null && (_near!.NeedsMove(cam, NearSlack) || Time.unscaledTime > _nextRefresh))
         {

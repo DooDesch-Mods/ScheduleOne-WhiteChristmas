@@ -125,6 +125,9 @@ internal sealed class Cover
         return rooms;
     }
 
+    /// <summary>How many rooms keep the snow out right now.</summary>
+    internal static int RoomCount() => Rooms().Count + BuiltRooms().Count;
+
     private static Type? _volumeType;
     private static bool _volumeLooked;
 
