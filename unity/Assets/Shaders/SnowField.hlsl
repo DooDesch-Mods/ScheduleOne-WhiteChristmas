@@ -66,8 +66,16 @@ float WC_Covered(float2 xz, float layer)
 {
     if (WC_IsNear(xz))
     {
-        float4 s = WC_SAMPLE(_WC_LowNear, (xz - _WC_NearRect.xy) * _WC_NearRect.w);
-        return layer > 0.5 ? s.z : max(s.w, 0);
+        float2 uv = (xz - _WC_NearRect.xy) * _WC_NearRect.w;
+        float4 s = WC_SAMPLE(_WC_LowNear, uv);
+        if (layer > 0.5) return s.z;
+        // A slot in a deck shows the ground below as the top one. Blended with the open deck beside it, it would pass for
+        // open at the rims and collect snow in two lines, so the texels themselves count too.
+        float covered = max(s.w, 0);
+        float texel = 1.0 / 2048;
+        for (int i = 0; i < 4; i++)
+            covered = max(covered, SAMPLE_TEXTURE2D_LOD(_WC_LowNear, sampler_point_clamp_wc, uv + float2(i & 1 ? texel : -texel, i & 2 ? texel : -texel), 0).w);
+        return covered;
     }
     float2 uv = (xz - _WC_FarRect.xy) * _WC_FarRect.w;
     return WC_SAMPLE(_WC_SkyFar, uv).x > WC_SAMPLE(_WC_HeightFar, uv).x + 0.6 ? 10 : 0;
