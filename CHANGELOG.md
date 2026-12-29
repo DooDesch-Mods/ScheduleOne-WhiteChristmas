@@ -2,6 +2,14 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.5.1] - 2026-12-29
+
+### Fixed
+
+- Single flakes no longer get into the motel back room that Based builds.
+- The storm's snow streams are now kept off floors inside rooms.
+- While you are below the ground, snowfall and storm haze are now switched off around you.
+
 ## [1.5.0] - 2026-12-29
 
 ### Added

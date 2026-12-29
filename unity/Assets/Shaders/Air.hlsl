@@ -25,11 +25,13 @@ float4 _WC_StormLampWay[WC_LAMPS]; // xyz where it points, 1 / width of the soft
 
 TEXTURE2D(_WC_RoomNear);   // rooms of the game over a spot: x = their lowest point, negated, y = their highest; zw the same for those below the ground
 float4 _WC_Shut[8];        // shafts with a shut lid: xz, height of the lid, 1
+float _WC_Under;           // while the camera is below the ground: the height up to which no snow is in the air
 
 // Whether a spot lies inside a room of the game, or down a shaft whose lid is shut. No flake and no haze gets there,
 // whatever the height map makes of the walls and the roof.
 bool WC_Indoors(float3 ws)
 {
+    if (ws.y < _WC_Under) return true;
     [unroll] for (int k = 0; k < 8; k++)
     {
         float4 s = _WC_Shut[k];

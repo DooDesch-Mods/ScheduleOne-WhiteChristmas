@@ -81,6 +81,11 @@ internal static class SnowField
         return c;
     }
 
+#if DEBUG
+    /// <summary>Draws the near map again at once.</summary>
+    internal static void Redraw() => _nextRefresh = 0f;
+
+#endif
     internal static void Begin()
     {
         _snow = Bundle.Material("WhiteChristmas/Snow");

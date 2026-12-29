@@ -185,6 +185,11 @@ internal sealed class Cover
         (_work, _back) = (_back, _work);
     }
 
+    /// <summary>How far in m the air of a room reaches past its box, which closes the doorway to the room next to it: the box
+    /// of the game and the one Based builds both end at their walls.</summary>
+    private const float AirReach = 0.45f;
+    internal static float Seal = AirReach;
+
     // The same boxes with their height, so that nothing falls inside one, also where the map has no roof over it.
     private void Mark(CommandBuffer cmd, Vector4 rect, List<BasicEnclosure> rooms, List<Bounds> built)
     {
@@ -196,12 +201,14 @@ internal sealed class Cover
             var t = room.transform;
             float middle = t.TransformPoint(room.Center).y, half = Mathf.Abs(room.Size.y * t.lossyScale.y) / 2f;
             cmd.SetGlobalVector("_WC_Room", new Vector4(middle - half - 0.5f, middle + half, 0, 0));
-            cmd.DrawMesh(Floor, t.localToWorldMatrix * Matrix4x4.TRS(room.Center, Quaternion.identity, room.Size), _under, 0, 8);
+            var scale = t.lossyScale;
+            var size = room.Size + new Vector3(Seal * 2f / Mathf.Max(Mathf.Abs(scale.x), 0.01f), 0f, Seal * 2f / Mathf.Max(Mathf.Abs(scale.z), 0.01f));
+            cmd.DrawMesh(Floor, t.localToWorldMatrix * Matrix4x4.TRS(room.Center, Quaternion.identity, size), _under, 0, 8);
         }
         foreach (var box in built)
         {
             cmd.SetGlobalVector("_WC_Room", new Vector4(box.min.y - 0.5f, box.max.y, 0, 0));
-            cmd.DrawMesh(Floor, Matrix4x4.TRS(box.center, Quaternion.identity, box.size), _under, 0, 8);
+            cmd.DrawMesh(Floor, Matrix4x4.TRS(box.center, Quaternion.identity, box.size + new Vector3(Seal * 2f, 0f, Seal * 2f)), _under, 0, 8);
         }
     }
 

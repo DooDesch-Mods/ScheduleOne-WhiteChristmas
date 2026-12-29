@@ -110,7 +110,7 @@ Shader "WhiteChristmas/StormHaze"
 
                 // Powder that runs in streams over whatever is flat and lies under the open sky.
                 float3 face = cross(ddx(end), ddy(end));
-                if (!sky && dist < 60 && dir.y < -0.01 && abs(end.y - WC_Sky(end.xz)) < 0.35)
+                if (!sky && dist < 60 && dir.y < -0.01 && abs(end.y - WC_Sky(end.xz)) < 0.35 && !WC_Indoors(end + float3(0, 0.15, 0)))
                 {
                     float flat_ = smoothstep(0.6, 0.85, abs(face.y) * rsqrt(max(dot(face, face), 1e-20)));
                     float stream = WC_Snake(end.xz) * lerp(0.2, 0.5, _WC_FlakeAir.w) * _WC_FlakeStorm * flat_ * saturate(0.3 / max(-dir.y, 0.1)) * saturate(2 - dist / 30);
