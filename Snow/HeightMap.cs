@@ -245,26 +245,38 @@ internal sealed class HeightMap
         { "road", "intersection", "asphalt", "parking", "sidewalk", "pavement", "footpath", "curb", "kerb", "driveway", "plaza", "ground", "crossing", "gravel", "dirt" };
 
     /// <summary>Lists the map's surfaces over several frames, so the game does not stall.</summary>
-    internal static System.Collections.IEnumerator Collect(List<Surface> into, Action<string> done, int perFrame = 1500)
+    internal static System.Collections.IEnumerator Collect(List<Surface> into, List<MeshRenderer> waitingMotel, Action<string> done, int perFrame = 1500)
     {
+        waitingMotel.Clear();
         var judge = new Judge();
         // Cars drive away, Coats looks after them.
         var cars = new HashSet<int>();
         foreach (var car in Object.FindObjectsOfType<Il2CppScheduleOne.Vehicles.LandVehicle>(true))
             foreach (var part in car.GetComponentsInChildren<MeshRenderer>(true)) cars.Add(part.GetInstanceID());
-        var all = Object.FindObjectsOfType<MeshRenderer>();
+        var all = Object.FindObjectsOfType<MeshRenderer>(true);
         int total = all.Length, seen = 0, copies = 0;
         for (int i = 0; i < total; i++)
         {
             if (++seen % perFrame == 0) yield return null;
             var r = all[i];
             if (r == null || cars.Contains(r.GetInstanceID())) continue;
+            // Motel units can be switched off when a save loads. Their models join the map when shown.
+            if (!r.gameObject.activeInHierarchy)
+            {
+                if (IsMotelUnit(r)) waitingMotel.Add(r);
+                continue;
+            }
+            if (!r.enabled && IsMotelUnit(r)) { waitingMotel.Add(r); continue; }
             if (Coats.IsCopy(r)) { r.gameObject.SetActive(false); copies++; continue; }
             if (judge.Look(r) is { } surface) into.Add(surface);
         }
         if (copies > 0) Core.Log.Msg($"snow: {copies} copies of snow on copied buildings are hidden");
         done($"{into.Count(s => s.Ground)} of {total} meshes are ground, {into.Count(s => s.Road)} of them road, {into.Count(s => s.Coat)} can carry snow, {into.Count(s => s.Stops)} stop it");
     }
+
+    private static bool IsMotelUnit(MeshRenderer r) =>
+        r.name.StartsWith("Motel_Unit", StringComparison.Ordinal) &&
+        r.transform.parent != null && r.transform.parent.name.StartsWith("Motel unit", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Decides what a mesh of the map means for the snow.</summary>
     internal sealed class Judge

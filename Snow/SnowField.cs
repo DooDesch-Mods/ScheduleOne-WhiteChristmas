@@ -37,6 +37,8 @@ internal static class SnowField
     private static Material? _snow, _snowNear, _snowLow, _edge, _edgeLow, _capture;
     private static GameObject? _root;
     internal static readonly List<HeightMap.Surface> Surfaces = new();
+    private static readonly List<MeshRenderer> WaitingMotel = new();
+    private static float _nextMotel;
     private static readonly Dictionary<(int, int, int), GameObject> Live = new();
     private static readonly Stack<GameObject> Pool = new();
     private static readonly HashSet<(int, int, int)> Wanted = new();
@@ -106,7 +108,8 @@ internal static class SnowField
         _roomLooks = RoomLooks.Length;
         Shader.SetGlobalFloat("_WC_Amount", 0f);
         Surfaces.Clear();
-        _collecting = MelonCoroutines.Start(HeightMap.Collect(Surfaces, OnCollected));
+        _nextMotel = 0f;
+        _collecting = MelonCoroutines.Start(HeightMap.Collect(Surfaces, WaitingMotel, OnCollected));
     }
 
     private static void OnCollected(string summary)
@@ -163,6 +166,7 @@ internal static class SnowField
         Clock(null);
 #endif
         WatchRv();
+        WatchMotel();
         WatchBuilders();
         WatchWorld(cam);
         // A mod puts the box of a room in some seconds after its walls: no snow may blow into it.
@@ -391,6 +395,30 @@ internal static class SnowField
         _changedAt = Time.unscaledTime + 2f;
     }
 
+    // Check only the models missed during collection, not the whole scene again.
+    private static void WatchMotel()
+    {
+        if (WaitingMotel.Count == 0 || Looking || Time.unscaledTime < _nextMotel) return;
+#if DEBUG
+        if (!Follows) return;
+#endif
+        _nextMotel = Time.unscaledTime + 1f;
+        string? appeared = null;
+        for (int i = WaitingMotel.Count - 1; i >= 0; i--)
+        {
+            var r = WaitingMotel[i];
+            if (r == null) { WaitingMotel.RemoveAt(i); continue; }
+            if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+            WaitingMotel.RemoveAt(i);
+            int id = r.GetInstanceID();
+            if (Surfaces.Any(s => s.Renderer != null && s.Renderer.GetInstanceID() == id))
+                _nextRefresh = 0f;
+            else
+                appeared ??= r.name;
+        }
+        if (appeared != null) Changed(appeared + " came into view");
+    }
+
     // Mods build on while the game runs. Snow of what is gone has to go, and new roofs carry it and keep it out.
     private static void WatchBuilders()
     {
@@ -404,7 +432,7 @@ internal static class SnowField
         string why = _changed;
         _changed = null;
         var now = new List<HeightMap.Surface>();
-        _collecting = MelonCoroutines.Start(HeightMap.Collect(now, _ => _collecting = MelonCoroutines.Start(OnRebuilt(now, why)), 400));
+        _collecting = MelonCoroutines.Start(HeightMap.Collect(now, WaitingMotel, _ => _collecting = MelonCoroutines.Start(OnRebuilt(now, why)), 400));
     }
 
     private static System.Collections.IEnumerator OnRebuilt(List<HeightMap.Surface> now, string why)
@@ -624,6 +652,8 @@ internal static class SnowField
         Live.Clear();
         Pool.Clear();
         Surfaces.Clear();
+        WaitingMotel.Clear();
+        _nextMotel = 0f;
         _painting = null;
         foreach (var map in Maps.Values) map.Dispose();
         Maps.Clear();
