@@ -43,7 +43,7 @@ internal static class Steps
     internal static void Crunch(Vector3 at, bool local)
     {
         float loud = Season.StepVolume;
-        if (loud > 0f) Sounds.PlayAny("crunch", 8, at, (local ? 0.35f : 0.2f) * loud, 1f, HearRange, near: 2f);
+        if (loud > 0f) Sounds.PlayAny("crunch", 8, at, (local ? 0.175f : 0.1f) * loud, 1f, HearRange, near: 2f);
     }
 
     // Called for every tyre in every frame, so sprays are spaced out by place and time.
