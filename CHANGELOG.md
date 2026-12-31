@@ -2,6 +2,16 @@
 
 All notable changes to White Christmas are documented here. Format based on [Keep a Changelog](https://keepachangelog.com).
 
+## [1.5.3] - 2026-12-31
+
+### Changed
+
+- Steps in the snow are half as loud now, yours and those of others. `StepVolume` still turns them down further.
+
+### Fixed
+
+- Motel roofs no longer stay bare when a unit shows up only after the save has loaded. Thanks to ESTONlA for both changes!
+
 ## [1.5.2] - 2026-12-29
 
 ### Fixed
